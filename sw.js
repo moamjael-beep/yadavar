@@ -34,9 +34,7 @@
 // + pagehide wake-up full set (KEEPALIVE/CHECK_DEADLINES/SCHEDULE_TRIGGERS/sync).
 // 🔧 v205: fresh audit — ممیزی کامل دوباره؛ تنها تغییر: اصلاح نویسهٔ چینی در کامنت بخش ۳.
 // 🔧 v208: گارد حذف شخصِ دارای ارجاع در تسک‌ها (یکپارچگی داده) — تغییر فقط در HTML.
-// 🔧 v209: ضبط یادداشت/تقویم/گروه‌ها مستقل از چشمک هدر (مثل تسک‌ها) +
-// دکمهٔ 📝 یادداشت گروه در هدر داخلی گروه — تغییر فقط در HTML.
-const CACHE_NAME = 'yadavar-cache-v209';
+const CACHE_NAME = 'yadavar-cache-v279';
 
 // نام پایگاه دادهٔ IndexedDB. این پایگاه داده بین سرویس ورکر و صفحهٔ
 // HTML مشترک است و یادآورها + تاریخچهٔ اعلان‌ها را در خود نگه می‌دارد.
@@ -335,6 +333,37 @@ self.addEventListener('fetch', (event) => {
 
   // درخواست‌های غیر HTTP (مثل file:// یا chrome-extension://) را رد کن
   if (!url.protocol.startsWith('http')) return;
+
+  // ──────────────────────────────────────────────────────────────────
+  // 🚨 استثنای ۳ (v272 — BA-272): APIهای جستجوی رویدادها از SW عبور نمی‌کنند
+  // ──────────────────────────────────────────────────────────────────
+  // الزام کاربر: «هر گونه فیلتری برای جستجوی سایت را بردار؛ من داخل
+  // ایرانم» — درخواست به api2.anten.ir و www.aparatsport.ir باید مستقیمِ
+  // خالص باشد: بدون کش، بدون پاسخ از حافظه، بدون هیچ مداخلهٔ سرویس‌ورکر.
+  // return بدون respondWith = رفتار پیش‌فرض مرورگر (رفتن به شبکه).
+  // v273 — BA-273: واسطه‌های فقط-واکشیِ پشتیبان anten هم مستثنی شدند تا
+  // پاسخ JSON آنها هرگز در کش SW کهنه نشود.
+  // v274 — BA-274: واسطه‌های جدید زنجیره (cors.lol/codetabs) هم مستثنی.
+  // v275 — BA-275: corsfix (اول زنجیرهٔ واسطه‌ها) هم مستثنی.
+  // v276 — BA-276: API رسمی WST (اسنوکر) + صفحات formula1.com هم مستثنی
+  // (رویدادهای جهانی — بدون کش SW، بدون مداخله).
+  // v277 — BA-277: سرچ تنیس (s.livesport.services) + فید فلش‌اسکور
+  // (global.flashscore.ninja) هم مستثنی — فید با هدر x-fsign است و
+  // نباید پاسخش در SW کش/دستکاری شود.
+  // v278 — BA-278: مسیر دوم تنیس (api.sofascore.com/app — بدون هدر) و
+  // برنامهٔ رسمی F1 مسیر دوم (api.jolpi.ca — Ergast) هم مستثنی.
+  // v279 — BA-279: cors-anywhere (herokuapp) مستثنی — مسیر دوم فید تنیس
+  // (هدر x-fsign را فوروارد می‌کند). sofascore از لیست حذف شد (مرده).
+  if (url.hostname === 'api2.anten.ir' || url.hostname === 'www.aparatsport.ir' ||
+      url.hostname === 'api.allorigins.win' || url.hostname === 'r.jina.ai' ||
+      url.hostname === 'api.cors.lol' || url.hostname === 'api.codetabs.com' ||
+      url.hostname === 'proxy.corsfix.com' ||
+      url.hostname === 'tournaments.snooker.web.gc.wstservices.co.uk' ||
+      url.hostname === 's.livesport.services' ||
+      url.hostname === 'global.flashscore.ninja' ||
+      url.hostname === 'cors-anywhere.herokuapp.com' ||
+      url.hostname === 'api.jolpi.ca' ||
+      url.hostname === 'www.formula1.com') return;
 
   // ──────────────────────────────────────────────────────────────────
   // 🚨 استثنای ۱: درخواست‌های بررسی اتصال (_rc=1)
