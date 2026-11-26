@@ -5248,9 +5248,10 @@ body.locked .header-actions button {
              نتیجه‌ها به همان لیست و گروه «رویدادها» می‌روند -->
         <div id="evGlobal" style="border:1px solid #d7dce3;border-radius:10px;padding:9px 10px;margin:9px 0;display:flex;flex-direction:column;gap:7px;background:#fff;">
             <div style="font-weight:700;font-size:13px;color:#1a237e;">🌐 جستجوی رویدادهای جهانی</div>
-            <div style="font-size:11.5px;color:#555;line-height:1.7;">اسنوکر wst.tv (بازی‌های هنوز انجام‌نشدهٔ تورنمنت جاری)، فرمول ۱ formula1.com (گرندپری بعدی) و تنیس tennis24.com (مسابقات پیش‌روی بازیکن) — با تاریخ شمسی و ساعت ایران؛ نتیجه‌ها به لیست زیر می‌آیند و به گروه «رویدادها» اضافه می‌شوند.</div>
+            <div style="font-size:11.5px;color:#555;line-height:1.7;">اسنوکر wst.tv (بازی‌های هنوز انجام‌نشدهٔ تورنمنت جاری)، فرمول ۱ formula1.com (گرندپری بعدی) و تنیس tennis24.com (مسابقات پیش‌روی بازیکن) — با تاریخ شمسی و ساعت ایران؛ نتیجه‌ها به لیست زیر می‌آیند و به گروه «رویدادها» اضافه می‌شوند. <b>مسیر سروری (v282.6):</b> با دکمهٔ «🌐 سروری» همهٔ منابع از سرور Supabase خوانده و در گروه شبکه‌ای «رویدادها» (کد EVSRV) نگه داشته می‌شوند — نام رویداد/حریفان/تورنمنت فارسی و تاریخ هجری شمسی — و هر رویداد به‌صورت <b>تسک واقعی با سررسید</b> به‌طور خودکار داخل همان گروه برای همهٔ اعضا نشسته می‌شود (عضویت هم اتوماتیک است)؛ با تغییر نام بازیکن (یا پاک‌کردن کادر به پیش‌فرض) رویدادهای قبلیِ نامغایر خودکار پاک می‌شوند — بدون محدودیت مرورگر.</div>
             <div style="display:flex;gap:6px;align-items:center;">
                 <input id="evWstName" type="text" placeholder="نام بازیکن اسنوکر (لاتین) — پیش‌فرض HOSSEIN VAFAEI"
+                       oninput="evNamesSave()" onchange="evNamesSave()"
                        style="flex:1;min-width:0;background:#f5f6f8;color:#333;border:1px solid #d7dce3;border-radius:8px;padding:7px 9px;font-size:12px;">
                 <button class="ev-btn" id="evWstBtn" onclick="evSearchWst()">🎱 اسنوکر</button>
             </div>
@@ -5259,9 +5260,31 @@ body.locked .header-actions button {
                  (سرچ livesport + فید فلش‌اسکور با x-fsign)؛ پیش‌فرض «یانیک سینر» -->
             <div style="display:flex;gap:6px;align-items:center;">
                 <input id="evTennisName" type="text" placeholder="نام بازیکن تنیس — مثل Sinner یا یانیک سینر"
+                       oninput="evNamesSave()" onchange="evNamesSave()"
                        style="flex:1;min-width:0;background:#f5f6f8;color:#333;border:1px solid #d7dce3;border-radius:8px;padding:7px 9px;font-size:12px;">
                 <button class="ev-btn" id="evTennisBtn" onclick="evSearchTennis()">🎾 تنیس</button>
             </div>
+            <!-- 🔧 v281 (BA-281): دکمهٔ سروری — Edge Function «ev-sync» همهٔ منابع را
+                 از سرور می‌خواند و در جدول net_events (گروه EVSRV) نگه می‌دارد؛ همهٔ
+                 اعضای شبکه همان را می‌بینند؛ محدودیت مرورگر (CORS/پرفلایت) از بین می‌رود -->
+            <button class="ev-btn" id="evSrvBtn" onclick="evServerAll()">🌐 سروری — همه (شبکه‌ای)</button>
+            <button class="ev-btn" id="evSrvJoinBtn" onclick="evSrvJoinNetGroup()">🛰️ عضویت در گروه شبکه‌ای «رویدادها»</button>
+            <details style="border:1px solid #d7dce3;border-radius:8px;padding:6px 9px;background:#f8f9fb;">
+                <summary style="font-size:12px;font-weight:700;color:#1a237e;cursor:pointer;">📋 راهنمای سروری (یک‌بار راه‌اندازی Edge Function)</summary>
+                <div id="evSrvGuide" style="font-size:11.5px;color:#444;line-height:1.9;padding:6px 2px;">
+                    <b>چرا سروری؟</b> محدودیت‌های مرورگر (CORS و پرفلایت) دیگر مانع نمی‌شوند چون سرور Supabase مستقیم و آزادانه هر ۵ منبع (اسنوکر WST، فرمول‌۱ Ergast، تنیس فلش‌اسکور با هدر، آنتن، و سرچ بازیکن) را می‌خواند، تاریخ شمسی و ساعت ایران و ترجمهٔ فارسی را همان‌جا می‌سازد و در جدول <code>net_events</code> (گروه شبکه‌ای با کد دعوت <b>EVSRV</b>) نگه می‌دارد — همهٔ اعضا می‌بینند و رویدادهای گذشته خودکار پاک می‌شوند.<br>
+                    <b>گام ۱)</b> <b>اسکریپت SQL جامع (v282.5)</b> را در SQL Editor پروژه اجرا کنید: در پنل شبکه دکمهٔ «📋 کپی اسکریپت SQL» (یا فایل <code>supabase-sql-comprehensive.sql</code> مخزن). این اسکریپت <b>همه‌چیز</b> را می‌سازد یا تعمیر می‌کند: ۶ جدول شبکه + همهٔ ستون‌های تاریخ (مثل <code>subgroup_id</code> تسک‌ها و <code>net_events</code>) + <b>خودِ گروه «رویدادها» (کد EVSRV) — از v282.5 ردیف واقعی آن در <code>net_groups</code> ساخته می‌شود و «گروهی با این کد پیدا نشد» دیگر رخ نمی‌دهد</b> + سیاست‌ها + GRANT + باکت چت + به‌روزرسانی فوری کشِ schema (خط آخر <code>notify pgrst</code>). <b>اجراِ چندباره کاملاً بی‌خطاست</b> — اگر دیتابیس قبلاً با اسکریپت قدیمی ساخته شده، همین یک اجرا همه را تعمیر می‌کند.<br>
+                    <b>گام ۲)</b> در داشبورد Supabase → منوی چپ <i>Edge Functions</i> (داخل گروه <i>Build</i>/<i>Products</i>) → دکمهٔ آبی بالا-راست <i>Deploy a new function</i> → از منوی بازشونده <i>Via Editor</i> را انتخاب کنید. در پنجرهٔ بازشده فیلد <b>Name</b> را دقیقاً <code>ev-sync</code> بگذارید، کل متن پیش‌فرض ویرایشگر را پاک کنید و <b>تمامِ محتوای فایل <code>edge-ev-sync-v2826.ts</code></b> (در مخزن برنامه) را جای آن بگذارید → دکمهٔ سبزِ پایین <i>Deploy function</i>. <b>نکتهٔ v282.6 — Deploy مجدد لازم است:</b> تابع جدید ① نام رویداد/حریفان/تورنمنت را با فرهنگ‌های بزرگ‌تر فارسی می‌کند و تاریخ شمسی و ساعت ایران را می‌سازد ② هر رویداد را به‌صورت تسک واقعی در گروه «رویدادها» نشسته می‌کند (تسک آینه؛ رویداد منقضی → تسکش حذف؛ تسکِ حذف‌شده توسط شما → بازنمایی نمی‌شود) ③ ردیف گروه EVSRV را می‌سازد ④ با تغییر نام بازیکن (یا پاک‌کردن کادر تا پیش‌فرض)، ردیف‌های بازیکن قبلی را از جدول و تسک‌هایشان را از گروه پاک می‌کند. اگر تابع قبلی (<code>v281</code>/<code>v2821</code>/<code>v2822</code>/<code>v2825</code>) را دارید، همین متن جدید را روی همان تابع دوباره Deploy کنید — قبلی را پاک نکنید، جایگزین می‌شود.<br>
+                    <b>گام ۳) Secrets — دیگر لازم نیست:</b> از <code>v282.1</code> تابع بدون هیچ Secret‌ای کار می‌کند: آدرس پروژه را از خودِ host درخواست می‌گیرد و کلید را از هدر <code>apikey</code> که برنامه هر بار می‌فرستد (جدول <code>net_events</code> سیاست RLS باز دارد؛ کلید anon کامل جواب می‌دهد). گذاشتن Secret <b>اختیاری</b> است — فقط اگر با سرویس زمان‌بند بیرونی (کرون) مستقیم POST می‌زنید و می‌خواهید بدون کلید هم کار کند، دو Secret بگذارید: <code>SUPABASE_URL</code> و <code>SUPABASE_SERVICE_ROLE</code> (از ⚙ <i>Settings</i> → <i>API Keys</i> — <b>هرگز</b> در برنامه وارد نشود).<br>
+                    <b>گام ۳‌ب) امتحان همین‌جا:</b> روی تابع → زبانهٔ <i>Test</i> → روش <b>GET</b> → <i>Send request</i>؛ باید JSON با <code>"ok":true</code> برگردد.<br>
+                    <b>گام ۳‌ج) مهم — Verify JWT خاموش:</b> روی تابع <code>ev-sync</code> کلیک کنید → زبانهٔ <i>Details</i> (یا دکمهٔ <b>⋯</b> کنار نام تابع → <i>Function settings</i>) → کلید <b>Verify JWT</b> را خاموش کنید → <i>Save</i>. بدون این کار، gateway خطای <code>401 UNAUTHORIZED_NO_AUTH_HEADER</code> می‌دهد چون درخواست‌های کلاینت ما هدر جداگانهٔ Authorization ندارند.<br>
+                    <b>گام ۳‌د) اگر پیام «جدول پیدا نشد»:</b> اگر در برنامه نوشت «Could not find the table 'net_events' in the schema cache»، یعنی جدول ساخته شده ولی PostgREST هنوز کش schema را به‌روز نکرده. یا چند دقیقه صبر کنید (خودکار به‌روز می‌شود) یا در SQL Editor یک‌بار <code>NOTIFY pgrst, 'reload schema';</code> اجرا کنید.<br>
+                    <b>گام ۳‌ه) اگر خطای ۴۰۳/۴۲۵۰۱ دیدید (permission denied):</b> یعنی جدول <code>net_events</code> به نقش دیتابیسِ تابع اجازهٔ نوشتن نمی‌دهد (اسکریپت‌های SQL قدیمی فقط به <code>anon, authenticated</code> اجازه می‌دادند و <code>service_role</code> جا مانده بود). در داشبورد → <i>SQL Editor</i> این یک خط را Run کنید — فوری است و به Deploy مجدد نیازی ندارد: <code>GRANT SELECT, INSERT, UPDATE, DELETE ON public.net_events TO anon, authenticated, service_role;</code> سپس دکمهٔ سروری را دوباره بزنید. اسکریپت جامع v282.3 (گام ۱) این اجازه را هم می‌دهد.<br>
+                    <b>گام ۴)</b> دکمهٔ «🌐 سروری — همه (شبکه‌ای)» را بزنید: تابع اجرا، جدول پر می‌شود و <b>در لاگ می‌بینید با کدام نام‌ها جست‌وجو کرد</b> (مثلاً «تنیس «یانیک سینر» / اسنوکر «حسین وفایی»»). عضویت در گروه شبکه‌ای «رویدادها» اتوماتیک است (با وصل‌شدن شبکه بی‌صدا می‌پیوندید؛ حتی اگر گروه هنوز در سرور نباشد، خود برنامه می‌سازدش — پیام «گروهی با این کد پیدا نشد» دیگر رخ نمی‌دهد). بعد از اجرای تابع، <b>رویدادها به‌صورت تسک واقعی با سررسید داخل گروه «رویدادها» می‌نشینند</b> — گروه را از صفحهٔ گروه‌ها (آیکون 🛰️) باز کنید. نام بازیکن اسنوکر/تنیس را در دو کادر بالای همین بخش بنویسید — فوری ذخیره می‌شود؛ از v282.6، ۲.۵ ثانیه بعد از آخرین تایپ، سروری <b>خودکار</b> اجرا می‌شود: رویدادهای بازیکن قبلی از جدول و تسک‌هایشان از گروه پاک و رویدادهای بازیکن جدید با نام فارسی و تاریخ شمسی می‌نشیند (پاک‌کردن کادر = برگشت به پیش‌فرض و پاک‌سازی مغایرت‌ها — کرون بیرونیِ بدون پارامتر هیچ‌چیز را پاک نمی‌کند).<br>
+                    <b>نگهداری/به‌روزرسانی همیشگی:</b> تابع هر بار فراخوانی، همهٔ منابع را دوباره می‌خواند و upsert می‌کند و رویدادهای گذشته را پاک می‌کند. فراخوانی خودکار: دکمهٔ سروری هر ۳۰ دقیقه حداکثر یک بار invoke می‌کند (هر عضوی که پنل را باز کند کافی است)؛ برای کاملاً خودکار، هر سرویس زمان‌بندی بیرونی (مثل GitHub Actions cron) می‌تواند هر ۶ ساعت POST بزند — لازم نیست، پول جدول همیشه جواب می‌دهد.<br>
+                    <b>بدون تابع هم کار می‌کند:</b> جدول مستقل از تابع خوانده می‌شود؛ دکمه‌های جدا (اسنوکر/فرمول‌۱/تنیس) زنجیره‌های مرورگری v280 را دارند و نتایج‌شان با افزودن، در همان گروه «رویدادها» می‌نشیند.
+                </div>
+            </details>
         </div>
         <div class="ev-btns">
             <button class="ev-btn main" id="evSearchBtn" onclick="runEventsSearch()">🔍 جستجوی رویدادها</button>
@@ -8210,6 +8233,53 @@ body.locked .header-actions button {
 //   ۵) عنوان آیتم اعلان‌ها بدون «زنگوله»: «اعلان‌ها».
 //   قانون صفر: هیچ رفتار سالم دیگری تغییر نکرد — پروب ۲۱/۲۱ + رگرسیون کامل سبز.
 // ════════════════════════════════════════════════════════════════════
+// 🔧 v281-2026-11-25 (درخواست کاربر: «آیا نمی‌شود کدی روی سرور
+//   supabase.com اجرا کرد که همیشه این رویدادها را سرچ و نگهداری و
+//   آپدیت کند در یک گروه شبکه‌ای که همهٔ اعضا ببینند و دیگر محدودیت‌های
+//   مرورگر مانع اجرای درستشان نشود») — معماری سروریِ کامل (BA-281):
+//   • Edge Function «ev-sync» (کد: scripts/edge-ev-sync-v281.ts + راهنمای
+//     inside پنل + مرحلهٔ ۹ راهنمای مستقل): سرور Supabase هر ۵ منبع را
+//     مستقیم می‌خواند (CORS/پرفلایت فقط قانونِ مرورگر است — سرور با هدر
+//     آزادانه fetch می‌زند، حتی x-fsign فید تنیس!)، تاریخ شمسی + ساعت
+//     ایران + ترجمهٔ فارسی را همان‌جا می‌سازد و در جدول net_events
+//     (گروه شبکه‌ای EVSRV) با ev_key یکتا upsert می‌کند؛ گذشته‌ها را
+//     خودکار پاک می‌کند (نگهداری/آپدیت همیشگی).
+//   • کلاینت: دکمهٔ «🌐 سروری — همه (شبکه‌ای)» (invoke تابع با TTL ۳۰
+//     دقیقه + پول جدول + فیلتر خواسته/ناخواسته + رندر همان فهرست) +
+//     «🛰️ عضویت در گروه شبکه‌ای رویدادها» (کد EVSRV) + راهنمای inside.
+//     evSrvReadRows هم بدون supabase-js با REST خام می‌خواند (ACAO:*).
+//   • fallback کامل: بدون تابع/جدول هم دکمه‌های جدا زنجیره‌های v280 را
+//     دارند — هیچ رفتار سالم قبلی تغییر نکرد (قانون صفر).
+//   • K-6: SQL جدول net_events دو جا (NET_SQL_HELP + راهنمای مستقل).
+//   • sw.js: دامنهٔ functions/v1 هم مستثنی + CACHE v281.
+//   آزمون: پروب v281 (mock edge + پول جدول + fallback + dedup + فیلتر
+//   + EVSRV) + E2E واقعی + رگرسیون کامل.
+//
+// ════════════════════════════════════════════════════════════════════
+// 🔧 v280-2026-11-25 (گزارش کاربر: «آپارات‌اسپورت خراب، تنیس خراب؛ آنتن
+//   و اسنوکر و فرمول یک با بعضی فیلترشکن‌ها کار می‌کنند و با بعضی نه —
+//   یک‌بار همه را بررسی و از آن کد هم برای همه استفاده کن و تست کن و
+//   اصلاح کن تا همه همیشه جواب بدهند») — تحقیق زندهٔ ماتریس کامل هر
+//   ۵ منبع از مرورگر واقعی (مبدأ http://localhost + مبدأ github.io):
+//   • anten api2: مستقیم fail (CORS) → corsfix ۲۰۰/۵۹۵۶B دادهٔ واقعی ✓
+//   • aparat get_match_list_data: مستقیم fail → corsfix 502
+//     target_unreachable (از IP خارجِ ایران فهرست geo-locked خالی/خطا —
+//     این داده فقط به شبکهٔ ایران داده می‌شود؛ آنتن پوشش می‌دهد)
+//   • WST اسنوکر: مستقیم ۲۰۰ (ACAO:*) ✓
+//   • jolpi F1: مستقیم ۲۰۰ (ACAO:*) ✓
+//   • تنیس سرچ livesport: مستقیم ۲۰۰ (ACAO:*) ✓
+//   • تنیس فید p_2: مستقیم «Failed to fetch» — ریشهٔ دقیق: GET با هدر
+//     x-fsign ACAO=* می‌گیرد اما پرفلایت OPTIONS برای مبدأ ما ACAO
+//     برنمی‌گرداند → مرورگر fetch را می‌بندد؛ بدون هدر هم 401.
+//   اقدام — یکسان‌سازی روش: evTennisFeedApi حالا همان زنجیرهٔ آنتن
+//   (مستقیم → corsfix → allorigins×۲ → jina → cors.lol → codetabs،
+//   fail-fast + یادسپاری واسطهٔ موفق) با تشخیص بدنهٔ فید (AA÷/ZA÷ یا
+//   خالی). cors-anywhere حذف شد (دمو ۴۰۳ — مرده). تنیس روی فایل محلی
+//   از corsfix ۲۰۰/۱۴۰۱B دادهٔ واقعی می‌گیرد (تأیید بازیکن فردا).
+//   آزمون: پروب v280 (ماتریس ۵ منبع + جریان کامل تنیس واقعی از corsfix)
+//   + E2E واقعی + رگرسیون کامل.
+//
+// ════════════════════════════════════════════════════════════════════
 // 🔧 v279-2026-11-25 (گزارش کاربر: «اسنوکر و فرمول ۱ درست است اما تنیس
 //   خراب است») — ریشه (تشخیص زندهٔ کامل): مسیر اول فید تنیس (corsfix)
 //   فقط Originهای localhost را می‌پذیرد و سهمقهٔ ۶۰ درخواست/روز دارد؛
@@ -8500,7 +8570,7 @@ body.locked .header-actions button {
 //   قانون صفر: جریان WebRTC/سیگنالینگ دست نخورد؛ فقط نمایش، نوتیف و
 //      محل scrim تغییر کرد — پروب ۳۰/۳۰ + رگرسیون کامل سبز.
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v279-2026-11-25-events-tennis-cors-anywhere';
+const APP_VERSION = 'v282.6-2026-11-26-fa-names-tours-query-purge';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -19452,109 +19522,7 @@ const NET_DEFAULTS = {
     url: 'https://uuedqototmxgzoltwdxc.supabase.co',
     key: 'sb_publishable_SrK_j002xlTRy58VAl3v3Q_XEB0aAsi'
 };
-const NET_SQL_HELP = '-- یاداوار شبکه — یک بار در SQL Editor پروژهٔ Supabase اجرا شود\n' +
-'-- (اجرای دوباره بی‌ضرر است؛ همهٔ ستون‌ها با if not exists ساخته می‌شوند)\n' +
-'-- 🔧 نسخهٔ جدید: رکورد تسک شبکه «تمام جزئیات تسک معمولی» را دارد:\n' +
-'-- متن، زمان ساخت، سررسید، تکرار، گروه، مسئول، فوری، پین، انجام‌شده،\n' +
-'-- معلق، لغو و حذف. اگر جدول‌ها را قبلاً ساخته‌اید، همین اسکریپت را یک\n' +
-'-- بار دیگر اجرا کنید تا ستون‌های repeat و deleted به net_tasks اضافه شود.\n' +
-'create extension if not exists pgcrypto;\n' +
-'create table if not exists net_groups (\n' +
-'  id uuid primary key default gen_random_uuid(),\n' +
-'  code text unique not null,\n' +
-'  name text not null,\n' +
-'  created_by text not null,\n' +
-'  created_at timestamptz default now()\n' +
-');\n' +
-'create table if not exists net_members (\n' +
-'  group_id uuid references net_groups(id) on delete cascade,\n' +
-'  user_id text not null,\n' +
-'  display_name text not null,\n' +
-'  joined_at timestamptz default now(),\n' +
-'  primary key (group_id, user_id)\n' +
-');\n' +
-'create table if not exists net_tasks (\n' +
-'  id uuid primary key default gen_random_uuid(),\n' +
-'  group_id uuid references net_groups(id) on delete cascade,\n' +
-'  title text not null,\n' +
-'  deadline date,\n' +
-'  owner_id text not null,\n' +
-'  owner_name text not null,\n' +
-'  assignee_id text,\n' +
-'  assignee_name text,\n' +
-'  done boolean not null default false,\n' +
-'  completed_at timestamptz,\n' +
-'  cancelled boolean default false,\n' +
-'  suspended boolean default false,\n' +
-'  urgent boolean default false,\n' +
-'  pinned boolean default false,\n' +
-'  repeat text,\n' +
-'  deleted boolean default false,\n' +
-'  created_at timestamptz default now(),\n' +
-'  updated_at timestamptz default now()\n' +
-');\n' +
-'create table if not exists net_messages (\n' +
-'  id uuid primary key default gen_random_uuid(),\n' +
-'  group_id uuid references net_groups(id) on delete cascade,\n' +
-'  sender_id text not null,\n' +
-'  sender_name text not null,\n' +
-'  text text not null,\n' +
-'  created_at timestamptz default now()\n' +
-');\n' +
-'alter table net_groups enable row level security;\n' +
-'alter table net_members enable row level security;\n' +
-'alter table net_tasks enable row level security;\n' +
-'alter table net_messages enable row level security;\n' +
-'create policy "net_groups_all" on net_groups for all using (true) with check (true);\n' +
-'create policy "net_members_all" on net_members for all using (true) with check (true);\n' +
-'create policy "net_tasks_all" on net_tasks for all using (true) with check (true);\n' +
-'create policy "net_messages_all" on net_messages for all using (true) with check (true);\n' +
-'grant usage on schema public to anon, authenticated;\n' +
-'grant select, insert, update, delete on all tables in schema public to anon, authenticated;\n' +
-'alter default privileges in schema public grant all on tables to anon, authenticated;\n' +
-'alter table net_messages add column if not exists img text;\n' +
-'alter table net_tasks add column if not exists completed_at timestamptz;\n' +
-'alter table net_tasks add column if not exists cancelled boolean default false;\n' +
-'alter table net_tasks add column if not exists suspended boolean default false;\n' +
-'alter table net_tasks add column if not exists urgent boolean default false;\n' +
-'alter table net_tasks add column if not exists pinned boolean default false;\n' +
-'alter table net_tasks add column if not exists repeat text;\n' +
-'alter table net_tasks add column if not exists deleted boolean default false;\n' +
-'-- ─── v259: پیوست‌های چت (صوت/فایل/ویدیو) + ویرایش/حذف پیام ───\n' +
-'alter table net_messages add column if not exists kind text default \'text\';\n' +
-'alter table net_messages add column if not exists url text;\n' +
-'alter table net_messages add column if not exists fname text;\n' +
-'alter table net_messages add column if not exists fsize bigint;\n' +
-'alter table net_messages add column if not exists dur int;\n' +
-'alter table net_messages add column if not exists edited_at timestamptz;\n' +
-'-- ─── v261: زیرگروه تسک (دو سطح: گروه ← زیرگروه؛ زیرگروه زیرمجموعه نمی‌گیرد) ───\n' +
-'alter table net_tasks add column if not exists subgroup_id text;\n' +
-'alter table net_tasks add column if not exists subgroup_name text;\n' +
-'alter table net_messages add column if not exists deleted boolean default false;\n' +
-'create table if not exists net_msg_hides (\n' +
-'  msg_id uuid references net_messages(id) on delete cascade,\n' +
-'  user_id text not null,\n' +
-'  hidden_at timestamptz default now(),\n' +
-'  primary key (msg_id, user_id)\n' +
-');\n' +
-'alter table net_msg_hides enable row level security;\n' +
-'create policy "net_msg_hides_all" on net_msg_hides for all using (true) with check (true);\n' +
-'-- باست پیوست‌های چت (فضای رایگان Supabase: ~۱ گیگ فضا، ۵ گیگ پهنای‌باند ماهانه، حداکثر ۵۰ مگ هر فایل)\n' +
-'insert into storage.buckets (id, name, public) values (\'net-chat\', \'net-chat\', true) on conflict (id) do nothing;\n' +
-'do $$ begin\n' +
-'  if not exists (select 1 from pg_policies where tablename=\'objects\' and policyname=\'net-chat-read\') then\n' +
-'    create policy "net-chat-read" on storage.objects for select using (bucket_id = \'net-chat\');\n' +
-'  end if;\n' +
-'  if not exists (select 1 from pg_policies where tablename=\'objects\' and policyname=\'net-chat-insert\') then\n' +
-'    create policy "net-chat-insert" on storage.objects for insert with check (bucket_id = \'net-chat\');\n' +
-'  end if;\n' +
-'  if not exists (select 1 from pg_policies where tablename=\'objects\' and policyname=\'net-chat-update\') then\n' +
-'    create policy "net-chat-update" on storage.objects for update using (bucket_id = \'net-chat\');\n' +
-'  end if;\n' +
-'  if not exists (select 1 from pg_policies where tablename=\'objects\' and policyname=\'net-chat-delete\') then\n' +
-'    create policy "net-chat-delete" on storage.objects for delete using (bucket_id = \'net-chat\');\n' +
-'  end if;\n' +
-'end $$;\n';
+const NET_SQL_HELP = '-- ════════════════════════════════════════════════════════════════════\n-- یادآور صوتی — اسکریپت جامع شبکه (v282.6 — GRANT service_role + سررسید text + گروه رویدادها EVSRV + ستون query رویدادها)\n-- این یک اسکریپت است که «همه‌چیز» را می‌سازد یا تعمیر می‌کند:\n--   • جدول‌ها: net_groups، net_members، net_tasks، net_messages،\n--     net_msg_hides، net_events\n--   • 🔧 v282.5: گروه «رویدادها» (کد EVSRV) — ردیف واقعی در net_groups؛\n--     پیوستن با کد EVSRV و عضویت اتوماتیک برنامه دیگر «پیدا نشد» نمی‌دهد\n--   • همهٔ ستون‌های افزوده‌شده در طول تاریخ (برای دیتابیس‌های قدیمی)\n--   • RLS + سیاست‌های باز + GRANT کامل\n--   • باکت storage «net-chat» (پیوست‌های چت) + سیاست‌هایش\n--   • پاک‌سازی رویدادهای گذشته + به‌روزرسانی فوری کشِ schema\n-- ▶ اجرای چندباره کاملاً بی‌خطاست (idempotent): سیاست‌ها با DO-block\n--   ساخته می‌شوند، پس دیگر خطای «already exists» و برگشتِ کل تراکنش\n--   (علت اصلی خرابی دیتابیس‌های قدیمی) پیش نمی‌آید.\n-- ▶ اجرا: Supabase Dashboard → SQL Editor → New query → کل متن را\n--   پیست کنید → Run. پیام «Success. No rows returned» یعنی موفق.\n-- ════════════════════════════════════════════════════════════════════\n\ncreate extension if not exists pgcrypto;\n\n-- ─── ۱) جدول‌ها ──────────────────────────────────────────────────────\ncreate table if not exists net_groups (\n  id uuid primary key default gen_random_uuid(),\n  code text unique not null,\n  name text not null,\n  created_by text not null,\n  created_at timestamptz default now()\n);\n\n-- 🔧 v282.5: گروه «رویدادها» از همین اسکریپت ردیف واقعی می‌گیرد —\n-- پیوستن دستی با کد EVSRV و عضویت اتوماتیک برنامه کار می‌کند\ninsert into net_groups (code, name, created_by) values (\'EVSRV\', \'رویدادها\', \'system\') on conflict (code) do nothing;\n\ncreate table if not exists net_members (\n  group_id uuid references net_groups(id) on delete cascade,\n  user_id text not null,\n  display_name text not null,\n  joined_at timestamptz default now(),\n  primary key (group_id, user_id)\n);\n\ncreate table if not exists net_tasks (\n  id uuid primary key default gen_random_uuid(),\n  group_id uuid references net_groups(id) on delete cascade,\n  title text not null,\n  -- v282.3: text تا «ساعتِ» سررسید هم می‌ماند (با date ساعت بی‌صدا قیچی می‌شد)\n  deadline text,\n  owner_id text not null,\n  owner_name text not null,\n  assignee_id text,\n  assignee_name text,\n  done boolean not null default false,\n  completed_at timestamptz,\n  cancelled boolean default false,\n  suspended boolean default false,\n  urgent boolean default false,\n  pinned boolean default false,\n  repeat text,\n  deleted boolean default false,\n  subgroup_id text,\n  subgroup_name text,\n  created_at timestamptz default now(),\n  updated_at timestamptz default now()\n);\n\ncreate table if not exists net_messages (\n  id uuid primary key default gen_random_uuid(),\n  group_id uuid references net_groups(id) on delete cascade,\n  sender_id text not null,\n  sender_name text not null,\n  text text not null,\n  created_at timestamptz default now()\n);\n\ncreate table if not exists net_msg_hides (\n  msg_id uuid references net_messages(id) on delete cascade,\n  user_id text not null,\n  hidden_at timestamptz default now(),\n  primary key (msg_id, user_id)\n);\n\n-- v281: رویدادهای سروری (گروه EVSRV) — Edge Function «ev-sync» این را پر می‌کند\ncreate table if not exists net_events (\n  id uuid primary key default gen_random_uuid(),\n  ev_key text unique not null,\n  group_code text not null default \'EVSRV\',\n  title text not null,\n  sub text,\n  src text not null,\n  ev_date date,\n  ev_time text,\n  date_j text,\n  starts_at timestamptz,\n  created_at timestamptz default now()\n);\n\n-- ─── ۲) ستون‌های افزوده‌شده در طول تاریخ (دیتابیس قدیمی را کامل می‌کند) ──\n-- v282.3: سررسید تسک text شود تا ساعتش روی سرور بماند (قدیمی date بود)\nalter table net_tasks alter column deadline type text;\nalter table net_events add column if not exists query text;   -- 🔧 v282.6: پیکربندی نامی سازندهٔ ردیف (پاک‌سازی خودکار مغایرت‌ها با تغییر نام بازیکن)\nalter table net_messages add column if not exists img text;\nalter table net_messages add column if not exists kind text default \'text\';\nalter table net_messages add column if not exists url text;\nalter table net_messages add column if not exists fname text;\nalter table net_messages add column if not exists fsize bigint;\nalter table net_messages add column if not exists dur int;\nalter table net_messages add column if not exists edited_at timestamptz;\nalter table net_messages add column if not exists deleted boolean default false;\nalter table net_tasks add column if not exists completed_at timestamptz;\nalter table net_tasks add column if not exists cancelled boolean default false;\nalter table net_tasks add column if not exists suspended boolean default false;\nalter table net_tasks add column if not exists urgent boolean default false;\nalter table net_tasks add column if not exists pinned boolean default false;\nalter table net_tasks add column if not exists repeat text;\nalter table net_tasks add column if not exists deleted boolean default false;\nalter table net_tasks add column if not exists subgroup_id text;\nalter table net_tasks add column if not exists subgroup_name text;\n\n-- ─── ۳) RLS (روی همهٔ جدول‌ها) ───────────────────────────────────────\nalter table net_groups   enable row level security;\nalter table net_members  enable row level security;\nalter table net_tasks    enable row level security;\nalter table net_messages enable row level security;\nalter table net_msg_hides enable row level security;\nalter table net_events   enable row level security;\n\n-- ─── ۴) سیاست‌های باز (idempotent — DO block) ───────────────────────\ndo $$ begin\n  if not exists (select 1 from pg_policies where tablename=\'net_groups\' and policyname=\'net_groups_all\') then\n    create policy "net_groups_all" on net_groups for all using (true) with check (true);\n  end if;\n  if not exists (select 1 from pg_policies where tablename=\'net_members\' and policyname=\'net_members_all\') then\n    create policy "net_members_all" on net_members for all using (true) with check (true);\n  end if;\n  if not exists (select 1 from pg_policies where tablename=\'net_tasks\' and policyname=\'net_tasks_all\') then\n    create policy "net_tasks_all" on net_tasks for all using (true) with check (true);\n  end if;\n  if not exists (select 1 from pg_policies where tablename=\'net_messages\' and policyname=\'net_messages_all\') then\n    create policy "net_messages_all" on net_messages for all using (true) with check (true);\n  end if;\n  if not exists (select 1 from pg_policies where tablename=\'net_msg_hides\' and policyname=\'net_msg_hides_all\') then\n    create policy "net_msg_hides_all" on net_msg_hides for all using (true) with check (true);\n  end if;\n  if not exists (select 1 from pg_policies where tablename=\'net_events\' and policyname=\'net_events_all\') then\n    create policy "net_events_all" on net_events for all using (true) with check (true);\n  end if;\nend $$;\n\n-- ─── ۵) GRANT کامل (v282.2: service_role هم — تابع ev-sync با Secret آن وصل می‌شود؛ بدون GRANT خطای ۴۰۳/۴۲۵۰۱ permission denied می‌دهد) ──\ngrant usage on schema public to anon, authenticated, service_role;\ngrant select, insert, update, delete on all tables in schema public to anon, authenticated, service_role;\nalter default privileges in schema public grant all on tables to anon, authenticated, service_role;\n\n-- ─── ۶) باکت storage پیوست‌های چت + سیاست‌هایش ──────────────────────\ninsert into storage.buckets (id, name, public) values (\'net-chat\', \'net-chat\', true) on conflict (id) do nothing;\ndo $$ begin\n  if not exists (select 1 from pg_policies where tablename=\'objects\' and policyname=\'net-chat-read\') then\n    create policy "net-chat-read" on storage.objects for select using (bucket_id = \'net-chat\');\n  end if;\n  if not exists (select 1 from pg_policies where tablename=\'objects\' and policyname=\'net-chat-insert\') then\n    create policy "net-chat-insert" on storage.objects for insert with check (bucket_id = \'net-chat\');\n  end if;\n  if not exists (select 1 from pg_policies where tablename=\'objects\' and policyname=\'net-chat-update\') then\n    create policy "net-chat-update" on storage.objects for update using (bucket_id = \'net-chat\');\n  end if;\n  if not exists (select 1 from pg_policies where tablename=\'objects\' and policyname=\'net-chat-delete\') then\n    create policy "net-chat-delete" on storage.objects for delete using (bucket_id = \'net-chat\');\n  end if;\nend $$;\n\n-- ─── ۷) اندیس‌های کمکی (پرس‌وجوهای سریع‌تر — بی‌ضرر) ────────────────\ncreate index if not exists net_tasks_group_idx   on net_tasks (group_id);\ncreate index if not exists net_tasks_upd_idx     on net_tasks (updated_at);\ncreate index if not exists net_messages_grp_idx  on net_messages (group_id, created_at);\ncreate index if not exists net_events_grp_idx    on net_events (group_code, starts_at);\n\n-- ─── ۸) نگهداری: پاک‌سازی رویدادهای گذشته + تسک‌های آینهٔ منقضی (v282.5) ──\ndelete from net_events where starts_at < now() - interval \'1 day\';\ndelete from net_tasks where owner_id = \'ev-sync\' and deadline is not null\n  and deadline < to_char((now() - interval \'1 day\') at time zone \'Asia/Tehran\', \'YYYY-MM-DD"T"HH24:MI\');\n\n-- ─── ۹) به‌روزرسانی فوری کشِ schema (پیام «schema cache» را فوری می‌خواباند) ──\nnotify pgrst, \'reload schema\';\n\n-- ════════════════════════════════════════════════════════════════════\n-- پایان — «Success. No rows returned» یعنی موفق.\n-- حالا در برنامه: منوی ☰ → 🛰️ شبکه → «↻ اتصال دوباره» (یا رفرش صفحه)\n-- تسک‌ها/پیام‌ها بین همهٔ گوشی‌ها سینک می‌شوند؛ دکمهٔ سروری رویدادها هم\n-- جدول net_events را می‌بیند.\n-- ════════════════════════════════════════════════════════════════════';
 
 let NET_STATE = {
     sb: null,          // کلاینت Supabase
@@ -19568,6 +19536,7 @@ let NET_STATE = {
     voice: { in: false, mic: false, pcs: {}, stream: null, members: {} },  // BA-232 + L-1(BA-251): میک پیش‌فرض بسته
     unread: 0,         // BA-233: پیام‌های خوانده‌نشدهٔ چت
     lastMsgAt: {},     // L-5 (BA-252): آخرین پیام دیده‌شدهٔ هر گروه (پشتیبان پول)
+    dlHeal: {},        // v282.3: سررسیدهای ترمیم‌شده {netId: true} — ضد حلقهٔ آپدیت
     notifKeys: {},     // L-5 (BA-252): کلیدهای پیام‌های نوتیف‌شده — ضد دوباره‌نوتیف
     unreadByGroup: {}, // L-5 (BA-252): تعداد پیام خوانده‌نشدهٔ هر گروه {code: n}
     lastMsgAt: {},     // L-5 (BA-252): آخرین پیام دیده‌شدهٔ هر گروه (پشتیبان پول)
@@ -19671,7 +19640,7 @@ function netErrHint(msg) {
     if (/GitHub 404/i.test(m)) return 'شناسهٔ Gist اشتباه است یا Gist حذف شده — در فرم اتصال دکمهٔ «🆕 ساخت Gist جدید» را بزنید تا شناسهٔ درست ساخته و پر شود.';
     if (/DNS وجود ندارد/i.test(m)) return 'آدرس (Project URL) غلط است یا پروژه حذف شده — آدرس و کلید را دقیقاً از داشبورد کپی کنید: دکمهٔ Connect بالای داشبورد یا ⚙ Settings → Data API؛ اگر پروژه در داشبورد نیست، پروژهٔ جدید بسازید و اسکریپت SQL را در آن اجرا کنید.';
     if (/failed to fetch|networkerror|network error|fetch failed|load failed|timeout|timed out|offline/i.test(m)) return (ghEnabled() ? 'اینترنت به api.github.com نمی‌رسد — ' : 'اینترنت به supabase.co نمی‌رسد — ') + '«↻ اتصال دوباره» را بزنید؛ اگر نشد اینترنت دیگری امتحان کنید (Wi-Fi/دادهٔ موبایل جابه‌جا شود).';
-    if (/permission denied for table/i.test(m)) return 'مجوز نقش عمومی به جدول‌ها داده نشده — در SQL Editor همین پروژه این سه خط را Run کنید: grant usage on schema public to anon, authenticated; grant select, insert, update, delete on all tables in schema public to anon, authenticated; alter default privileges in schema public grant all on tables to anon, authenticated; — بعد «↻ اتصال دوباره» را بزنید.';
+    if (/permission denied for table/i.test(m)) return 'مجوز نقش عمومی به جدول‌ها داده نشده — در SQL Editor همین پروژه این سه خط را Run کنید: grant usage on schema public to anon, authenticated, service_role; grant select, insert, update, delete on all tables in schema public to anon, authenticated, service_role; alter default privileges in schema public grant all on tables to anon, authenticated, service_role; — بعد «↻ اتصال دوباره» را بزنید.';
     if (/schema cache|row-level|rls|policy/i.test(m)) return 'سیاست‌های دسترسی روی جدول‌ها کامل نیست — اسکریپت SQL را یک بار دیگر کامل Run کنید (پیام already exists مهم نیست).';
     if (/http 50[234]|gateway time|bad gateway|service unavailable/i.test(m)) return 'سرور Supabase در دسترس بود ولی خود پایگاه‌دادهٔ پروژه به‌موقع جواب نداد (HTTP 502/503/504). معمولاً موقتی است — به ترتیب: ۱) ۲–۳ دقیقه صبر کنید و «↻ اتصال دوباره» را بزنید؛ ۲) در داشبورد Supabase وضعیت پروژه را چک کنید — اگر کنار نام پروژه نوشته Paused بود دکمهٔ Restore project را بزنید؛ ۳) اینترنت را عوض کنید (Wi-Fi ↔ دادهٔ موبایل) و دوباره امتحان کنید؛ ۴) اگر ادامه داشت وضعیت سرویس را در status.supabase.com ببینید.';
     return '';
@@ -19887,6 +19856,7 @@ async function NET_connect() {
         netStatusSet('متصل ✓', 'on');
         netDiagPatch();
         await NET_subscribe();
+        try { evSrvAutoJoin(); } catch(e) {}   // 🔧 v282.4: عضویت اتوماتیک گروه رویدادها (بی‌صدا، پس‌زمینه)
         return true;
     } catch(e) {
         NET_STATE.sb = null;
@@ -20380,8 +20350,38 @@ function openEventsPanel() {
     const addBtn = document.getElementById('evAddBtn');
     if (addBtn) addBtn.style.display = 'none';
     evSyncDefaults();   // 🔧 X (v271) — BA-268: پیش‌فرض‌های اصلاح‌شده در باز شدن پنل هم
+    evSrvJoinBtnSync();   // 🔧 v282.4: وضعیت عضویت گروه رویدادها (عضو شدی → دکمه پنهان، چیپ ✓)
     evLog('منابع: anten.ir + aparatsport.ir — دکمهٔ «جستجوی رویدادها» را بزنید.', true);
     evRenderWords();   // 🔧 T (v267) — BA-262: ویرایشگر کلمات خواسته/ناخواسته
+}
+// 🔧 v282.4 (BA-282.4): درخواست کاربر — «پیشنهاد نام اسنوکر باز و تنیس باز
+// را در بخش سروری بشود عوض کرد»: نام‌ها با هر تایپ ذخیره می‌شوند و دکمهٔ
+// «🌐 سروری» اگر نام‌ها از فراخوانیِ قبلی عوض شده باشد، «به‌روزرسانی تازه»
+// می‌زند (TTL ۳۰ دقیقه فقط برای نام‌های بی‌تغییر است).
+// 🔧 v282.6 (BA-282.6): درخواست کاربر — «وقتی نام تنیسور یا اسنوکرباز
+// تغییر می‌کند یا چیزی که تغییر داده‌ایم را حذف می‌کنیم و به پیش‌فرض
+// برمی‌گردیم، موارد جست‌وجوشدهٔ قبلی که با تنظیم جدید مغایرت دارند از
+// گروه حذف شوند». با debounce ۲.۵ ثانیه بعد از آخرین تایپ، «🌐 سروری»
+// خودکار اجرا می‌شود (تغییر نام، TTL ۳۰ دقیقه را دور می‌زند — v282.4)؛
+// تابع سمت سرور ردیف‌های بازیکن قبلی را از جدول پاک می‌کند (ستون query)
+// و تسک‌های آینهٔ یتیم را از گروه حذف می‌کند و با نام جدید پر می‌کند.
+let _evNamesT = 0;
+function evNamesSave() {
+    const wstInp = document.getElementById('evWstName');
+    const tnInp = document.getElementById('evTennisName');
+    try {
+        if (wstInp) localStorage.setItem(EV_WST_NAME_KEY, String(wstInp.value || '').trim());
+        if (tnInp) localStorage.setItem(EV_TENNIS_NAME_KEY, String(tnInp.value || '').trim());
+    } catch(e) {}
+    if (_evNamesT) { try { clearTimeout(_evNamesT); } catch(e2) {} }
+    _evNamesT = setTimeout(function() {
+        _evNamesT = 0;
+        if (typeof EV_FLOW !== 'undefined' && EV_FLOW) return;          // جریان دیگری در اجراست
+        if (typeof NET_STATE === 'undefined' || !NET_STATE.sb) return;  // بدون شبکه — دکمهٔ دستی راهنما می‌دهد
+        const btn = document.getElementById('evSrvBtn');
+        if (btn && btn.disabled) return;
+        try { evServerAll(); } catch(e3) {}
+    }, 2500);
 }
 function closeEventsPanel() {
     closeModalByType('events');
@@ -21496,36 +21496,49 @@ async function evTennisSearchApi(q) {
 }
 // ═══ مسیر دوم تنیس حذف شد (v279) — تحقیق زنده: sofascore از fetch
 // مرورگر ۴۰۳ challenge (Cloudflare) می‌گیرد و هیچ واسطه‌ای هم از مرورگر
-// جواب نمی‌دهد. به‌جای آن cors-anywhere به‌عنوان مسیر دومِ فید فلش‌اسکور
-// اضافه شد (هدر x-fsign را فوروارد می‌کند — تأیید زنده).
-// واکشی فید بازیکن (global.flashscore.ninja با x-fsign): مستقیم → corsfix
-// واکشی فید بازیکن (global.flashscore.ninja با x-fsign): مستقیم → corsfix
-// → cors-anywhere (تحقیق زندهٔ v279: هرودوکو هدر سفارشی x-fsign را فوروارد
-// می‌کند و از هر مبدأی کار می‌کند — تأیید: فید r_2_1 با هدر ۲۰۰/۵۰۷B دادهٔ
-// واقعی، بدون هدر ۴۰۱). corsfix فقط localhost را قبول می‌کند (گزارش کاربر
-// v278: «تنیس خراب است»)؛ cors-anywhere پشتیبان قطعیِ غیر-لوکال است.
-// متنِ HTTP-200 حتی اگر خالی باشد (فیدِ واقعاً بدون مسابقه) = موفق —
+// جواب نمی‌دهد. v280: cors-anywhere هم حذف شد (دمو فعال نیست — هر
+// درخواست ۴۰۳ «See /corsdemo»)؛ به‌جای آن همان زنجیرهٔ واسطهٔ آنتن.
+// v280 (BA-280 — گزارش کاربر: «آپارات‌اسپرت خراب، تنیس خراب؛ یک‌بار همه را
+// بررسی و از همان کد برای همه استفاده کن») — روشِ یکسان برای هر ۵ منبع:
+// مستقیم → corsfix → allorigins(raw) → allorigins(get) → r.jina.ai →
+// cors.lol → codetabs (همان زنجیرهٔ evRelayList آنتن). تحقیق زندهٔ v280
+// (از مرورگر واقعی با مبدأ http://localhost): corsfix فقط Originهای
+// localhost را می‌پذیرد؛ در صفحات دیگر (github.io) ۴۰۳ می‌دهد؛ سایر
+// واسطه‌ها امروز از این IP بی‌پاسخ‌اند ولی زنجیره می‌مانند چون هر لحظه
+// ممکن است برگردند (یادسپاریِ واسطهٔ موفق). cors-anywhere حذف شد —
+// دموی آن امروز فعال نیست (هر درخواست ۴۰۳ «See /corsdemo» می‌دهد و
+// فعال‌سازی POST هم از مرورگر خوانده نمی‌شود) پس مسیر مرده‌ای بود.
+// کشف دقیق v280 برای تنیس: GET فید با هدر x-fsign از سرور ACAO:* می‌گیرد
+// ولی پرفلایت OPTIONS «برای مبدأ ما» ACAO برنمی‌گرداند → fetch مرورگرِ
+// مستقیم همیشه «Failed to fetch» است؛ متن HTTP-200 حتی خالی = موفق —
 // evFetchJson بدنهٔ غیرJSON را با text برمی‌گرداند؛ خطای HTTP متن ندارد.
 async function evTennisFeedApi(playerId) {
     const u = EV_TENNIS_FEED.replace('{ID}', playerId);
-    const hdr = { 'x-fsign': EV_TENNIS_FSIGN };
-    const o = { timeout: 8000, retry: false, headers: hdr };
+    const o = { timeout: 8000, retry: false, headers: { 'x-fsign': EV_TENNIS_FSIGN } };
     let r = await evFetchJson(u, o);   // مستقیم — پرفلایت فقط از میزبان مجاز می‌گذرد
     if (typeof r.text === 'string') return { ok: true, text: r.text, via: 'مستقیم' };
     let lastErr = r.err || '';
-    // مسیر ۱: corsfix (فقط localhost — روی فایل محلی کار می‌کند)
-    const cf = { name: 'corsfix', url: 'https://proxy.corsfix.com/?' + u };
-    {
-        const rr = await evFetchJson(cf.url, o);
-        if (typeof rr.text === 'string') { if (evAntenRelayIdx < 0) evAntenRelayIdx = 0; return { ok: true, text: rr.text, via: cf.name }; }
-        lastErr = 'corsfix → ' + (rr.err || 'بدنه نیامد');
-    }
-    // مسیر ۲: cors-anywhere (هرودوکو — هدر را فوروارد می‌کند؛ از هر مبدأی)
-    const ca = { name: 'cors-anywhere', url: 'https://cors-anywhere.herokuapp.com/' + u };
-    {
-        const rr = await evFetchJson(ca.url, o);
-        if (typeof rr.text === 'string') { return { ok: true, text: rr.text, via: ca.name }; }
-        lastErr = lastErr + ' | cors-anywhere → ' + (rr.err || 'بدنه نیامد');
+    // v280: همان زنجیرهٔ واسطهٔ آنتن — corsfix هدر سفارشی x-fsign را
+    // فوروارد می‌کند (تأیید زنده: فید بازیکن p_2_0_AkEPGG1p با هدر از
+    // مبدأ localhost: ۲۰۰/۱۴۰۱B دادهٔ واقعی AA÷). بقیهٔ واسطه‌ها هدر را
+    // معمولاً فوروارد نمی‌کنند ولی در بدنهٔ متنِ فیدِ بدون‌هدر هم ۴۰۱
+    // می‌آید؛ با این حال در زنجیره می‌مانند تا اگر روزی هدر را بگذرانند
+    // کار کنند (fail-fast ۸ ثانیه، یادسپاری واسطهٔ موفق مثل آنتن).
+    const relays = evRelayList(u);
+    const order = (evAntenRelayIdx >= 0) ? [evAntenRelayIdx, 0, 1, 2, 3, 4, 5].filter(function(v, i, arr) { return arr.indexOf(v) === i && v < relays.length; }) : [0, 1, 2, 3, 4, 5];
+    for (const idx of order) {
+        const rl = relays[idx];
+        const rr = await evFetchJson(rl.url, o);   // fail-fast ۸ ثانیه
+        if (typeof rr.text === 'string') {
+            // بدنهٔ متنِ فید — فقط وقتی شبیه فید فلش‌اسکور است (بلوک AA÷/ZA÷ یا خالیِ واقعی)
+            if (rr.text.indexOf('AA÷') >= 0 || rr.text.indexOf('ZA÷') >= 0 || rr.text.trim() === '' || rr.text.trim() === '0') {
+                if (evAntenRelayIdx !== idx) evAntenRelayIdx = idx;
+                return { ok: true, text: rr.text, via: rl.name };
+            }
+            lastErr = rl.name + ' → بدنهٔ فید نبود';
+        } else {
+            lastErr = rl.name + ' → ' + (rr.err || 'بدنه نیامد');
+        }
     }
     return { ok: false, err: lastErr };
 }
@@ -21601,7 +21614,7 @@ async function evSearchTennis() {
     if (!best) { evLog('⚠️ بازیکنی با نام «' + q + '» در تنیس پیدا نشد — پیام صادقانه', true); showToast('تنیس: بازیکن پیدا نشد'); return; }
     const pCountry = (best.defaultCountry || {}).name || '';
     evLog('✅ بازیکن: ' + (best.name || best.url) + (pCountry ? ' (' + evTennisPlaceFa(pCountry) + ')' : '') + ' — شناسهٔ ' + best.id, true);
-    evLog('📡 واکشی مسابقات پیش‌رو از فید فلش‌اسکور (مستقیم → corsfix برای هدر x-fsign) …');
+    evLog('📡 واکشی مسابقات پیش‌رو از فید فلش‌اسکور (مستقیم → زنجیرهٔ واسطه‌های فقط-واکشی مثل آنتن) …');
     const fd = await evTennisFeedApi(best.id);
     const now = Date.now();
     let rows = [];
@@ -21623,12 +21636,9 @@ async function evSearchTennis() {
             return;
         }
     } else {
-        // v279: مسیر اول (مستقیم → corsfix → cors-anywhere) همگی شکست خوردند.
-        // تحقیق زنده: sofascore از fetch مرورگر ۴۰۳ challenge (Cloudflare)
-        // می‌گیرد و هیچ واسطه‌ای هم از مرورگر جواب نمی‌دهد — پس مسیر دوم
-        // حذف شد و به‌جای آن پیام صادقانه + راهنما.
+        // v280: مسیر اول (مستقیم → زنجیرهٔ واسطه‌ها) شکست خورد — پیام صادقانه + راهنما.
         evLog('🚫 فید مسابقات بازیکن از هیچ مسیری خوانده نشد: ' + fd.err + ' — پیام صادقانه', true);
-        evLog('💡 راهنما: فید فلش‌اسکور به هدر x-fsign نیاز دارد. روی فایل محلی (localhost) مسیر corsfix کار می‌کند؛ اگر سهمقهٔ روزانهٔ corsfix (۶۰ درخواست) تمام شده باشد، مسیر cors-anywhere پشتیبان است. اگر باز هم نشد، چند دقیقه صبر کنید و دوباره تلاش کنید.', true);
+        evLog('💡 راهنما: فید فلش‌اسکور به هدر x-fsign نیاز دارد که مرورگر مستقیم نمی‌فرستد (پرفلایت CORS)؛ واسطه‌ها آن را فوروارد می‌کنند. روی فایل محلی (localhost) مسیر corsfix معمولاً کار می‌کند. چند دقیقه بعد دوباره تلاش کنید (واسطه‌ها هر لحظه ممکن است برگردند).', true);
         showToast('تنیس: فید بازیکن خوانده نشد — دوباره تلاش کنید');
         return;
     }
@@ -21644,6 +21654,308 @@ async function evSearchTennis() {
     if (btn) { btn.disabled = false; btn.textContent = '🎾 تنیس'; }
     }
 }
+// ═══ v281 (BA-281) — رویدادهای سروری Supabase (Edge Function ev-sync) ═══
+// الزام کاربر: «آیا نمی‌شود کدی روی سرور supabase.com اجرا کرد که همیشه
+// این رویدادها را سرچ و نگهداری و آپدیت کند در یک گروه شبکه‌ای که همهٔ
+// اعضا ببینند و دیگر محدودیت‌های مرورگر مانع اجرای درستشان نشود»
+// معماری: ① Edge Function «ev-sync» (کد کامل در راهنمای inside پنل + فایل
+// scripts/edge-ev-sync-v281.ts) هر ۵ منبع را «از سرور» می‌خواند —
+// محدودیت CORS/پرفلایت فقط قانونِ مرورگر است؛ سرور مستقیم fetch با هدر
+// می‌فرستد (حتی x-fsign فید تنیس!) → ② نتیجه‌ها با تاریخ شمسی/ساعت
+// ایران/ترجمهٔ فارسی همان‌جا ساخته و در جدول net_events (گروه EVSRV)
+// upsert می‌شوند (dedup با ev_key) → ③ همهٔ اعضای شبکه با همین کلاینت
+// جدول را می‌خوانند + broadcast «events-refresh» روی کانال net-group-EVSRV.
+// آنچه این‌جا هست: خواندن جدول + فراخوانی تابع (invoke با کلید anon) +
+// پیوند به گروه شبکه‌ای + دکمهٔ پنل رویدادها؛ fallback کامل = همان
+// زنجیره‌های v280 کلاینت (اگر تابع هنوز مستقر نشده یا خطا داد).
+const EVSRV_CODE = 'EVSRV';                      // کد دعوت گروه رویدادهای سروری
+const EVSRV_FN = 'ev-sync';                      // نام Edge Function
+const EVSRV_LAST_KEY = 'evsrv_last_pull';        // آخرین پول موفق (ms)
+const EVSRV_TTL = 30 * 60 * 1000;                // حداقل فاصلهٔ invoke: ۳۰ دقیقه
+// آدرس توابع از تنظیمات شبکه ساخته می‌شود (همان پروژهٔ کاربر):
+// https://<ref>.supabase.co/functions/v1/ev-sync
+function evSrvFnUrl() {
+    const st = (typeof netSettings === 'function' && netSettings()) || null;
+    const url = (st && st.url) || ((typeof NET_DEFAULTS !== 'undefined') ? NET_DEFAULTS.url : '');
+    if (!url) return '';
+    return url.replace(/\/$/, '') + '/functions/v1/' + EVSRV_FN;
+}
+function evSrvKey() {
+    const st = (typeof netSettings === 'function' && netSettings()) || null;
+    return (st && st.key) || ((typeof NET_DEFAULTS !== 'undefined') ? NET_DEFAULTS.key : '');
+}
+// فراخوانی سروریِ هر ۵ منبع. دو مسیر امتحان می‌شود:
+//   مسیر ۱ (اصلی): GET + هدر «apikey» (هدر apikey در فهرست ACAHِ تابع هست؛
+//     gateway Supabase با Verify-JWT-روشن آن را قبول می‌کند چون کلید anon یک
+//     JWT معتبر است). هدر apikey روی GET ساده = simple request = بدون پیش‌فرایت.
+//   مسیر ۲ (fallback): GET ساده با ?apikey= در query-string — فقط اگر تابع
+//     Verify-JWT-خاموش داشته باشد کار می‌کند؛ در غیر این صورت 401 می‌آورد.
+// در هر دو حالت، اگر gateway 401 داد → راهنمای «Verify JWT خاموش» را نشان
+// می‌دهیم (در داشبورد: Edge Functions → تابع → ... → Disable JWT verification).
+// تحقیق زندهٔ v281: POST+JSON با هدرهای سفارشی → پیش‌فرایت OPTIONS ناقص →
+// «Failed to fetch»؛ GET با هدر apikey یا query = simple request = بدون پیش‌فرایت.
+async function evSrvInvoke(tennisQ, snookerQ) {
+    const u = evSrvFnUrl();
+    if (!u) return { ok: false, err: 'تنظیمات شبکه (URL) موجود نیست' };
+    const key = evSrvKey();
+    const ctl = (window.AbortController ? new AbortController() : null);
+    const to = ctl ? setTimeout(function() { ctl.abort(); }, 25000) : null;
+    const q = 'tennis=' + encodeURIComponent(tennisQ || '') + '&snooker=' + encodeURIComponent(snookerQ || '');
+    // مسیر ۱: هدر apikey (Authorization نیز اضافه می‌شود تا gateway با Verify-JWT
+    // روشن هم بپذیرد — کلید anon یک JWT امضا‌شده است). روی GET ساده = simple.
+    const tryRequest = async function(withHeader) {
+        const qs = '?' + (withHeader ? '' : 'apikey=' + encodeURIComponent(key) + '&') + q;
+        const hdrs = withHeader ? { 'apikey': key, 'Authorization': 'Bearer ' + key } : {};
+        try {
+            const r = await fetch(u + qs, { signal: ctl ? ctl.signal : undefined, headers: hdrs });
+            const t = await r.text();
+            if (!r.ok) return { ok: false, status: r.status, err: 'HTTP ' + r.status + (t ? ' — ' + t.slice(0, 160) : '') };
+            let d = null; try { d = JSON.parse(t); } catch(e) { return { ok: false, status: r.status, err: 'پاسخ JSON نبود' }; }
+            if (!d || d.ok === false) return { ok: false, status: r.status, err: (d && d.err) || 'تابع خودش خطا گزارش کرد', logs: (d && d.logs) || [], version: (d && d.version) || '' };
+            return { ok: true, rows: (d && d.rows) || [], logs: (d && d.logs) || [], n_saved: (d && d.n_saved) || 0, n_total: (d && d.n_total) || 0, version: (d && d.version) || '' };
+        } catch(e) {
+            return { ok: false, status: 0, err: evSrvNetErr(e) };
+        }
+    };
+    let res = await tryRequest(true);          // مسیر ۱: هدر apikey + Authorization
+    if (!res.ok && (res.status === 401 || res.status === 0)) {
+        res = await tryRequest(false);         // مسیر ۲: query-string (برای Verify-JWT-خاموش)
+    }
+    if (to) clearTimeout(to);
+    return res;
+}
+// پیام خطای شبکه‌ای سروری — همان فرهنگِ netErrHint ولی مختصر رویدادها
+// (v281: نامش evSrvNetErr است — evNetErr قدیمیِ v272 (خط ۲۰۵۰۱) دست‌نخورده می‌ماند؛
+// دو تابع نباید هم‌نام باشند — تداخل تعریف در static_audit)
+function evSrvNetErr(e) {
+    const m = String((e && e.message) || e || '');
+    if (/failed to fetch|networkerror|timeout|abort/i.test(m)) return 'اینترنت به سرور تابع نمی‌رسد (یا تابع هنوز مستقر نشده) — «راهنمای سروری» در پنل را ببینید';
+    return m || 'خطای نامشخص شبکه';
+}
+// خواندن مستقیم جدول net_events از پروژهٔ شبکه (پول عمومی بدون Edge هم
+// کار می‌کند — جدول RLS-باز است و ACAO:* دارد؛ از مرورگر مستقیم خوانده می‌شود)
+async function evSrvReadRows() {
+    const sb = (typeof NET_STATE !== 'undefined') ? NET_STATE.sb : null;
+    if (sb) {
+        const r = await sb.from('net_events').select('title,sub,src,ev_date,ev_time,date_j,starts_at')
+            .order('starts_at', { ascending: true }).limit(300);
+        if (!r.error && r.data) return { ok: true, rows: (r.data || []).map(function(x) {
+            return { date: (x.ev_date ? String(x.ev_date).slice(0, 10) : ''), time: x.ev_time || '', dateJ: x.date_j || '', title: x.title, sub: x.sub || '', src: x.src };
+        }) };
+        return { ok: false, err: r.error ? r.error.message : '' };
+    }
+    // بدون کلاینت supabase-js: REST خام با کلید عمومی (publishable) — ACAO:*
+    const st = (typeof netSettings === 'function' && netSettings()) || null;
+    const url = (st && st.url) || ((typeof NET_DEFAULTS !== 'undefined') ? NET_DEFAULTS.url : '');
+    const key = evSrvKey();
+    if (!url || !key) return { ok: false, err: 'تنظیمات شبکه موجود نیست' };
+    try {
+        const r = await fetch(url.replace(/\/$/, '') + '/rest/v1/net_events?select=title,sub,src,ev_date,ev_time,date_j,starts_at&order=starts_at.asc&limit=300', {
+            headers: { 'apikey': key, 'Authorization': 'Bearer ' + key }
+        });
+        if (!r.ok) return { ok: false, err: 'HTTP ' + r.status + ' از جدول net_events (اسکریپت SQL جدید اجرا شده؟)' };
+        const d = await r.json();
+        return { ok: true, rows: (d || []).map(function(x) {
+            return { date: (x.ev_date ? String(x.ev_date).slice(0, 10) : ''), time: x.ev_time || '', dateJ: x.date_j || '', title: x.title, sub: x.sub || '', src: x.src };
+        }) };
+    } catch(e) { return { ok: false, err: evSrvNetErr(e) }; }
+}
+// تشخیص پیام «schema cache» و راهنمایی صریح (PostgREST کش schema را به‌روز
+// نکرده — یا صبر کنید یا NOTIFY pgrst در SQL Editor)
+function evSrvSchemaCacheHint(msg) {
+    if (/schema cache|could not find the table|PGRST|relation .* does not exist/i.test(msg)) {
+        return 'جدول پیدا نشد — احتمالاً کشِ schema به‌روز نشده. دو راه: (۱) ۲-۳ دقیقه صبر کنید تا خودکار به‌روز شود؛ (۲) در SQL Editor یک‌بار «NOTIFY pgrst, \'reload schema\';» را Run کنید. اگر اصلاً جدول نساخته‌اید، اسکریپت SQL بخش v281 راهنما را یک‌بار کامل اجرا کنید.';
+    }
+    return '';
+}
+// جریان کامل دکمهٔ «سروری همه»: ① اگر TTL گذشته → invoke تابع (سرور هر ۵
+// منبع را می‌خواند و جدول را آپدیت/نگهداری می‌کند) ② پول جدول ③ فیلتر
+// خواسته/ناخواستهٔ کاربر ④ رندر در همان فهرست پنل ⑤ پیام راهنما در نبود
+// تابع (deploy) با fallback زنجیره‌های v280 که همان دکمه‌های جدا هستند.
+async function evServerAll() {
+    const btn = document.getElementById('evSrvBtn');
+    if (btn) { btn.disabled = true; btn.textContent = '⏳ …'; }
+    EV_FLOW = true;
+    try {
+        const log = document.getElementById('evLog');
+        if (log) log.innerHTML = '';
+        evLog('🌐 رویدادهای سروری (Supabase Edge Function «ev-sync») — شروع', true);
+        // 🔧 v282.4: عضویت اتوماتیک بی‌صدا در گروه «رویدادها» (EVSRV) — کاربر:
+        // «مگر نباید اتوماتیک به گروه اضافه شود؟» — در پس‌زمینه می‌پیوندد؛
+        // دکمهٔ عضویت با evSrvJoinBtnSync پنهان و چیپ «عضو ✓» می‌نشیند.
+        try { evSrvAutoJoin(); } catch(e) {}
+        // v282.4: آخرین فراخوانی = JSON {at, tennis, snooker} — اگر نام بازیکن
+        // عوض شده باشد، TTL ۳۰ دقیقه دور زده می‌شود و تازه‌خوانی با نام جدید می‌رود
+        let lastPull = { at: 0, tennis: '', snooker: '' };
+        try {
+            const _lp = JSON.parse(localStorage.getItem(EVSRV_LAST_KEY) || '{"at":0,"tennis":"","snooker":""}');
+            if (typeof _lp === 'number') lastPull = { at: _lp, tennis: '', snooker: '' };   // قالب عددی قدیمی
+            else if (_lp && typeof _lp === 'object') lastPull = { at: _lp.at || 0, tennis: String(_lp.tennis || ''), snooker: String(_lp.snooker || '') };
+        } catch(e) {}
+        const tnInp = document.getElementById('evTennisName');
+        const wkInp = document.getElementById('evWstName');
+        let tennisQ = (tnInp && String(tnInp.value || '').trim()) || '';
+        let snookerQ = (wkInp && String(wkInp.value || '').trim()) || '';
+        if (!tennisQ) { try { tennisQ = localStorage.getItem(EV_TENNIS_NAME_KEY) || ''; } catch(e) {} }
+        if (!snookerQ) { try { snookerQ = localStorage.getItem(EV_WST_NAME_KEY) || ''; } catch(e) {} }
+        const namesChanged = (tennisQ !== lastPull.tennis) || (snookerQ !== lastPull.snooker);
+        // ① invoke فقط اگر ۳۰ دقیقه گذشته «یا نام بازیکن عوض شده» (کرون بیرونی/عضو دیگری هم تازه کرده باشد)
+        if (Date.now() - lastPull.at > EVSRV_TTL || namesChanged) {
+            if (namesChanged) evLog('🔄 نام بازیکن عوض شده — به‌روزرسانی تازهٔ سرور با نام‌های جدید …', true);
+            // 🔧 v282.5: نام‌های ارسالی شفاف نشان داده می‌شود — سرور دقیقاً همین
+            // دو نام را جست‌وجو می‌کند (خالی = پیش‌فرض: تنیس یانیک سینر / اسنوکر حسین وفایی)
+            evLog('📡 فراخوانی سروری تابع ev-sync — سرچ با: تنیس «' + (tennisQ || 'پیش‌فرض یانیک سینر') + '» / اسنوکر «' + (snookerQ || 'پیش‌فرض حسین وفایی') + '» (همین دو کادر بالای بخش سروری)', true);
+            const inv = await evSrvInvoke(tennisQ, snookerQ);
+            if (inv.ok) {
+                try { localStorage.setItem(EVSRV_LAST_KEY, JSON.stringify({ at: Date.now(), tennis: tennisQ, snooker: snookerQ })); } catch(e) {}
+                evLog('✅ سرور ' + toPersianNumber(inv.n_total || 0) + ' رویداد خواند و ' + toPersianNumber(inv.n_saved || 0) + ' ردیف را در گروه شبکه‌ای ذخیره/به‌روز کرد', true);
+                (inv.logs || []).slice(0, 6).forEach(function(l) { evLog('   • ' + l, false); });
+            } else {
+                evLog('↪️ تابع سروری جواب نداد: ' + inv.err, true);
+                const fnVer = inv.version || '';
+                if (/UNAUTHORIZED|401|Missing authorization header/i.test(inv.err || '')) {
+                    evLog('💡 راهنما: خطای 401 یعنی «Verify JWT» روی تابع هنوز روشن است. در داشبورد: Edge Functions → روی «ev-sync» → Details/⋯ → Function settings → «Verify JWT» را خاموش کنید → Save. سپس دوباره امتحان کنید. (تابع فقط جدول عمومی net_events را می‌خواند — امن است.)', true);
+                } else if (/42501|permission denied|Grant the required privileges/i.test(inv.err || '')) {
+                    // v282.2: جدول به نقش دیتابیسِ تابع اجازه نمی‌دهد — یک خط SQL فوری می‌کشد
+                    evLog('💡 راهنما (۴۰۳/۴۲۵۰۱): جدول net_events به نقش دیتابیسِ تابع اجازهٔ نوشتن نمی‌دهد (اسکریپت‌های قدیمی فقط به anon/authenticated اجازه می‌دادند). در داشبورد → SQL Editor این یک خط را Run کنید — فوری است و به Deploy مجدد نیازی ندارد: «GRANT SELECT, INSERT, UPDATE, DELETE ON public.net_events TO anon, authenticated, service_role;» سپس دکمهٔ سروری را دوباره بزنید. (راه دوم: Secret «SUPABASE_SERVICE_ROLE» را از تابع حذف کنید تا تابع از کلید apikey خودِ برنامه استفاده کند — آن هم اجازه دارد. اسکریپت جامع v282.3 داخل برنامه این اجازه را هم می‌دهد.)', true);
+                } else if (/Secrets|SUPABASE_URL|SUPABASE_SERVICE_ROLE|service_role|کلیدی به تابع نرسید/i.test(inv.err || '') && !/^v282/.test(fnVer)) {
+                    // v282.1: متن تابع قدیمی است — نسخهٔ جدید بدون Secret کار می‌کند
+                    // (فقط وقتی تابع نسخهٔ v282+ را گزارش نکرده — v282.2: hint اشتباهِ خطای ۴۲۵۰۱ رفع شد)
+                    evLog('💡 راهنما (v282.1): این یعنی متن تابع شما «قدیمی» است — نسخهٔ جدید دیگر به Secret نیاز ندارد (آدرس را از host درخواست و کلید را از هدر apikey خودش می‌گیرد؛ حتی خواندن env در متن قدیمی هم باگ داشت). در «راهنمای سروری» گام ۲: کل متن فایل edge-ev-sync-v2822.ts را روی همان تابع دوباره Deploy کنید؛ تابع قبلی را پاک نکنید. بعد دکمهٔ سروری را دوباره بزنید.', true);
+                } else {
+                    evLog('💡 راهنما: تابع هنوز مستقر نشده یا سرویس موقتاً خاموش است — وابسته نیستیم: جدول را می‌خوانیم و دکمه‌های جدا (اسنوکر/فرمول‌۱/تنیس/جستجوی رویدادها) با زنجیره‌های مرورگری همان کار را می‌کنند (v280). راهنمای مستقرسازی در «راهنمای سروری» پایین پنل.', true);
+                }
+                // v281.2: لاگ‌های داخل خود تابع (منابع/ذخیره) را هم نشان بده — عیب‌یابی فوری
+                (inv.logs || []).slice(0, 6).forEach(function(l) { evLog('   • تابع: ' + l, false); });
+            }
+        } else {
+            evLog('⏭ فراخوانی سروری لازم نبود (کمتر از ۳۰ دقیقه از آخرین به‌روزرسانی و نام بازیکن‌ها هم تغییری نکرده) — خواندن مستقیم جدول', true);
+        }
+        // ② پول جدول
+        evLog('📡 خواندن جدول net_events (گروه EVSRV — همهٔ اعضا همین را می‌بینند) …', true);
+        const rr = await evSrvReadRows();
+        if (!rr.ok) {
+            const hint = evSrvSchemaCacheHint(rr.err || '');
+            evLog('🚫 جدول net_events خوانده نشد: ' + (rr.err || '') + (hint ? '\n' + hint : ' — اسکریپت SQL جدید (بخش v281) را یک بار در SQL Editor اجرا کنید'), true);
+            showToast('سروری: جدول خوانده نشد');
+            return;
+        }
+        let rows = rr.rows || [];
+        // فقط آینده (نگهداری سرور گذشته‌ها را پاک می‌کند؛ این هم گارد)
+        const now = Date.now();
+        rows = rows.filter(function(r) {
+            if (!r.date || !r.time) return true;
+            const st = Date.parse(r.date + 'T' + r.time + ':00+03:30');
+            return isNaN(st) || st > now - 24 * 3600 * 1000;
+        });
+        evLog('✅ ' + toPersianNumber(rows.length) + ' رویداد از سرور خوانده شد', true);
+        // ③ فیلتر خواسته/ناخواستهٔ کاربر — همان فیلتر پنل (خواسته‌ها «یا»، ناخواسته‌ها «نه»)
+        rows = evApplyWantedFilters(rows);
+        evLog('🔎 بعد از فیلتر شما: ' + toPersianNumber(rows.length) + ' رویداد', true);
+        // ④ رندر انباشتی همان فهرست
+        if (!rows.length) { evLog('⚠️ رویدادی مطابق فیلتر شما نبود (جدول سرور یا تنیسِ بدون مسابقه) — پیام صادقانه', true); showToast('سروری: موردی نبود'); return; }
+        const fresh = evFreshRows(rows, _evResults);
+        if (!fresh.length) { evLog('⚠️ مورد جدیدی نبود — همهٔ رویدادهای سروری قبلاً در فهرست یا گروه «رویدادها» هستند (پیام صادقانه)', true); showToast('سروری: مورد جدیدی نبود'); return; }
+        _evResults = _evResults.concat(fresh);
+        evRenderResults();
+        evScrollListIntoView();
+    } finally {
+        EV_FLOW = false;
+        if (btn) { btn.disabled = false; btn.textContent = '🌐 سروری — همه (شبکه‌ای)'; }
+    }
+}
+// فیلتر خواسته/ناخواسته روی ردیف‌های سروری — همان منطق runEventsSearch
+// (خواسته‌ها با «یا» / ناخواسته‌ها حذف می‌کنند؛ بدون خواسته = همه)
+function evApplyWantedFilters(rows) {
+    let wanted = [], unwanted = [];
+    try {
+        wanted = JSON.parse(localStorage.getItem('event_search_wanted') || '[]') || [];
+        unwanted = JSON.parse(localStorage.getItem('event_search_unwanted') || '[]') || [];
+    } catch(e) {}
+    wanted = (wanted || []).map(function(x) { return String(x || '').trim(); }).filter(Boolean);
+    unwanted = (unwanted || []).map(function(x) { return String(x || '').trim(); }).filter(Boolean);
+    const norm = function(s) { return String(s || '').toLowerCase().replace(/[یی]‌/g, 'ی').replace(/\u200c/g, ' ').trim(); };
+    return (rows || []).filter(function(r) {
+        const hay = norm((r.title || '') + ' ' + (r.sub || ''));
+        if (unwanted.some(function(w) { return hay.indexOf(norm(w)) >= 0; })) return false;
+        if (wanted.length && !wanted.some(function(w) { return hay.indexOf(norm(w)) >= 0; })) return false;
+        return true;
+    });
+}
+// عضویت/ساخت گروه شبکه‌ای «رویدادها» با کد EVSRV (هر عضو با یک دکمه
+// عضو می‌شود؛ اعضا جدول net_events را می‌بینند — RLS باز است و کد ثابت)
+// 🔧 v282.4 (BA-282.4): عضویت اتوماتیک بی‌صدا در گروه رویدادهای سروری —
+// درخواست کاربر: «مگر نباید اتوماتیک به گروه اضافه شود؟» قبلاً دکمهٔ
+// «🛰️ عضویت…» پیشنهاد می‌داد؛ حالا با وصل‌شدن شبکه و باز شدن پنل رویدادها
+// خودش می‌پیوندد (بدون تغییر گروه فعال — netSetActiveGroup صدا زده
+// نمی‌شود — و بدون پیام خطا؛ فقط یک SELECT + در نبود عضویت یک INSERT).
+let EVSRV_AUTOJOIN_TRY = false;
+async function evSrvAutoJoin() {
+    const sb = (typeof NET_STATE !== 'undefined') ? NET_STATE.sb : null;
+    if (!sb || (typeof ghEnabled === 'function' && ghEnabled())) return false;
+    if (netMyGroups().some(function(g) { return g.code === EVSRV_CODE; })) { evSrvJoinBtnSync(); return true; }
+    if (EVSRV_AUTOJOIN_TRY) return netMyGroups().some(function(g) { return g.code === EVSRV_CODE; });
+    EVSRV_AUTOJOIN_TRY = true;
+    try {
+        const r = await sb.from('net_groups').select('*').eq('code', EVSRV_CODE).limit(1);
+        let g = (r.data || [])[0];
+        // 🔧 v282.5 (BA-282.5): گروه «رویدادها» حالا ردیف واقعی net_groups
+        // دارد — اگر هیچ کلاینت/SQL/تابع هنوز نساخته، همین کلاینت بی‌صدا
+        // می‌سازد (RLS باز)؛ در رقابت دو کلاینت، خطای یکتا بودن کد → دوباره
+        // می‌خوانیم و برنده را می‌پذیریم. علت ریشه‌ای «گروهی با این کد پیدا
+        // نشد» همین نبودِ ردیف بود.
+        if (!g) {
+            const cg = await sb.from('net_groups').insert({ code: EVSRV_CODE, name: 'رویدادها', created_by: netMyUid() });
+            if (!cg.error && cg.data && cg.data[0]) g = cg.data[0];
+            if (!g) {
+                const r2 = await sb.from('net_groups').select('*').eq('code', EVSRV_CODE).limit(1);
+                g = (r2.data || [])[0];
+            }
+            if (!g) return false;
+        }
+        const mem = await sb.from('net_members').select('*').eq('group_id', g.id).eq('user_id', netMyUid()).limit(1);
+        if (!((mem.data || []).length)) {
+            const ins = await sb.from('net_members').insert({ group_id: g.id, user_id: netMyUid(), display_name: NET_STATE.myName || 'کاربر' });
+            if (ins.error) throw new Error(ins.error.message);
+        }
+        netEnsureGroupInMain({ id: g.id, code: g.code, name: g.name }, false);
+        evSrvJoinBtnSync();
+        return true;
+    } catch(e) { return false; }
+}
+// 🔧 v282.4: وضعیت دکمهٔ عضویت — عضو شدی → دکمه پنهان و چیپ تأیید می‌نشیند
+function evSrvJoinBtnSync() {
+    const btn = document.getElementById('evSrvJoinBtn');
+    if (!btn) return;
+    const member = netMyGroups().some(function(g) { return g.code === EVSRV_CODE; });
+    if (!member) { btn.style.display = ''; return; }
+    btn.style.display = 'none';
+    let chip = document.getElementById('evSrvJoinChip');
+    if (!chip) {
+        chip = document.createElement('div');
+        chip.id = 'evSrvJoinChip';
+        chip.style.cssText = 'font-size:11.5px;color:#0b7a4b;background:#e8f5ee;border:1px solid #bfe3d0;border-radius:8px;padding:6px 9px;text-align:center;';
+        btn.parentNode.insertBefore(chip, btn.nextSibling);
+    }
+    chip.style.display = 'block';
+    chip.textContent = '🛰️ عضو گروه شبکه‌ای «رویدادها» هستید — رویدادهای سروری برای همهٔ اعضا دیده می‌شود';
+}
+async function evSrvJoinNetGroup() {
+    if (!(typeof NET_STATE !== 'undefined' && (NET_STATE.sb || NET_STATE.gh))) { showToast('ابتدا از منوی ☰ → 🛰️ شبکه به پروژهٔ Supabase وصل شوید'); return; }
+    try {
+        const myGroups = (typeof netMyGroups === 'function') ? netMyGroups() : [];
+        if (myGroups.some(function(g) { return g.code === EVSRV_CODE; })) { showToast('عضو گروه «رویدادها» هستید ✓'); evSrvJoinBtnSync(); return; }
+        if (typeof netJoinGroup !== 'function') { showToast('شبکه فعال نیست'); return; }
+        // netJoinGroup کد را از ورودی «کلید پیوستن» می‌خواند — پرش می‌کنیم و فراخوانی
+        const inp = document.getElementById('netJoinCode');
+        const old = inp ? inp.value : '';
+        if (inp) inp.value = EVSRV_CODE;
+        try { await netJoinGroup(); } finally { if (inp) inp.value = old; }
+        evLog('✅ عضو گروه شبکه‌ای «رویدادها» (کد EVSRV) شدید — همهٔ اعضا رویدادهای سروری می‌بینند', true);
+        evSrvJoinBtnSync();
+    } catch(e) { showToast('⚠️ ' + String((e && e.message) || e)); }
+}
+// ═══ پایان v281 ═══
 // نوار نوتیف زیر هدر برنامه — «🔔 شبکه: ۳ پیام جدید …» با لمس به همان گروه می‌رود
 function netNotifStripRender() {
     let strip = document.getElementById('netNotifStrip');
@@ -22057,7 +22369,12 @@ async function netLoadTasks() {
     if (!NET_STATE.sb) return;
     try {
         const r = await NET_STATE.sb.from('net_tasks').select('*').eq('group_id', g.id).order('created_at', { ascending: true });
-        if (!r.error) { NET_STATE.tasks = r.data || []; netSyncToMain(); }
+        if (!r.error) {
+            // v282: تسک‌های در-صفِ حذف آفلاین هم از پنل پنهان شوند (هماهنگ با صفحهٔ اصلی)
+            const _pd = netPendLoad().filter(function(p) { return p.kind === 'del'; }).map(function(p) { return p.netId; });
+            NET_STATE.tasks = (r.data || []).filter(function(t) { return !t.deleted && _pd.indexOf(t.id) < 0; });
+            netSyncToMain();
+        }
     } catch(e) {}
 }
 // BA-231: جهش مشترک روی تسک‌های یک گروه در بک‌اند گیت‌هاب
@@ -22081,7 +22398,11 @@ async function ghMutateTask(code, fn) {
 function netTaskSharedFields(item) {
     return {
         title: item.text,
-        deadline: item.deadline ? String(item.deadline).slice(0, 10) : null,
+        // v282.3: رشتهٔ کامل سررسید (با ساعت) — قبلاً slice(0,10) ساعت را
+        // قیچی می‌کرد و رندر «X ساعت مانده» بین دستگاه‌ها متفاوت می‌شد.
+        // روی دیتابیس‌های قدیمی (ستون date) پستگرس بی‌صدا به تاریخ می‌بُرد؛
+        // با اسکریپت v282.3 ستون text می‌شود و ساعت می‌ماند.
+        deadline: item.deadline ? String(item.deadline) : null,
         repeat: (item.repeat && item.repeat.type && item.repeat.type !== 'none')
             ? JSON.stringify({ type: item.repeat.type, value: item.repeat.value, endDate: item.repeat.endDate || '' })
             : null,
@@ -22137,13 +22458,13 @@ async function netAddTaskCore(title, deadline, assigneeId, groupOverride, extra)
         } catch(e) { showToast('⚠️ ' + ((e && e.message) || e)); return null; }
     }
     if (!NET_STATE.sb) { showToast('⚠️ گروه فعال نیست'); return null; }
+    const row = {   // v282.3: بیرون از try تا catchِ 23505 هم به id کلاینت برسد
+        group_id: g.id, title: title, deadline: deadline || null,
+        owner_id: netMyUid(), owner_name: NET_STATE.myName,
+        assignee_id: asg.id, assignee_name: asg.name
+    };
+    if (extra) Object.assign(row, extra);   // K4: تمام جزئیات تسک معمولی (+ id کلاینت در v282.3)
     try {
-        const row = {
-            group_id: g.id, title: title, deadline: deadline || null,
-            owner_id: netMyUid(), owner_name: NET_STATE.myName,
-            assignee_id: asg.id, assignee_name: asg.name
-        };
-        if (extra) Object.assign(row, extra);   // K4: تمام جزئیات تسک معمولی
         const r = await NET_STATE.sb.from('net_tasks').insert(row).select();
         if (r.error) throw new Error(r.error.message);
         NET_broadcast('tasks-refresh', {});
@@ -22151,6 +22472,20 @@ async function netAddTaskCore(title, deadline, assigneeId, groupOverride, extra)
         return r.data[0];
     } catch(e) {
         const m = (e && e.message) || String(e);
+        // 🔧 v282.3: خطای تکرار (23505) با id کلاینت یعنی ردیف «قبلاً» رفته
+        // (تلاش قبلی موفق بوده ولی نوشتن netId گم شده) — موفق در نظر بگیر و
+        // همان ردیف را برگردان؛ نه ردیف دوم، نه پیام خطا به کاربر
+        if (/23505|duplicate key|unique/i.test(m) && row && row.id && NET_STATE.sb) {
+            try {
+                const g2 = await NET_STATE.sb.from('net_tasks').select('*').eq('id', row.id).limit(1);
+                const found = (g2.data || [])[0];
+                if (found && !found.deleted) {
+                    NET_broadcast('tasks-refresh', {});
+                    await netLoadTasks();
+                    return found;
+                }
+            } catch(e2) {}
+        }
         showToast('⚠️ ' + m + (m.indexOf('column') >= 0 || m.indexOf('repeat') >= 0 || m.indexOf('deleted') >= 0 ? ' — اسکریپت SQL جدید را در Supabase اجرا کنید' : ''));
         return null;
     }
@@ -22231,10 +22566,18 @@ async function netDeleteTask(id) {
     try {
         const r = await NET_STATE.sb.from('net_tasks').update({ deleted: true, updated_at: new Date().toISOString() }).eq('id', id);
         if (r.error) throw new Error(r.error.message);
+        netPendRemove('del', id);   // v282: اگر از صف حذف بود، حالا قطعی‌شد
         NET_broadcast('tasks-refresh', {});
         await netLoadTasksAll();
         showToast('تسک حذف شد');
-    } catch(e) { showToast('⚠️ ' + (e.message || e)); }
+        return true;
+    } catch(e) {
+        // v282: حذف محلی انجام شده (deleteItem) — در صف بگذار تا سینکِ بعدی
+        // آن را «زنده» نبیند و به‌محض برگشتن اینترنت از سرورِ همه هم حذف شود
+        netPendAdd({ kind: 'del', netId: id, code: g ? g.code : '' });
+        showToast('⚠️ ' + (e.message || e) + ' — از این دستگاه حذف شد؛ به‌محض برگشتن اینترنت از سرور بقیه هم حذف می‌کنند');
+        return false;
+    }
 }
 
 // ─── BA-237..241: چند گروه هم‌زمان + مدیریت تسک از صفحهٔ اصلی + ویرایش/حذف گروه ───
@@ -22262,6 +22605,135 @@ function netEnsureGroupInMain(g, isOwner) {
         if (typeof currentView !== 'undefined' && currentView === 'groups') { try { renderGroupsView(); } catch(e) {} }
     } catch(e) {}
 }
+// ─── v282 (BA-282): صف آفلاین تسک‌های شبکه — دو باگ واقعی کاربر ───
+//   باگ ۱ «تسک پاک می‌کنم بعد یک ثانیه برمی‌گردد + Failed to fetch»:
+//     deleteItem محلی را بلافاصله حذف می‌کرد و netDeleteTask بدون await
+//     می‌فرستاد؛ اگر update سرور شکست می‌خورد (قطعی/فیلترشکن)، سینک بعدی
+//     ردیفِ هنوز‌محذوف‌نشدهٔ سرور را دوباره محلی می‌ساخت (resurrection).
+//   باگ ۲ «تسک‌های قبلی یک نفر دیده نمی‌شود ولی جدیدش دیده می‌شود»:
+//     تسک‌هایی که هنگام قطعی ساخته می‌شدند (insert شکست خورد) هیچ‌وقت
+//     netId نمی‌گرفتند و هیچ‌وقت دوباره پوش نمی‌شدند → فقط محلی می‌ماندند
+//     و برای بقیه اعضا نامرئی بودند.
+//   راه‌حل: ① صف حذف (net_pend_v1) — حذف ناموفق ثبت و هر چرخهٔ سینک
+//     دوباره امتحان می‌شود؛ تا وقتی در صف است، سینک آن id را «زنده»
+//     نمی‌بیند (مهار بازیابی). ② repush — هر چرخه، تسک‌های محلیِ
+//     netCode‌دارِ بدون netId (حداکثر ۵ در چرخه) به سرور پوش می‌شوند و
+//     netId می‌گیرند → تسک‌های دوران قطعی خودکار ترمیم می‌شوند.
+const NET_PEND_KEY = 'net_pend_v1';
+function netPendLoad() {
+    try { const a = JSON.parse(localStorage.getItem(NET_PEND_KEY) || '[]'); return Array.isArray(a) ? a : []; } catch(e) { return []; }
+}
+function netPendSave(a) {
+    try { localStorage.setItem(NET_PEND_KEY, JSON.stringify(a.slice(-200))); } catch(e) {}
+}
+function netPendAdd(op) {
+    const a = netPendLoad();
+    if (!a.some(function(p) { return p.kind === op.kind && p.netId === op.netId; })) {
+        a.push(Object.assign({ at: new Date().toISOString() }, op));
+        netPendSave(a);
+    }
+}
+function netPendRemove(kind, netId) {
+    netPendSave(netPendLoad().filter(function(p) { return !(p.kind === kind && p.netId === netId); }));
+}
+let NET_PEND_TRY_AT = 0;
+// هر چرخهٔ سینک (۱۵ ثانیه گرم‌نگهدار): حذف‌های در صف را دوباره روی سرور می‌زند
+function netPendRetry() {
+    if (!NET_STATE.sb) return;
+    const now = Date.now();
+    if (now - NET_PEND_TRY_AT < 15000) return;
+    NET_PEND_TRY_AT = now;
+    netPendLoad().forEach(function(p) {
+        if (p.kind !== 'del' || !p.netId) return;
+        try {
+            NET_STATE.sb.from('net_tasks')
+                .update({ deleted: true, updated_at: new Date().toISOString() }).eq('id', p.netId)
+                .then(function(r) { if (!r.error) netPendRemove('del', p.netId); })
+                .catch(function() {});
+        } catch(e) {}
+    });
+}
+const NET_PUSHING = {};   // id محلی → true؛ جلوگیری از پوش دوبلهٔ هم‌زمان
+// 🔧 v282.3 (BA-282.3): شناسهٔ uuid استاندارد ساخته‌شده در کلاینت — ردیف سرور
+// با همین id ساخته می‌شود؛ پس تلاش دوبارهٔ همان تسک (قطعیِ لحظه‌ای، رقابت
+// سینک، رفرش وسط کار) به unique violation می‌خورد و «بازیابی netId» می‌شود،
+// نه ردیف دوم. (الگوی ev_key جدول net_events — ضدتکرار ساختاریافته.)
+function netUuid() {
+    if (typeof crypto !== 'undefined' && crypto.randomUUID) return crypto.randomUUID();
+    const h = '0123456789abcdef'; let s = '';
+    for (let i = 0; i < 32; i++) s += h[Math.floor(Math.random() * 16)];
+    return s.slice(0, 8) + '-' + s.slice(8, 12) + '-4' + s.slice(13, 16) + '-a' + s.slice(17, 20) + '-' + s.slice(20, 32);
+}
+function netRepushLocalTasks(g, items) {
+    if (!g || !g.code || !NET_STATE.sb) return;
+    const list = (items || []).filter(function(x) {
+        return x && x.netCode === g.code && !x.netId && x.text && x.id.indexOf('nt_') !== 0 && !NET_PUSHING[x.id];
+    });
+    list.slice(0, 5).forEach(function(x) {   // هر چرخه حداکثر ۵ — بدون طوفان درخواست
+        NET_PUSHING[x.id] = true;
+        Promise.resolve(netRepushOne(g, x)).catch(function() {}).finally(function() { delete NET_PUSHING[x.id]; });
+    });
+}
+// v282.3: نوشتن netId روی تسک محلی + حذف آینه‌های تکراری همان ردیف
+function netClaimServerRow(localId, serverId, ownerName) {
+    try {
+        const items = getDB();
+        const it = items.find(function(y) { return y.id === localId; });
+        if (it) { it.netId = serverId; it.netOwner = it.netOwner || ownerName || NET_STATE.myName; it.netOwnerId = it.netOwnerId || netMyUid(); }
+        const dupes = it ? items.filter(function(y) { return y.netId === serverId && y.id !== it.id; }) : [];
+        if (dupes.length) {
+            const keep = items.filter(function(y) { return !dupes.some(function(d) { return d.id === y.id; }); });
+            items.length = 0; Array.prototype.push.apply(items, keep);
+        }
+        setDB(items);
+    } catch(e) {}
+}
+async function netRepushOne(g, x) {
+    try {
+        // group_id واقعی سرور: اگر g.id معتبر نبود، با کد گروه بپرس
+        let gid = g.id;
+        if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(gid || ''))) {
+            const gr = await NET_STATE.sb.from('net_groups').select('id').eq('code', g.code).limit(1);
+            gid = ((gr.data || [])[0] || {}).id;
+        }
+        if (!gid) return;
+        // v282.3: شناسهٔ ثابت کلاینت (یک‌بار ساخته و ذخیره می‌شود) — retry همان
+        // id را می‌زند؛ 23505 یعنی ردیف قبلاً رفته → netId بازیابی، نه ردیف دوم
+        const items0 = getDB();
+        const it0 = items0.find(function(y) { return y.id === x.id; });
+        let cid = (it0 && it0.netClientId) || '';
+        if (!cid) {
+            cid = netUuid();
+            if (it0) { it0.netClientId = cid; setDB(items0); }
+        }
+        const row = Object.assign({
+            id: cid,
+            group_id: gid, title: x.text,
+            // v282.3: ساعتِ سررسید هم می‌رود — قبلاً slice(0,10) آن را قیچی می‌کرد
+            // و همهٔ دستگاه‌ها زمانِ متفاوتی نشان می‌دادند (ستون هم در SQL حالا text است)
+            deadline: x.deadline ? String(x.deadline) : null,
+            owner_id: x.netOwnerId || netMyUid(), owner_name: x.netOwner || NET_STATE.myName,
+            assignee_id: x.netAssigneeId || netMyUid(), assignee_name: x.netAssignee || NET_STATE.myName
+        }, netTaskSharedFields(x));
+        row.created_at = x.createdAt || new Date().toISOString();
+        const r = await NET_STATE.sb.from('net_tasks').insert(row).select();
+        if (r.error) {
+            const em = String((r.error && (r.error.code || '')) || '') + ' ' + String((r.error && r.error.message) || '');
+            if (/23505|duplicate key|unique/i.test(em)) {
+                // ردیف با همین id قبلاً روی سرور هست — فقط netId را بازیابی کن
+                const g2 = await NET_STATE.sb.from('net_tasks').select('*').eq('id', cid).limit(1);
+                const found = (g2.data || [])[0];
+                if (found && !found.deleted) { netClaimServerRow(x.id, found.id, found.owner_name); return; }
+                if (found && found.deleted) return;   // تومبستون — pull خودش پاکش می‌کند
+            }
+            throw new Error((r.error && r.error.message) || 'insert failed');
+        }
+        const t = (r.data || [])[0];
+        if (!t) return;
+        netClaimServerRow(x.id, t.id, t.owner_name);
+    } catch(e) { /* قطعی — چرخهٔ بعدی دوباره امتحان می‌کند (با همان netClientId) */ }
+}
+
 // BA-237: هم‌گام‌سازی تسک‌های یک گروه مشخص (نه فقط گروه فعال)
 // K4 (BA-250): «تمام جزئیات» سینک می‌شود — متن، سررسید، تکرار، انجام‌شده(+زمان)،
 // معلق، لغو، فوری، پین، مسئول، سازنده. حذف هم با پرچم deleted از سرور می‌آید و
@@ -22277,10 +22749,25 @@ function netSyncGroupTasks(g, tasks) {
         let changed = false;
         const gid = 'net_' + g.code;
         const alive = {};   // K4: تسک‌های زندهٔ سرور — بقیه از محلی حذف می‌شوند
+        // v282: صف حذف آفلاین — این idها هنوز روی سرور حذف نشده‌اند ولی کاربر
+        // محلی حذفشان کرده؛ سینک نباید آن‌ها را «زنده» ببیند (مهار بازیابی)
+        const pendDel = netPendLoad().filter(function(p) { return p.kind === 'del' && p.code === g.code; }).map(function(p) { return p.netId; });
         (tasks || []).forEach(function(t) {
-            if (t.deleted) return;   // K4: تومبستون حذف — پایین‌تر پاک می‌شود
+            if (t.deleted || pendDel.indexOf(t.id) >= 0) return;   // K4 + v282: تومبستون یا در صف حذف
             alive[t.id] = true;
             let it = items.find(function(x) { return x.netId === t.id; });
+            // 🔧 v282.4 (BA-282.4): claim با شناسهٔ کلاینت — درخواست کاربر:
+            // «تسک تکراری در لحظهٔ ایجاد هنوز هست، یک لحظه بعد پاک می‌شود؛
+            // اصلاً نباید ایجاد شود». تسکِ تازه‌ساختهٔ همین دستگاه netClientId
+            // را «قبل از» insert ذخیره می‌کند؛ سینکِ رقابتیِ میان‌پرواز (همان
+            // netLoadTasks داخل netAddTaskCore) به‌جای ساختنِ آینهٔ دومِ
+            // 'nt_…' (که فلشِ تکراری روی صفحه می‌داد و سپس حذف می‌شد)، همان
+            // تسک محلی را claim می‌کند: netId = ردیف سرور → هیچ آیتم دوم
+            // ساخته و پاک نمی‌شود.
+            if (!it) {
+                const cand = items.find(function(x) { return x.netClientId === t.id && !x.netId; });
+                if (cand) { cand.netId = t.id; it = cand; changed = true; }
+            }
             if (!it) {
                 it = { id: 'nt_' + t.id, netId: t.id, netCode: g.code, groupId: gid,
                     text: t.title, deadline: t.deadline || null, done: !!t.done,
@@ -22312,6 +22799,16 @@ function netSyncGroupTasks(g, tasks) {
                 // کاربر زیرگروه را ندارد، نام سرور مرجع نمایش می‌شود
                 if ((it.subgroupId || null) !== (t.subgroup_id || null)) { it.subgroupId = t.subgroup_id || null; changed = true; }
                 if ((it.netOwner || '') !== (t.owner_name || '') || (it.netOwnerId || '') !== (t.owner_id || '')) { it.netOwner = t.owner_name || ''; it.netOwnerId = t.owner_id || ''; changed = true; }
+                // 🔧 v282.3: ترمیم سررسیدِ بدون‌ساعت — ردیف‌های قدیمی (ستون date +
+                // slice(0,10) قدیم) ساعت را از دست داده بودند و هر دستگاه «X ساعت
+                // مانده»ٔ متفاوتی نشان می‌داد. اگر نسخهٔ محلیِ همین تسک ساعت دارد
+                // (دستگاه سازنده)، یک‌بار به سرور می‌فرستد (ستون حالا text است)
+                // تا همه یکسان ببینند. dlHeal ضد حلقهٔ آپدیت بی‌پایان.
+                if (it.netId && NET_STATE.sb && !ghEnabled() && !NET_STATE.dlHeal[it.netId]
+                    && String(t.deadline || '').length <= 10 && (it.deadline || '') && String(it.deadline).length > 10) {
+                    NET_STATE.dlHeal[it.netId] = true;
+                    NET_STATE.sb.from('net_tasks').update({ deadline: String(it.deadline), updated_at: new Date().toISOString() }).eq('id', it.netId).then(function() {}).catch(function() {});
+                }
             }
         });
         // K4: تسک‌های حذف‌شده روی سرور (تومبستون یا ردیف پاک‌شده) از محلی هم حذف شوند
@@ -22319,10 +22816,45 @@ function netSyncGroupTasks(g, tasks) {
             const x = items[i];
             if (x.netCode === g.code && x.netId && !alive[x.netId]) { items.splice(i, 1); changed = true; }
         }
+        // 🔧 v282.3: پاک‌سازی تکراری‌های موجود سرور (اثر رقابتِ قدیمیِ push) —
+        // دو ردیف هم‌عنوان + هم‌سررسید (روز) + هم‌سازنده + هم‌مسئول که در
+        // پنجرهٔ ۱۲۰ ثانیه ساخته شده‌اند: قدیمی‌ترش می‌ماند، بقیه تومبستون.
+        if (NET_STATE.sb && !ghEnabled()) netDedupServerRows(g, tasks);
         if (changed) {
             localStorage.setItem(DB_KEY, JSON.stringify(items));
             if (typeof currentView !== 'undefined' && (currentView === 'tasks' || currentView === 'groups')) { try { render(); } catch(e) {} }
         }
+        // v282: صف آفلاین — حذف‌های در صف دوباره امتحان + تسک‌های بدون netId پوش
+        if (NET_STATE.sb && !ghEnabled()) {
+            netPendRetry();
+            netRepushLocalTasks(g, items);
+        }
+    } catch(e) {}
+}
+// 🔧 v282.3 (BA-282.3): حذفِ ردیف‌های تکراریِ سرورِ پیش‌آمده با رقابت قدیمی —
+// شرط‌ها محافظه‌کارانه‌اند (عنوان + روز سررسید + سازنده + مسئول یکسان،
+// ساخت در ۱۲۰ ثانیه) تا تسک واقعیِ مشابه اشتباهی پاک نشود.
+function netDedupServerRows(g, tasks) {
+    try {
+        if (!NET_STATE.sb || ghEnabled() || !g || !g.code) return;
+        const rows = (tasks || []).filter(function(t) { return t && !t.deleted && !t.done && !t.cancelled; });
+        const buckets = {};
+        rows.forEach(function(t) {
+            const k = g.code + '|' + String(t.title || '') + '|' + String(t.deadline || '').slice(0, 10) + '|' + String(t.owner_id || '') + '|' + String(t.assignee_id || '');
+            (buckets[k] = buckets[k] || []).push(t);
+        });
+        Object.keys(buckets).forEach(function(k) {
+            const arr = buckets[k];
+            if (arr.length < 2) return;
+            arr.sort(function(a, b) { return String(a.created_at || '').localeCompare(String(b.created_at || '')); });
+            const first = new Date(arr[0].created_at || 0).getTime();
+            for (let i = 1; i < arr.length; i++) {
+                const at = new Date(arr[i].created_at || 0).getTime();
+                if (!first || !at || at - first > 120000) continue;   // بیرون از پنجرهٔ رقابت — تسک واقعی جداگانه
+                const row = arr[i];
+                NET_STATE.sb.from('net_tasks').update({ deleted: true, updated_at: new Date().toISOString() }).eq('id', row.id).then(function(r) {}).catch(function() {});
+            }
+        });
     } catch(e) {}
 }
 // BA-237: دریافت تسک‌های همهٔ گروه‌ها + به‌روزرسانی نام/سازنده و هم‌گام‌سازی
@@ -22665,33 +23197,56 @@ async function netCreateTaskFromMain(item, assigneeId) {
     item.netCode = item.netCode || _codeM;   // 🔧 U (v268): کد شبکه روی تسک محلی هم ثبت شود — تغییر محلیِ مسئول به آن نیاز دارد
     item.netAssigneeId = _aM ? _aM.user_id : netMyUid();
     item.netAssignee = _aM ? _aM.display_name : NET_STATE.myName;
+    // 🔧 v282.3 (BA-282.3) — ریشهٔ «هر تسک دو بار ذخیره شد»: بینِ ساختِ تسک
+    // محلی (خط setDB فرم اصلی) و نوشتنِ netId پس از پاسخ سرور، هر سینکی که
+    // می‌دوید (حتی netLoadTasks داخل خود netAddTaskCore) تسکِ بدون‌netId را
+    // در netRepushLocalTasks می‌دید و «ردیف دوم» می‌ساخت. الان از همین
+    // لحظه تا پایانِ نوشتن netId، تسک قفل می‌شود (NET_PUSHING) و netRepush
+    // آن را نمی‌بیند. + شناسهٔ ثابت کلاینت: هر تلاشِ دوباره همان id را می‌زند
+    // و unique violation می‌خورد — تکرار روی سرور دیگر ممکن نیست.
+    if (!item.netClientId) item.netClientId = netUuid();
+    try {
+        const _items0 = getDB();
+        const _it0 = _items0.find(function(x) { return x.id === item.id; });
+        if (_it0 && !_it0.netClientId) { _it0.netClientId = item.netClientId; setDB(_items0); }
+    } catch(e) {}
     // K4 (BA-250): رکورد شبکه «تمام جزئیات» تسک را دارد — متن، زمان ساختِ
     // اصلی، سررسید، تکرار، گروه، مسئول، فوری، پین، انجام‌شده، معلق، لغو.
     // 🔒 K5: فیلدهای شخصی (شخص/contactId و غیره) ارسال نمی‌شوند و تعریف
     // محلیِ سازنده هم دست‌نخورده می‌ماند.
     const extra = netTaskSharedFields(item);
     extra.created_at = item.createdAt || new Date().toISOString();   // K4: «زمان ساخت» اصلی حفظ شود
-    const t = await netAddTaskCore(item.text, item.deadline ? String(item.deadline).slice(0, 10) : '', assigneeId || null, gOverride, extra);
-    if (!t) return;
+    extra.id = item.netClientId;   // v282.3: id ردیف سرور = شناسهٔ ثابت کلاینت
+    NET_PUSHING[item.id] = true;
+    let t = null;
     try {
-        const items = getDB();
-        const it = items.find(function(x) { return x.id === item.id; });
-        if (it) {
-            it.netId = t.id;
-            it.netCode = item.netCode || (gOverride ? gOverride.code : (((NET_STATE.group || netActiveGroup()) || {}).code || ''));
-            it.netOwner = NET_STATE.myName;
-            it.netOwnerId = netMyUid();
-            it.netAssignee = t.assignee_name || '';
-            it.netAssigneeId = t.assignee_id || '';
+        // v282.3: سررسید کامل (با ساعت) — قبلاً slice(0,10) می‌فرستاد
+        t = await netAddTaskCore(item.text, item.deadline ? String(item.deadline) : '', assigneeId || null, gOverride, extra);
+        if (t) {
+            try {
+                const items = getDB();
+                const it = items.find(function(x) { return x.id === item.id; });
+                if (it) {
+                    it.netId = t.id;
+                    it.netCode = item.netCode || (gOverride ? gOverride.code : (((NET_STATE.group || netActiveGroup()) || {}).code || ''));
+                    it.netOwner = NET_STATE.myName;
+                    it.netOwnerId = netMyUid();
+                    it.netAssignee = t.assignee_name || '';
+                    it.netAssigneeId = t.assignee_id || '';
+                }
+                const dupes = it ? items.filter(function(x) { return x.netId === t.id && x.id !== it.id; }) : [];
+                if (dupes.length) {
+                    const keep = items.filter(function(x) { return !dupes.some(function(d) { return d.id === x.id; }); });
+                    items.length = 0;
+                    for (var i = 0; i < keep.length; i++) items.push(keep[i]);
+                }
+                setDB(items);
+            } catch(e) {}
         }
-        const dupes = it ? items.filter(function(x) { return x.netId === t.id && x.id !== it.id; }) : [];
-        if (dupes.length) {
-            const keep = items.filter(function(x) { return !dupes.some(function(d) { return d.id === x.id; }); });
-            items.length = 0;
-            for (var i = 0; i < keep.length; i++) items.push(keep[i]);
-        }
-        setDB(items);
-    } catch(e) {}
+    } finally {
+        delete NET_PUSHING[item.id];   // v282.3: قفل همیشه باز شود — حتی روی خطا (repush چرخهٔ بعد دوباره امتحان می‌کند)
+    }
+    if (!t) return;
 }
 // BA-240: ویرایش تسک شبکه‌ای از برنامهٔ اصلی → «تمام جزئیات» به شبکه برسد (K4)
 async function netUpdateTaskFromMain(item, assigneeId) {

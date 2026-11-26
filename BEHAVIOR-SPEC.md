@@ -11,10 +11,11 @@
 #  به آن بیتفاوتی نشود — مانند سابقهٔ v199 تا v203 که اسپک عقب ماند.
 #  چنین اتفاقی نباید تکرار شود.
 #
-#  آخرین به‌روزرسانی: v279 — ۱۴۰۵ آذر ۴ (گزارش کاربر: «اسنوکر و فرمول ۱ درست است اما تنیس خراب است» — مسیر دوم cors-anywhere برای فید تنیس — BA-279)
-#  نسخهٔ فعلی کد:  APP_VERSION = v279-2026-11-25-events-tennis-cors-anywhere
-#                  CACHE_NAME  = yadavar-cache-v279
-#                  version.txt = v279-2026-11-25-events-tennis-cors-anywhere
+#  آخرین به‌روزرسانی: v282.6 — ۱۴۰۵ آذر ۵ (درخواست کاربر: «سرور اسم رویداد و حریفان و تاریخ را فارسی و هجری شمسی درست ترجمه و تبدیل و بنویسد» + «با تغییر/ریست نام بازیکن، موارد قبلیِ مغایر حذف شوند»): ① کشف و رفع باگ فاحش jalali سرور (خروجی «۱۹۸۹/۲۵۱/۳۲۶»!) → تقویم رسمی ICU (ca-persian) ② فرهنگ بزرگ بازیکنان/تورنمنت‌ها/دورها با faLookup طولانی‌ترین-اول ③ ستون net_events.query + purgeStale + حذف تسک یتیم + debounce کلاینت — BA-282.6
+#  نسخهٔ فعلی کد:  APP_VERSION = v282.6-2026-11-26-fa-names-tours-query-purge
+#                  CACHE_NAME  = yadavar-cache-v2826 (sw.js)
+#                  version.txt = v282.6-2026-11-26-fa-names-tours-query-purge
+#                  تابع:       scripts/edge-ev-sync-v2826.ts (متن مرجع Deploy — v282.6: ترجمهٔ کامل + jalali درست + purgeStale؛ Deploy مجدد لازم است — v2825 هم jalali فیکس شد)
 #
 # ══════════════════════════════════════════════════════════════════════
 
@@ -234,10 +235,47 @@
 #                 evFetchTextViaRelays ~21015؛ evWstApi ~21034؛
 #                 evSearchWst ~21052؛ evSearchF1 ~21107؛
 #                 🎾 تنیس (v277): ورودی پنل ~5261؛ evFetchJson هدر ~20403؛
-#                 EV_TENNIS_FSIGN/DEFAULT_NAME/فرهنگ‌ها ~21218؛
-#                 v278 مسیر دوم: evF1OfficialRows/evF1ErgastNext
-#                 (EV_F1_HOST_FA) داخل evSearchF1 ~21114؛
-#                 evTennisSofaApi/evTennisSofaEvents
+#                 EV_TENNIS_FSIGN/DEFAULT_NAME/فرهنگ‌ها ~21344؛
+#                 v278 مسیر دوم F1: evF1OfficialRows/evF1ErgastNext
+#                 (EV_F1_HOST_FA) داخل evSearchF1 ~21241؛
+#                 v280: evTennisFeedApi ~21509 = زنجیرهٔ evRelayList آنتن
+#                 (cors-anywhere حذف؛ sofascore قبلاً حذف)؛
+#                 evSearchTennis ~21566؛
+#                 v281 سروری: EVSRV_CODE/EVSRV_FN/evSrvFnUrl/evSrvInvoke
+#                 (v281.1: دو-مسیره — هدر apikey+Authorization سپس fallback
+#                 query؛ تشخیص ۴۰۱ → راهنمای Verify JWT) /evSrvReadRows/
+#                 evSrvSchemaCacheHint (v281.1: hint برای schema cache)/
+#                 evServerAll/evApplyWantedFilters/evSrvJoinNetGroup/
+#                 evSrvNetErr ~21730؛
+#                 v282 صف آفلاین تسک: NET_PEND_KEY/netPendLoad/netPendSave/
+#                 netPendAdd/netPendRemove/NET_PEND_TRY_AT/netPendRetry/
+#                 NET_PUSHING/netRepushLocalTasks/netRepushOne ~22460؛
+#                 مهار بازیابی در netSyncGroupTasks (pendDel) ~22575؛
+#                 فیلتر پنل در netLoadTasks ~22255؛
+#                 v282.6: jalali با تقویم ICU (باگ «۱۹۸۹/۲۵۱/۳۲۶» رفع) +
+#                 faLookup/faTour/faRound + EvRow.query + purgeStale +
+#                 قانون یتیم mirrorTasks + evNamesSave debounce ۲.۵ث؛
+#                 v282.5: گروه واقعی EVSRV (SQL + تابع + خودترمیمی کلاینت)
+#                 + تسک‌های آینه در edge-ev-sync-v2825.ts (ensureEvsrvGroup
+#                 + mirrorTasks + cleanupPastTasks با نگاشت subgroup_id=
+#                 ev_key) + لاگ نام‌های سرچ در evServerAll؛
+#                 v282.4: evSrvAutoJoin (عضویت بی‌صدا EVSRV بدون پرش گروه
+#                 فعال) + evSrvJoinBtnSync (چیپ عضویت) + evNamesSave (ذخیرهٔ
+#                 فوری نام اسنوکر/تنیس) + EVSRV_LAST_KEY = JSON {at,tennis,
+#                 snooker} (دورزدن TTL با تغییر نام) + claim با netClientId
+#                 در netSyncGroupTasks (حذف فلش تسک تکراری)؛
+#                 v282.3: ضدتکرار تسک شبکه‌ای — netCreateTaskFromMain
+#                 (claim NET_PUSHING + netClientId + extra.id + سررسید کامل)،
+#                 netAddTaskCore (row بیرون try + بازیابی 23505)،
+#                 netRepushOne (netClientId + id ثابت + بازیابی 23505 +
+#                 netClaimServerRow)، netUuid()، netDedupServerRows +
+#                 ترمیم سررسید بدون‌ساعت در netSyncGroupTasks (dlHeal)؛
+#                 v282.2: شاخهٔ 42501/permission در evServerAll (hint GRANT
+#                 یک‌خطی؛ hint قدیمی فقط با گارد نسخه — evSrvInvoke version
+#                 را هم پس می‌دهد)؛ متن تابع مرجع = scripts/edge-ev-sync-v2822.ts
+#                 (envGet درست + resolveKey/resolveBaseUrl + cleanupPast +
+#                 FA_EN fa→en برای سرچ تنیس + version در پاسخ)؛
+#                 SQL net_events در NET_SQL_HELP ~19479
 #                 (EV_TENNIS_SOFA_*) ~21360؛ evTennisNameFa ~21264؛
 #                 evTennisTournFa ~21321؛ evTennisSearchApi ~21351؛
 #                 evTennisFeedApi ~21362؛ evParseFlashFeed ~21381؛
@@ -1622,6 +1660,109 @@
 #          evScrollListIntoView: فهرست نتایج از بالای ناحیهٔ دید شروع می‌شود.
 #          پروب v270: ۱۱ چک (هندسهٔ وسطِ جستجو با تأخیر عمدی ۱۲۰۰ms در موک
 #          anten اندازه‌گیری می‌شود).
+#   🔑 BA-281 (v281 — درخواست کاربر: «آیا نمی‌شود کدی روی سرور
+#          supabase.com اجرا کرد که همیشه این رویدادها را سرچ و نگهداری
+#          و آپدیت کند در یک گروه شبکه‌ای که همهٔ اعضا ببینند و دیگر
+#          محدودیت‌های مرورگر مانع اجرای درستشان نشود») — معماری سروری:
+#          • Edge Function «ev-sync» (کد: scripts/edge-ev-sync-v281.ts +
+#            راهنمای inside پنل + مرحلهٔ ۹ راهنمای مستقل): سرور هر ۵ منبع
+#            را مستقیم می‌خواند (CORS/پرفلایت فقط قانونِ مرورگر است — سرور
+#            با هدر آزادانه fetch می‌زند، حتی x-fsign فید تنیس!)، شمسی/
+#            ساعت ایران/ترجمهٔ فارسی همان‌جا می‌سازد و در جدول net_events
+#            (گروه EVSRV) با ev_key یکتا upsert می‌کند؛ گذشته‌ها خودکار
+#            پاک (نگهداری همیشگی)؛ Secrets: SUPABASE_URL +
+#            SUPABASE_SERVICE_ROLE (فقط تابع — هرگز در برنامه).
+#          • کشف کلیدی v281 (تحقیق زنده): POST+JSON با هدرهای سفارشی
+#            (Authorization/apikey/content-type) پیش‌فرایت می‌خواهد و
+#            پاسخ پیش‌فرایت تابع‌ها ACAH کامل ندارد → مرورگر «Failed to
+#            fetch»؛ اما GET بدون هیچ هدر سفارشی = simple request = بدون
+#            پیش‌فرایت همیشه مستقیم می‌گذرد (تأیید: 404 واقعی از مرورگر
+#            آمد). پس evSrvInvoke = GET با query (apikey/tennis/snooker) —
+#            تابع هم GET و هم POST می‌پذیرد.
+#          • کلاینت: دکمهٔ «🌐 سروری — همه (شبکه‌ای)» (invoke با TTL ۳۰
+#            دقیقه + پول جدول net_events + فیلتر خواسته/ناخواسته +
+#            رندر همان فهرست) + «🛰️ عضویت گروه رویدادها» (کد EVSRV) +
+#            راهنمای inside مستقرسازی؛ evSrvReadRows بدون supabase-js
+#            هم REST خام می‌خواند (ACAO:*). evNetErr تکراری نباشد →
+#            evSrvNetErr (جدید) — evNetErr قدیمی v272 دست‌نخورده.
+#          • K-6: SQL جدول net_events دو جا (NET_SQL_HELP + راهنمای
+#            مستقل مرحلهٔ ۹ + اسکریپت SQL مرحلهٔ ۴)؛ RLS باز + GRANT.
+#          • fallback کامل: بدون تابع/جدول هم دکمه‌های جدا زنجیره‌های
+#            v280 — قانون صفر نقض نشد. sw.js: دامنهٔ supabase.co/
+#            functions/v1 مستثنی + CACHE v281.
+#          آزمون: پروب v281 ۲۱/۲۱ (mock edge GET + پول جدول + fallback
+#          + dedup + TTL + فیلتر + کلید-غلط 401 + توابع/نسخه + صفر
+#          pageerror) + E2E واقعی ۹/۹ (پروژهٔ واقعی: invoke → HTTP 404
+#          صادقانه «function not found» — تابع هنوز مستقر نشده؛ REST
+#          جدول → 404 relation صادقانه؛ v280 دست‌نخورده: WST مستقیم ۲۰۰)
+#          + رگرسیون کامل (v280 13/13 + v275–v279 + e2e_v204 14/14 +
+#          audit 10/10 + syntax + static_audit فقط فلگ‌های شناخته‌شده).
+#   🔑 BA-281.1 (v281.1 — ۱۴۰۵ آذر ۵؛ رفع دو خطای واقعی گزارش‌شدهٔ کاربر
+#          بعد از مستقرسازی اولیهٔ تابع): دو خطا آمد:
+#          «۴۰۱ UNAUTHORIZED_NO_AUTH_HEADER» (تابع مستقر شده ولی gateway
+#          درخواست را رد می‌کرد) و «Could not find the table 'net_events'
+#          in the schema cache» (PostgREST کش schema را به‌روز نکرده).
+#          • ریشهٔ ۴۰۱: کلاینت v281 کلید را فقط در query-string ?apikey=
+#            می‌فرستاد (برای دور زدن پیش‌فرایتِ CORS)؛ ولی gateway
+#            Supabase با «Verify JWT» روشن فقط هدر Authorization را قبول
+#            می‌کند نه query. → کلاینت دو-مسیره شد: مسیر۱ = GET با هدر
+#            «apikey»+«Authorization: Bearer <anon>» (روی GET ساده =
+#            simple request = بدون پیش‌فرایت؛ کلید anon یک JWT امضا‌شده
+#            است پس با Verify-JWT-روشن هم می‌گذرد)؛ مسیر۲ (fallback روی
+#            ۴۰۱/شبکه) = GET با ?apikey= در query (برای حالت Verify-JWT-
+#            خاموش). تابع تشخیص ۴۰۱ در inv.err → پیام فارسیِ راهنمای
+#            «Verify JWT خاموش» در evLog.
+#          • ریشهٔ schema-cache: جدول ساخته شده ولی PostgREST کش را هنوز
+#            به‌روز نکرده. → تابع کمکی evSrvSchemaCacheHint(msg) تشخیص
+#            regex «schema cache|could not find the table|PGRST|relation
+#            does not exist» → پیام: «۲-۳ دقیقه صبر یا NOTIFY pgrst,
+#            'reload schema' در SQL Editor». در jریان evServerAll، اگر
+#            پول جدول شکست خورد hint به جای پیام عمومی نشان داده می‌شود.
+#          • راهنما (دو جا هماهنگ): speech-to-text-reminder.html
+#            (راهنمای inside پنل: گام ۳‌ج Verify JWT خاموش + گام ۳‌د
+#            schema cache) + supabase-setup-guide.html (مرحلهٔ ۹: همین
+#            دو گام). مسیر مستقرسازی هم به رابط جدید Supabase به‌روز شد:
+#            Edge Functions → Deploy a new function → Via Editor → نام
+#            ev-sync → Deploy function → Secrets tab → Add secret.
+#          • امنیت: تابع فقط جدول عمومی net_events (RLS باز، GRANT به
+#            anon/authenticated) را می‌خواند/می‌نویسد — خاموش‌بودن Verify
+#            JWT خطرناک نیست. service_role فقط در Secret تابع است (هرگز
+#            کلاینت).
+#          آزمون: esbuild کل بلوک <script> برنامه را بدون خطای parse
+#          باندل کرد (۳۰۴KB، ۳۸ms) — فقط دو هشدار کهن از قبل (کلید
+#          تکراری lastMsgAt + کلید فارسی) که به این تغییرات ربطی ندارند.
+#   🔑 BA-280 (v280 — گزارش کاربر: «آپارات‌اسپرت خراب، تنیس خراب؛ آنتن و
+#          اسنوکر و فرمول یک با بعضی فیلترشکن‌ها کار می‌کنند و با بعضی نه
+#          و بدون فیلترشکن هیچ‌کدام؛ همان اول که گفتم یک‌بار همه را بررسی
+#          و از آن کد هم برای همه استفاده کن و تست کن و اصلاح کن تا همه
+#          همیشه جواب بدهند») — تحقیق زندهٔ ماتریس کامل (۲۰+ کاوش مرورگری
+#          با مبدأ http://localhost و github.io؛ curl از IP سندباکس):
+#          • anten api2: مستقیم fail (CORS) → corsfix ۲۰۰/۵۹۵۶B دادهٔ
+#            واقعی ✓ (زنجیرهٔ v275 کار می‌کند — همین روش برای همه)
+#          • aparat get_match_list_data: مستقیم fail؛ corsfix هم
+#            target_unreachable (این فهرست فقط به شبکهٔ ایران داده می‌شود —
+#            geo-locked؛ آنتن پوششش را می‌دهد؛ پیام صادقانهٔ v269 می‌ماند)
+#          • WST اسنوکر: مستقیم ۲۰۰ (ACAO:*) ✓
+#          • jolpi F1: مستقیم ۲۰۰ (ACAO:*) ✓
+#          • تنیس سرچ livesport: مستقیم ۲۰۰ (ACAO:*) ✓
+#          • تنیس فید p_2: مستقیم «Failed to fetch» — ریشهٔ دقیق v280:
+#            GET با هدر x-fsign خودِ سرور ACAO=* می‌فرستد ولی پرفلایت
+#            OPTIONS برای مبدأ ما ACAO برنمی‌گرداند → مرورگر fetch را
+#            می‌بندد؛ بدون هدر هم 401. cors-anywhere هم حذف شد — دموی
+#            آن دیگر فعال نیست (هر درخواست ۴۰۳ «See /corsdemo»؛ فعال‌سازی
+#            POST هم خوانده نمی‌شود) پس مسیر v279 مرده بود.
+#          اقدام — یکسان‌سازی روش (خواستهٔ اصلی کاربر): evTennisFeedApi
+#          حالا همان زنجیرهٔ آنتن evRelayList: مستقیم → corsfix →
+#          allorigins(raw) → allorigins(get) → r.jina.ai → cors.lol →
+#          codetabs (fail-fast ۸ ثانیه + یادسپاری واسطهٔ موفق) با تشخیص
+#          بدنهٔ فید (AA÷/ZA÷ یا خالی = موفق). sw.js: cors-anywhere از
+#          استثناها حذف شد + CACHE v280. تأیید واقعی از مرورگر localhost:
+#          فید بازیکن فردا (AkEPGG1p) از corsfix ۲۰۰/۱۴۰۱B با AA÷ واقعی؛
+#          آنتن از corsfix ۲۰۰/۵۹۵۶B؛ WST/jolpi/livesport مستقیم ۲۰۰.
+#          آزمون: پروب v280 ۱۳/۱۳ (تنیس: زنجیرهٔ corsfix + مستقیم + همه
+#          بسته → صادقانه؛ نسخه‌ها) + E2E واقعی ۱۱/۱۱ دو بار (هر ۵ منبع
+#          واقعی) + E2Eهای واقعی v275:۱۳ v276:۵ v277:۴ v278:۵ v279:۵ +
+#          e2e_v204 ۱۴/۱۴ + audit ۱۰/۱۰ + static_audit + syntax.
 #   🔑 BA-279 (v279 — گزارش کاربر: «اسنوکر و فرمول ۱ درست است اما
 #          تنیس خراب است») — تشخیص زندهٔ کامل: مسیر اول فید تنیس (corsfix)
 #          فقط Originهای localhost را می‌پذیرد و سهمقهٔ ۶۰ درخواست/روز
@@ -3167,6 +3308,386 @@
 #
 #   (نسخه‌های مفصل از v204 به بعد؛ قدیمی‌ها خلاصه. changelog کامل
 #    تفصیلی در سرآیند HTML موجود است.)
+#
+### v282.6 (۱۴۰۵ آذر ۵) — فارسی‌سازی کامل سرور + باگ فاحش تاریخ شمسی + پاک‌سازی مغایرت نام (BA-282.6)
+#   درخواست کاربر: «سرور اسم رویداد و حریفان و تاریخ را فارسی و هجری
+#   شمسی درست ترجمه و تبدیل و بنویسد» + «وقتی نام تنیسور یا اسنوکر باز
+#   تغییر می‌کند یا حذف می‌کنیم و به پیش‌فرض برمی‌گردیم، موارد جست‌وجو
+#   شدهٔ قبلی که با تنظیم جدید مغایرت دارند حذف شوند».
+#   ① باگ فاحش jalali سرور (کشف با آزمون): الگوریتم دستی دو واریانت را
+#     قاطی کرده بود (gy کم نمی‌شد؛ زنجیرهٔ mod خراب) → خروجی غلط کامل
+#     (2026-11-28 → «۱۹۸۹/۲۵۱/۳۲۶» به‌جای «۱۴۰۵/۰۹/۰۷») — از v281 همهٔ
+#     date_j سروری خراب بود! رفع: jalali = Intl.DateTimeFormat
+#     ('en-US-u-ca-persian-nu-latn') با formatToParts + toFaDigits
+#     (تقویم رسمی ICU؛ دقیق برای ۱۱۷۸–۱۶۳۳ ق). فیکس در edge-ev-sync-
+#     v2826.ts و هم v2825.ts (اگر کاربر همان را دیپلوی کرده). خودترمیم:
+#     upsert ستون date_j را بازنویسی می‌کند و متن تسک آینه با want
+#     مقایسه/PATCH می‌شود → ردیف‌ها/تسک‌های قدیمی با اولین اجرا درست.
+#   ② ترجمهٔ نام: faLookup (طولانی‌ترین کلید اول — «gary wilson» قبل از
+#     «wilson»، «mark allen» قبل از «allen»، «quarter-final» قبل از
+#     «final»)؛ FA.players از ~۲۰ به ~۶۵ (تنیس + اسنوکر، «J. Sinner» هم
+#     با substring)؛ FA.tours جدید (~۵۵ تورنمنت: UK Championship →
+#     قهرمانی بریتانیا، ATP Finals → فینال‌های ای‌تی‌پی، ویمبلدون…) در
+#     sub اسنوکر/تنیس؛ FA.rounds جدید (last 128 → مرحلهٔ مقدماتی،
+#     quarter-final → یک‌چهارم نهایی…). نامعلوم = لاتین صادقانه (بخش ۶).
+#   ③ پاک‌سازی مغایرت: ستون جدید net_events.query = normName نام مؤثر
+#     سازندهٔ ردیف (trim/lower/فشرده‌سازی؛ اسنوکر/تنیس؛ F1/آنتن '').
+#     purgeStale در هر اجرای «صریح» (پارامتر tennis/snooker حاضر در
+#     درخواست — کلاینت همیشه می‌فرستد حتی خالی؛ کرون بدون پارامتر هیچ‌چیز
+#     پاک نمی‌کند): DELETE ردیف‌های wst.tv/tennis24.com با or=(query.is
+#     .null, query.neq.مؤثر) → جدول همیشه بازتاب پیکربندی فعلی.
+#     mirrorTasks قانون یتیم: تسک آینه با subgroup_id بی‌رویدید → DELETE
+#     (تا ۶۰/اجرای) — تسک‌های گروه هم همان لحظه تمیز می‌شوند.
+#   ④ کلاینت evNamesSave: debounce ۲.۵ث بعد از آخرین تایپ → خودکار
+#     evServerAll (شرط‌ها: EV_FLOW آزاد، sb موجود، دکمه آزاد) — تغییر نام
+#     یا پاک‌کردن کادر به پیش‌فرض، بدون هیچ دکمه‌ای پاک‌سازی+پرکردن تازه.
+#   ⑤ SQL جامع (هر دو جا): alter table net_events add column if not
+#     exists query text; + هدر v282.6.
+#   آزمون: scripts/test-v2826-fa-purge.js — ۲۴ آزمون سبز (ترجمه/تاریخ‌های
+#     مرجع رسمی: نوروز ۱۴۰۳-۱۴۰۵، کبیسهٔ ۱۴۰۳، پایان سال عادی ۱۴۰۴،
+#     ۱۴۰۵/۰۵/۰۱=2026-07-23 — شش ماه اول همه ۳۱ روزه/قانون یتیم/purge با
+#     سه سناریو شامل کرون) + esbuild سه‌گانه + رگرسیون v282.5 و v282.4.
+#
+### v282.5 (۱۴۰۵ آذر ۵) — گروه واقعی «رویدادها» + تسک‌های آینهٔ سرور (BA-282.5)
+#   ابهامات کاربر (پس از v282.4): «گروهی شبکه‌ای به اسم رویدادها در نظر
+#   گرفته می‌شود؟ با کلیک عضویت در بخش شبکه می‌گوید گروهی با این کد پیدا
+#   نشد؛ نمی‌دانم تسک‌ها اتوماتیک در آن گروه اد می‌شوند یا نه؛ نمی‌دانم
+#   سرور اتوماتیک یانیک سینر/حسین وفایی را سرچ می‌کند یا از بخش جستجوی
+#   جهانی».
+#   ریشهٔ واقعی: گروه EVSRV از v281 «مجازی» بود — نه اسکریپت SQL ردیف
+#   net_groups می‌ساخت، نه تابع، نه کلاینت؛ فقط group_code='EVSRV' در
+#   net_events و برچسب UI بود → netJoinGroup «پیدا نشد» می‌داد و
+#   evSrvAutoJoinِ v282.4 هم بی‌صدا false برمی‌گشت (شرط if (!g) return).
+#   ① گروه واقعی شد — سه لایهٔ خودترمیم:
+#     • اسکریپت جامع (NET_SQL_HELP + supabase-sql-comprehensive.sql):
+#       insert into net_groups (code,name,created_by) values ('EVSRV',
+#       'رویدادها','system') on conflict (code) do nothing; + هدر v282.5
+#       + پاک‌سازی تسک‌های آینهٔ منقضی (بخش ۸).
+#     • تابع edge-ev-sync-v2825.ts: ensureEvsrvGroup (POST on_conflict=code
+#       + fallback GET) در هر اجرا + لاگ id گروه.
+#     • کلاینت evSrvAutoJoin: اگر ردیف نبود، خودش insert می‌کند؛ در
+#       رقابت دو کلاینت (23505) دوباره می‌خواند و برنده را می‌پذیرد؛ سپس
+#       عضویت + netEnsureGroupInMain با id واقعی (بدون تغییر گروه فعال).
+#     نتیجه: پیوستن دستی با کد EVSRV هم حالا جواب می‌دهد.
+#   ② تسک‌های آینه — هر رویداد یک تسک واقعی در گروه:
+#     تابع بعد از ذخیرهٔ رویدادها: GET همهٔ net_events + GET تسک‌های
+#     owner_id='ev-sync' گروه → نگاشت با subgroup_id = ev_key (پایدار،
+#     بدون ALTER): نبود → POST دسته‌ای؛ تغییر عنوان/ساعت → PATCH؛
+#     کاربر حذف کرده (deleted=true) → دیگر بازنمایی نمی‌شود؛ دوبلهٔ
+#     اجرای هم‌زمان → اضافی‌ها DELETE. متن تسک = «title — HH:MM —
+#     dateJ — sub»؛ سررسید متنِ «YYYY-MM-DDTHH:MM» تهران‌محلی (بدون
+#     ساعت = تاریخ، یادآور بی‌صدا — قاعدهٔ برنامه). پاک‌سازی: تسک آینه
+#     با deadline < (now-24h به تهران‌محلی sv-SE) حذف سخت؛ رویداد منقضی
+#     هم مثل قبل. با سینک عادی همهٔ اعضا این تسک‌ها را در گروه می‌بینند
+#     (آیکون 🛰️). همهٔ منابع دیگر (پنل رویدادها، دکمه‌های مرورگری، گروه
+#     محلی «رویدادها» با 🏟️) دست‌نخورده — گروه محلی جدا است.
+#   ③ فیکس دیرین starts_at: با ':00Z' ثبت می‌شد (تهران‌محلی به‌عنوان
+#     UTC = ۳/۵ ساعت جلوتر) → ':00+03:30'.
+#   ④ شفافیت نام‌ها: لاگ invoke حالا می‌گوید «سرچ با: تنیس «X» / اسنوکر
+#     «Y»» — سرور دقیقاً دو کادر بخش جستجوی رویدادهای جهانی را می‌گیرد
+#     (خالی = پیش‌فرض یانیک سینر/حسین وفایی؛ تغییر نام = invoke فوری —
+#     v282.4).
+#   آزمون: esbuild سبز + ۱۵ آزمون شبیه‌سازی (خودترمیمی عضویت/رقابت
+#     23505، آینه: ساخت/idempotent/PATCH/skip-حذف‌شده/حذف دوبله، برش
+#     تهران‌محلی، starts_at) + رگرسیون ۱۳ آزمون v282.4 — scripts/
+#     test-v2825-evsrv-tasks.js و test-v2824-autojoin-flash.js.
+#
+### v282.4 (۱۴۰۵ آذر ۵) — عضویت اتوماتیک EVSRV + نام بازیکن قابل تغییر + حذف فلش تسک تکراری (BA-282.4)
+#   لاگ کاربر: ۶ رویداد از سرور خوانده شد (۴۲۵۰۱ رفع — GRANT v282.2 کار می‌کند).
+#   ① «الان پیشنهاد اضافه به گروه می‌دهد؟ مگر نباید اتوماتیک به گروه اضافه شود؟»
+#     ریشه: دکمهٔ «🛰️ عضویت در گروه شبکه‌ای «رویدادها»» (evSrvJoinBtn) در پنل
+#     رویدادها همیشه نمایش داده می‌شد و عضویت فقط دستی بود.
+#     اصلاح: evSrvAutoJoin() بی‌صدا — پس از NET_connect موفق + شروع evServerAll
+#     (پس‌زمینه، بدون await): SELECT net_groups با کد EVSRV → در نبود عضویت
+#     INSERT net_members → netEnsureGroupInMain. عمداً netSetActiveGroup صدا
+#     زده نمی‌شود (گروه فعال کاربر نمی‌پرد به «رویدادها»)؛ خطاها بی‌صدا.
+#     evSrvJoinBtnSync(): عضو شدی → دکمهٔ عضویت پنهان و چیپ سبز «عضو ✓»
+#     می‌نشیند (در openEventsPanel + بعد از join هم صدا زده می‌شود).
+#     دکمهٔ دستی evSrvJoinNetGroup برای حالت‌های خاص (gh/خطا) باقی است.
+#   ② «پیشنهاد نام اسنوکر باز و تنیس باز را در بخش سروری بشود عوض کرد»
+#     ریشه: دو ورودی evWstName/evTennisName از قبل به evSrvInvoke می‌رفتند ولی
+#     ① فقط با دکمه‌های مرورگری ذخیره می‌شدند ② مهم‌تر: TTL ۳۰ دقیقهٔ
+#     invoke با تغییر نام دور زده نمی‌شد — کاربر نام را عوض می‌کرد، دکمهٔ
+#     سروری می‌زد و پیام «⏭ فراخوانی سروری لازم نبود» می‌گرفت (همان لاگ!) —
+#     یعنی نام جدید هرگز به سرور نمی‌رسید.
+#     اصلاح: oninput/onchange=evNamesSave() روی هر دو ورودی (ذخیرهٔ فوری در
+#     event_search_wst_name / event_search_tennis_name) + EVSRV_LAST_KEY به
+#     JSON {at, tennis, snooker} تبدیل شد (قالب عددی قدیمی هم خوانده می‌شود)؛
+#     اگر نام‌های ورودی ≠ فراخوانی قبلی → invoke فوری با پیام «🔄 نام بازیکن
+#     عوض شده…». تابع (edge-ev-sync-v2822.ts) از قبل tennis/snooker را به‌عنوان
+#     سرچ‌ترم می‌گیرد (پیش‌فرض sinner/HOSSEIN VAFAEI + فرهنگ fa→en) — تغییر
+#     تابعی لازم نداشت.
+#   ③ «تسک تکراری در لحظهٔ ایجاد در گوشی هنوز هست، فقط یک لحظه بعد پاک
+#     می‌شود. اصلاً نباید ایجاد شود که بخواهد پاک شود»
+#     ریشه: v282.3 ردیف دومِ سرور را گرفت ولی فلشِ محلی مانده بود: در میان
+#     پروازِ insert، netLoadTasks→netSyncGroupTasks ردیف سرور را پیدا می‌کرد
+#     ولی تسکِ محلی هنوز netId نداشت (write-back بعد از return) → آینهٔ
+#     'nt_…' می‌ساخت و رندر می‌کرد → چند لحظه بعد write-back با dedupe حذفش
+#     می‌کرد (فلشِ دیدنی).
+#     اصلاح: در netSyncGroupTasks قبل از ساخت آینه، جست‌وجوی تسکِ محلی با
+#     netClientId === t.id && !netId → همان را claim (netId = ردیف سرور).
+#     netCreateTaskFromMain از v282.3 netClientId را «قبل از» insert ذخیره
+#     می‌کند، پس سینک رقابتی همیشه تطبیق را پیدا می‌کند → هیچ آیتم دوم
+#     ساخته/رندر/حذف نمی‌شود. گارد: تسکی که netId دیگری دارد claim
+#     نمی‌شود؛ تسکِ دستگاه‌های دیگر (بی‌netClientId در این دستگاه) مثل
+#     قبل به‌عنوان رویداد سرور وارد می‌شود.
+#   آزمون: esbuild بدون خطا + آزمون شبیه‌سازی ۱۳ بخشی (عضویت بی‌صدا/
+#     idempotent/بدون پرش گروه فعال، TTL×تغییر نام در ۴ سناریو + سازگاری
+#     قالب قدیمی، claim/آینه/gard) — scripts/test-v2824-autojoin-flash.js.
+#
+### v282.3 (۱۴۰۵ آذر ۵) — ضدتکرارِ تسک شبکه‌ای + حفظ ساعتِ سررسید (BA-282.3)
+#   گزارش کاربر (+ عکس): «در کامپیوتر یک تسک در گروه شبکه‌ای ساختم — درست.
+#   در گوشی ساختم — هر تسک را دو تسک با ساعت‌های مختلف ذخیره کرد. جالب:
+#   در کامپیوتر آن دو تسکِ گوشی با ساعت یکسان دیده می‌شوند ولی در گوشی
+#   خودش با ساعت‌های مختلف.» دو ریشهٔ قطعی (هر دو سمتِ سازندهٔ گوشی):
+#   ① تکرار = رقابت claim/netId: netCreateTaskFromMain تسک محلی را می‌سازد
+#     (netCode ثبت، netId «پس از» پاسخ سرور نوشته می‌شود) → در همین پنجرهٔ
+#     async، هر سینکی که می‌دوید — حتی netLoadTasks «داخل خود netAddTaskCore»
+#     که netSyncGroupTasks→netRepushLocalTasks را صدا می‌زند — تسکِ
+#     بدون‌netId را می‌دید و ردیف دوم را insert می‌کرد. نوشتنِ netId دو
+#     مسیر (create و repush) با هم می‌دوید و last-writer-wins می‌شد؛ ردیف
+#     بازنده یتیم می‌ماند و در pull به آینهٔ دوم تبدیل می‌شد.
+#   ② اختلاف ساعت = قیچیِ سررسید: هر سه نقطهٔ ارسال slice(0,10) می‌زدند
+#     (netCreateTaskFromMain، netRepushOne، netTaskSharedFields) و ستون
+#     deadline از نوع date بود → ساعتِ روزِ سررسید روی سرور از بین می‌رفت.
+#     رندر فرمت‌ها را با new Date(deadline) حساب می‌کند: نسخهٔ محلیِ سازنده
+#     ساعت واقعی داشت (مثلاً 23:59) و نسخهٔ سروری تاریخِ خالی بود که
+#     new Date('2026-11-26') = نیمه‌شبِ UTC = 03:30 تهران → دو label متفاوت.
+#     کامپیوتر فقط ردیف‌های سروری را داشت (هر دو تاریخ‌خالی) → label یکسان.
+#   اقدام (کلاینت):
+#   • netCreateTaskFromMain: قفل NET_PUSHING[item.id] از لحظهٔ claim تا
+#     finally (repush در تمام پرواز تسک را نمی‌بیند) + netClientId (uuid
+#     کلاینت، فوراً در DB ذخیره) + extra.id = netClientId + ارسال سررسید کامل.
+#   • netAddTaskCore: row بیرون از try (برای catch)؛ روی خطای
+#     23505/duplicate key: SELECT با row.id → همان ردیف برگردانده می‌شود
+#     (موفق در نظر گرفته می‌شود — نه ردیف دوم، نه پیام خطا).
+#   • netRepushOne: netClientId (ساخت/بازیابی از DB) + row.id = همان +
+#     سررسید کامل + بازیابی 23505 → netClaimServerRow (نوشتن netId + حذف
+#     آینه‌های همان ردیف — مشترک با مسیر create).
+#   • netUuid(): uuid استاندارد حتی بدون crypto.randomUUID (fallback الگوی v4).
+#   • netSyncGroupTasks: ① ترمیم سررسید — اگر ردیف سروری بدون‌ساعت (≤10 کاراکتر)
+#     و نسخهٔ محلیِ همان تسک ساعت دارد (>10) → یک‌بار UPDATE (NET_STATE.dlHeal
+#     ضد حلقه) — دستگاهِ سازنده ساعت واقعی را به سرور برمی‌گرداند. ②
+#     netDedupServerRows: تکراری‌های موجود سرور (هم‌عنوان+هم‌روز سررسید+
+#     هم‌سازنده+هم‌مسئول، ساخته‌شده در پنجرهٔ ۱۲۰ ثانیه — امضای رقابت قدیمی)
+#     → قدیمی‌تر می‌ماند، بقیه تومبستون deleted=true (K4 از همه پاک می‌کند)؛
+#     محافظه‌کارانه تا تسک واقعیِ مشابه پاک نشود.
+#   اقدام (SQL — دو کپی: مخزن + NET_SQL_HELP داخل برنامه، سربرگ v282.3):
+#   • create table net_tasks: deadline date → deadline text؛ + خط
+#     «alter table net_tasks alter column deadline type text;» در بخش ۲
+#     برای دیتابیس‌های قدیمی (idempotent؛ مقدارهای قدیمی تاریخ‌خالی می‌مانند
+#     و با ترمیمِ کلاینت از دستگاه سازنده ساعت می‌گیرند).
+#   • hintها و راهنماها: اشارهٔ «اسکریپت جامع v282.2» → v282.3.
+#   بررسی سایر جریان‌ها: پیام‌ها تک-insert بدون صف retry (ریسک تکرار
+#     ندارند)؛ رویدادها ev_key یکتای سروری (idempotent)؛ مسیر gh خودش
+#     uuid کلاینت می‌سازد — هیچ‌کدام تغییر لازم نداشتند.
+#   نکته برای کاربر: بعد از دو رفرش + اجرای اسکریپت جامع v282.3 در SQL
+#     Editor (برای تبدیل ستون)، جفت‌تسک‌های تکراری فعلی در اولین سینک
+#     خودکار یکی می‌شوند (قدیمی‌تر می‌ماند) و ساعتِ واقعیِ سررسید از گوشیِ
+#     سازنده به سرور ترمیم می‌شود — نمایش همهٔ دستگاه‌ها یکسان خواهد شد.
+#   آزمون: esbuild بلوک برنامه بدون خطا؛ آزمون node منطق dedup (پنجرهٔ
+#     ۱۲۰ ثانیه + شرط‌های چهارگانه) — قطعهٔ زیر.
+#
+### v282.2 (۱۴۰۵ آذر ۵) — رفع 403/42501 (GRANT service_role) + hint درست + تنیس با نام فارسی (BA-282.2)
+#   لاگ کاربر (بعد از Deploy موفق v282.1 + گذاشتن Secret):
+#   «↪️ تابع سروری جواب نداد: HTTP 403: {"code":"42501",...,"hint":"Grant
+#   the required privileges... GRANT SELECT, INSERT, UPDATE ON
+#   public.net_events TO service_role;","message":"permis...» + «• تابع:
+#   نسخهٔ تابع: v282.1 — کلید از: Secret service_role» + «• تابع: بازیکن
+#   «یانیک سینر» پیدا نشد». سه یافته:
+#   ① ریشهٔ 42501: اسکریپت جامع SQL فقط «grant ... to anon, authenticated»
+#     داشت — service_role جا مانده بود! (فرض نادرست قبلی: service_role
+#     همیشه همهٔ مجوزها را دارد — روی این پروژه نبود.) تابع با Secret
+#     service_role وصل می‌شد و insert نمی‌توانست.
+#   ② hint اشتباه کلاینت: regex «service_role» در متنِ خطای 42501 هم
+#     match می‌شد → پیام «متن تابع قدیمی است» برای تابع کاملاً جدید!
+#     درس: وقتی تابع version گزارش می‌کند، hintِ «متن قدیمی» را با
+#     گارد نسخه بده؛ پیام‌های خطا را با کد خطا (42501) تشخیص بده نه
+#     با کلمهٔ کلیدیِ ممکن‌تکرارشونده.
+#   ③ تنیس با نام فارسی: کلاینت ورودیِ input («یانیک سینر») را مستقیم
+#     به سرچ livesport می‌فرستد — سرچ لاتین می‌خواهد.
+#   اقدام:
+#   • SQL (دو کپی: download/supabase-sql-comprehensive.sql + NET_SQL_HELP
+#     داخل HTML): سه خط GRANT حالا به anon, authenticated, service_role؛
+#     netErrHint عمومی (خط ~19639) هم سه خطش با service_role به‌روز شد.
+#     یک‌خطِ فوری برای نصب‌های موجود: GRANT SELECT, INSERT, UPDATE,
+#     DELETE ON public.net_events TO anon, authenticated, service_role;
+#   • کلاینت evServerAll: شاخهٔ جدید 42501/permission → پیام راهنمای
+#     GRANT یک‌خطی (+ راه دوم: حذف Secret تا تابع از apikey anon استفاده
+#     کند)؛ hint «متن قدیمی» فقط وقتی inv.version با v282 شروع نمی‌شود؛
+#     evSrvInvoke حالا version پاسخ تابع را در هر دو مسیر (موفق/خطا)
+#     پس می‌دهد؛ ارجاع فایل راهنما → edge-ev-sync-v2822.ts.
+#   • تابع v282.2 (scripts/edge-ev-sync-v2822.ts): فرهنگ FA_EN (fa→en،
+#     کلیدهای بلندتر اول) + searchTerm() در srcTennis — «یانیک سینر»→
+#     sinner؛ نام نالاتینِ خارج از فرهنگ → پیام صادقانهٔ «نام لاتین را
+#     امتحان کنید». FN_VERSION = v282.2. بقیهٔ رفتار v282.1 دست‌نخورده.
+#   • راهنماها: inside گام ۳‌ه جدید (403/42501 → GRANT یک‌خطی) +
+#     setup-guide بخش ۹ li جدید + ارجاع v2822 در هر دو.
+#   نکتهٔ مهم برای کاربر: رفع 42501 به Deploy مجدد تابع نیاز ندارد —
+#     فقط SQL. Deploy مجدد v282.2 اختیاری است (فقط ترجمهٔ نام فارسی).
+#   آزمون: esbuild بلوک برنامه (بدون خطا) + esbuild فایل تابع (بدون
+#     خطا)؛ نسخه‌ها هماهنگ.
+#
+### v282.1 (۱۴۰۵ آذر ۵) — تابع ev-sync بدون Secret: کلید/آدرس از درخواست + رفع باگ env.get (BA-282.1)
+#   لاگ کاربر: «↪️ تابع سروری جواب نداد: env SUPABASE_SERVICE_ROLE +
+#   SUPABASE_URL missing in Secrets» + «✅ ۰ رویداد از سرور خوانده شد» —
+#   یعنی ① تابع مستقر شده و زنده است ② جدول net_events ساخته و خوانده
+#   می‌شود ③ فقط نوشتنِ تابع به DB زنجیرِ Secret دارد.
+#   دو ریشه:
+#   ① باگ واقعی v281: env با property خوانده می‌شد («DB.SUPABASE_URL» با
+#     DB = Deno.env) — روی Deno.env این همیشه undefined است؛ API درست
+#     «Deno.env.get('...')» است. یعنی حتی اگر کاربر Secret می‌گذاشت هم
+#     تابع نمی‌دید. (درس: API runtime را با signature واقعی‌اش صدا بزن،
+#     حدس نزن.)
+#   ② وابستگی اضافه: اصلاً به Secret نیازی نیست — کلاینت v281.1 همیشه
+#     هدر «apikey» (کلید anon، JWT معتبر) می‌فرستد و host خودِ درخواست
+#     آدرس پروژه را لو می‌دهد؛ جدول net_events RLS باز + GRANT دارد.
+#   اقدام (فایل تابع جدید scripts/edge-ev-sync-v2821.ts — متن مرجع Deploy):
+#   • envGet(name) با Deno.env.get درست (fallback process.env).
+#   • resolveKey(req, u): ترتیب Secret service_role (کرون بیرونی) → هدر
+#     apikey → Authorization Bearer → query apikey → env پیش‌فرض تابع‌ها
+#     (SUPABASE_ANON_KEY/PUBLISHABLE) → اگر هیچ: ok:false صادقانه «کلیدی
+#     به تابع نرسید».
+#   • resolveBaseUrl(u): env SUPABASE_URL override، وگرنه «https://»+host
+#     خودِ درخواست.
+#   • cleanupPast: DELETE ردیف‌های EVSRV با starts_at < ۲۴h (قول پاک‌سازی
+#     SPEC v281 که در فایل واقعاً نبود) — غیرمرگبار، در لاگ.
+#   • پاسخ: version: 'v282.1' + خط اول لاگ «کلید از: ...» برای عیب‌یابی.
+#   کلاینت (BA-282.1):
+#   • evServerAll: hint سوم برای /Secrets|SUPABASE_URL|service_role|کلیدی
+#     به تابع نرسید/ → «متن تابع قدیمی است — edge-ev-sync-v2821.ts را روی
+#     همان تابع دوباره Deploy کنید (پاک نکنید)».
+#   راهنماها (سه جا هماهنگ): راهنمای inside پنل (گام ۲ → v2821 + نکتهٔ
+#     جایگزینی متن قدیمی؛ گام ۳ → Secrets اختیاری فقط برای کرون) +
+#     supabase-setup-guide.html (بخش ۹: همین دو + okbox تفسیر ok:false
+#     GET خالی + version در پاسخ) — درس: هر متن تابعی که کاربر مستقر
+#     می‌کند باید «جایگزین‌پذیر» باشد: راهنما صریح بگوید متن جدید روی
+#     تابع قبلی Deploy می‌شود.
+#   محدودیت‌های شناخته‌شده: متنِ واقعاً مستقرشدهٔ کاربر (با پیام انگلیسی
+#     missing in Secrets) در مخزن نبود — احتمالاً پیش‌نویس چتِ جلسهٔ قبل؛
+#     hint کلاینت هر دو را می‌گیرد. نسخهٔ v281.ts کهن مستند ماند.
+#   آزمون: esbuild هر دو فایل تابع (v281/v2821) + کل بلوک <script> برنامه
+#     پارس سبز؛ نسخه‌ها هماهنگ (APP_VERSION/sw.js/version.txt).
+#
+### v282 (۱۴۰۵ آذر ۵) — صف آفلاین تسک‌های شبکه: مهار بازیابی حذف + repush تسک‌های قطعی (BA-282)
+#   گزارش کاربر: عکس «TypeError: Failed to fetch» + «تسک پاک می‌کنم بعد یک
+#   ثانیه برمی‌گردد» + «تسک‌های قبلی یک نفر دیده نمی‌شود، جدیدش دیده می‌شود».
+#   ریشه‌ها:
+#   ① بازیابی حذف (resurrection): deleteItem (خط ~15401) آیتم محلی را
+#     «بدون‌منتظرِ» نتیجهٔ شبکه حذف می‌کند (netDeleteTask بدون await)؛ اگر
+#     update سرور شکست بخورد (قطعی/فیلترشکن — خطای Failed to fetch)، سینکِ
+#     بعدی (پول/رندر پنل) ردیفِ هنوز‌محذوف‌نشدهٔ سرور را دوباره محلی می‌سازد
+#     → تسک برمی‌گردد + توست خطا.
+#   ② تسک‌های پوش‌نشده: netCreateTaskFromMain اگر insert شکست بخورد
+#     («if (!t) return») آیتم محلی هرگز netId نمی‌گیرد و «هیچ ساز‌و‌کارِ
+#     پوشِ مجددی وجود نداشت» → تسک‌های ساخته‌شده در دوران جدولِ خراب
+#     (v281.2 قبلی) یا قطعی، فقط محلی می‌مانند و برای بقیهٔ اعضا نامرئی‌اند.
+#     تسک‌های جدید چون همین حالا ساخته و پوش می‌شوند دیده می‌شوند — دقیقاً
+#     همان الگوی گزارش کاربر.
+#   اقدام (صف آفلاین دو جزئی، همه در کلاینت — SQL لازم ندارد):
+#   • صف حذف: localStorage «net_pend_v1» (netPendLoad/Add/Remove)؛
+#     netDeleteTask در شکست → netPendAdd({kind:'del',netId,code}) + پیام
+#     صادقانهٔ «از این دستگاه حذف شد؛ به‌محض برگشتن اینترنت از سرور بقیه
+#     هم حذف می‌کنند»؛ در موفقیت → netPendRemove. netPendRetry (گرم‌نگهدار
+#     ۱۵s) در هر چرخهٔ سینک حذف‌های در صف را دوباره روی سرور می‌زند.
+#     مهار بازیابی: netSyncGroupTasks این idها را «زنده» نمی‌بیند
+#     (pendDel.indexOf ≥ 0 → skip) و netLoadTasks (پنل) هم آن‌ها را فیلتر
+#     می‌کند → دیگر هیچ‌وقت برنمی‌گردند.
+#   • repush: netRepushLocalTasks (هر چرخهٔ سینک، حداکثر ۵، NET_PUSHING
+#     ضدِ دوبله) → netRepushOne: insert تسک‌های محلیِ netCode‌دارِ بدون
+#     netId با تمام جزئیات (netTaskSharedFields + owner/assignee/created_at)
+#     + تخصیص netId + حذف دوبل‌ها (همان الگوی netCreateTaskFromMain)؛
+#     group_id با گارد UUID (در نبود id معتبر، lookup با کد گروه).
+#     → تسک‌های قدیمیِ دوران قطعی خودکار به سرور می‌روند و همه می‌بینند.
+#   محدودیت‌های شناخته‌شده: بک‌اند Gist (gh) صف ندارد (رفتار قبلی حفظ شد)؛
+#     done/ویرایشِ ناموفق هنوز «سرور-محور» است (پولِ بعدی وضعیت سرور را
+#     برمی‌گرداند) — صف عمومی upd در نسخه‌های آینده.
+#   درس: روی شبکهٔ ناپایدار کاربر، هر عملیات شبکه باید یا صف آفلاین داشته
+#     باشد یا شکستش را صادقانه کامل نگه دارد؛ حذفِ محلیِ «امیدوارانه» بدون
+#     صف = بازیابیِ تضمینی.
+#   آزمون: esbuild کل <script> پارس سبز (۳۰۷KB، ۳۸ms)؛ توابع جدید ×۱ هر
+#     کدام (netPendLoad/Add/Remove/Retry + netRepushLocalTasks/One)؛
+#     مهار بازیابی در merge (خط ۲۲۵۸۲) + فیلتر پنل.
+#
+### v281.2 (۱۴۰۵ آذر ۵) — اسکریپت SQL جامع idempotent + سینک تسک بین گوشی‌ها + err تابع (BA-281.2)
+#   گزارش کاربر: «در گوشی اول تسک می‌سازم در گوشی دوم دیده نمی‌شود و گوشی
+#   اول خطای عکس می‌دهد» + عکس: «Could not find the 'subgroup_id' column
+#   of 'net_tasks' in the schema cache» + «جدول net_events نیست» + پیام
+#   «تابع خودش خطا گزارش کرد».
+#   ریشه‌ها (سه‌گانه):
+#   ① دیتابیس کاربر با اسکریپت قدیمی ساخته شده (net_tasks بدون
+#     subgroup_id/subgroup_name از v261؛ net_events از v281 نیست) —
+#     پس insert تسک کدِ جدید روی ستونِ نبود شکست می‌خورد → تسک اصلاً به
+#     سرور نمی‌رود → گوشی دوم چیزی نبیند. (این یعنی «سینک تسک» خرابیِ
+#     سمت دیتابیس بود، نه کد کلاینت.)
+#   ② اسکریپت‌های قبلی idempotent واقعی نبودند: create policy ساده
+#     (بدون DO-block) روی اجرای دوباره خطا می‌داد و (تراکنشِ SQL Editor)
+#     کل تغییرات از جمله ALTERها را برمی‌گرداند → دیتابیس قدیمی هرگز
+#     تعمیر نمی‌شد. (hint قدیمی «already exists مهم نیست» گمراه‌کننده بود.)
+#   ③ تابع ev-sync وقتی insertBatch شکست می‌خورد (مثلاً Secrets خالی)
+#     ok:false برمی‌گرداند ولی err در بدنه نبود → کلاینت پیام کلی
+#     «تابع خودش خطا گزارش کرد» بدون جزئیات می‌داد.
+#   اقدام:
+#   • اسکریپت جامع supabase-sql-comprehensive.sql (فایل + NET_SQL_HELP
+#     برنامه + راهنمای مستقل — سه‌جا یکسان): ۶ جدول + همهٔ ستون‌های
+#     تاریخ (ALTER ADD COLUMN IF NOT EXISTS) + RLS + سیاست‌های DO-block
+#     + GRANT + باکت net-chat + اندیس‌ها + پاک‌سازی رویدادهای گذشته +
+#     notify pgrst,'reload schema' (خط آخر — کش فوری به‌روز). اجرای
+#     چندباره کاملاً بی‌خطاست.
+#   • تابع: err در بدنهٔ پاسخ (err: ins.ok ? '' : ins.err) — فایل
+#     ev-sync-clean.ts به‌روز؛ کاربر باید متن تابع را دوباره Deploy کند.
+#   • کلاینت: evSrvInvoke در شکست ok:false هم logs را برمی‌گرداند؛
+#     evServerAll لاگ‌های تابع را («   • تابع: …») در پنل نشان می‌دهد؛
+#     hint schema-cache دیگر بک‌اسلش اضافه نمایش نمی‌دهد (باگ escaping).
+#   • راهنما (دو جا): گام ۱ = اسکریپت جامع؛ okbox تعمیر دیتابیس‌های
+#     قدیمی + حذف hint گمراه‌کنندهٔ «already exists مهم نیست».
+#   ⚠️ درس ماندگار (قانون جدید): هر تغییری در NET_SQL_HELP باید
+#     idempotent واقعی باشد (DO-block برای policy/مراحل چندجزئی) —
+#     تراکنش SQL Editor کل اسکریپت را با اولین خطا برمی‌گرداند.
+#   آزمون: esbuild کل <script> پارس سبز (پس از بازگردانی escA که
+#     جایگزینیِ بک‌اسلشِ NOTIFY خراب کرده بود — با git diff کشف و فوراً
+#     revert شد)؛ diff نهایی فقط NET_SQL_HELP + hint.
+#
+### v281.1 (۱۴۰۵ آذر ۵) — رفع دو خطای واقعی مستقرسازی: ۴۰۱ gateway + schema cache (BA-281.1)
+#   ریشه: کاربر بعد از مستقرسازی اولیه دو خطا گرفت: ۴۰۱
+#   UNAUTHORIZED_NO_AUTH_HEADER (تابع مستقر شده ولی gateway رد کرد) و
+#   «Could not find the table 'net_events' in the schema cache».
+#   اقدام ۴۰۱: evSrvInvoke دو-مسیره — مسیر۱ GET با هدر apikey+
+#   Authorization:Bearer<anon> (simple request، کلید anon = JWT معتبر
+#   پس با Verify-JWT-روشن هم می‌گذرد)؛ مسیر۲ fallback روی ۴۰۱/شبکه =
+#   GET با ?apikey= (برای Verify-JWT-خاموش). تشخیص ۴۰۱ در inv.err →
+#   پیام فارسی راهنمای «Verify JWT خاموش» در evLog.
+#   اقدام schema-cache: evSrvSchemaCacheHint(msg) با regex تشخیص و
+#   راهنمایی «صبر ۲-۳ دقیقه یا NOTIFY pgrst,'reload schema'». در
+#   evServerAll اگر پول شکست خورد hint نشان داده می‌شود.
+#   راهنما (دو جا هماهنگ): inside پنل (گام ۳‌ج/۳‌د) + supabase-setup-
+#   guide.html (مرحلهٔ ۹) — مسیر مستقرسازی هم به رابط جدید به‌روز شد:
+#   Edge Functions → Deploy a new function → Via Editor → Deploy
+#   function → Secrets tab.
+#   امنیت: تابع فقط net_events (RLS باز) را می‌خواند — خاموش‌بودن
+#   Verify JWT خطرناک نیست. service_role فقط در Secret تابع.
+#   آزمون: esbuild کل <script> را بدون خطای parse باندل کرد (۳۰۴KB،
+#   ۳۸ms)؛ دو هشدار کهن از قبل ربطی ندارند.
+#
+### v281 (۱۴۰۵ آذر ۴) — رویدادهای سروری: Edge Function ev-sync + جدول net_events + گروه EVSRV (BA-281)
+#   معماری: سرور ۵ منبع را مستقیم می‌خواند (بدون CORS مرورگر؛ حتی هدر
+#   x-fsign)، شمسی/تهران/فارسی همان‌جا می‌سازد، upsert با ev_key یکتا
+#   در net_events، گذشته‌ها پاک. کلاینت: GET-invoke (بدون پیش‌فرایت —
+#   کشف: POST هدرسفارشی پیش‌فرایت ناقص دارد) + TTL ۳۰ دقیقه + پول
+#   جدول + فیلتر + دکمهٔ عضویت EVSRV. SQL دو جا (K-6). Fallback = v280.
+#   آزمون: پروب ۲۱/۲۱ + E2E واقعی ۹/۹ + رگرسیون کامل سبز.
+#
+### v280 (۱۴۰۵ آذر ۴) — روش یکسان برای هر ۵ منبع: زنجیرهٔ واسطهٔ آنتن برای تنیس — «یک‌بار همه را بررسی و از آن کد هم برای همه استفاده کن» (BA-280)
+#   ریشه: تنیس/آپارات از مبدأ کاربر می‌شکستند؛ WST/jolpi/livesport
+#   مستقیم (ACAO:*)؛ فید p_ تنیس مستقیم همیشه «Failed to fetch» چون
+#   پرفلایت OPTIONS برای مبدأ ما ACAO برنمی‌گرداند (GET با هدر خودش
+#   ACAO=* می‌دهد)؛ cors-anywhere مرده شد (۴۰۳ دموی فعال‌نیست).
+#   اقدام: evTennisFeedApi = همان زنجیرهٔ آنتن evRelayList (مستقیم →
+#   corsfix → allorigins×۲ → jina → cors.lol → codetabs؛ fail-fast +
+#   یادسپاری) با تشخیص بدنهٔ فید؛ cors-anywhere حذف از کد+sw.js؛
+#   aparat همان geo-locked با پیام صادقانه (آنتن پوشش می‌دهد).
+#   آزمون: پروب v280 ۱۳/۱۳ + E2E واقعی ۱۱/۱۱ ×۲ + همهٔ E2Eهای
+#   واقعی قدیمی (v275–v279) + e2e_v204 ۱۴/۱۴ + audit ۱۰/۱۰ سبز.
 #
 ### v279 (۱۴۰۵ آذر ۴) — مسیر دوم cors-anywhere برای فید تنیس — «تنیس خراب است» (BA-279)
 #   ریشه: corsfix فقط localhost + سهمقهٔ روزانه؛ sofascore از fetch مرورگر
