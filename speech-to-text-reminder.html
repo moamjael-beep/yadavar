@@ -4025,6 +4025,36 @@ body.locked .header-actions button {
     padding: 20px;
     animation: fadeIn 0.2s;
 }
+/* 🔧 v283.6 — کلیدهای داخل منوی اعلان‌ها: کلید اصلی فعال/غیرفعال + «همهٔ
+   بخش‌ها» + هر بخش به‌تنهایی (سررسیدها / پیام‌ها / تماس‌ها) */
+.bell-switch-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 7px 2px;
+    font-size: 13.5px;
+    font-weight: 600;
+    color: #37474f;
+    transition: opacity 0.15s;
+}
+.bell-switch-row.bell-row-disabled { opacity: 0.45; }
+.bell-switch-label { flex: 1; }
+.bell-switch { position: relative; display: inline-block; width: 42px; height: 24px; flex-shrink: 0; }
+.bell-switch input { opacity: 0; width: 0; height: 0; position: absolute; }
+.bell-slider {
+    position: absolute; cursor: pointer; inset: 0;
+    background: #b7c2cd; border-radius: 999px; transition: background 0.2s;
+}
+.bell-slider:before {
+    content: ''; position: absolute; height: 18px; width: 18px;
+    right: 3px; top: 3px; background: #fff; border-radius: 50%;
+    transition: transform 0.2s; box-shadow: 0 1px 3px rgba(0,0,0,0.25);
+}
+.bell-switch input:checked + .bell-slider { background: #43A047; }
+.bell-switch input:checked + .bell-slider:before { transform: translateX(-18px); }
+.bell-disabled { opacity: 0.45; }
+.bell-disabled * { pointer-events: none; }
 .bell-settings-modal {
     background: white;
     border-radius: 16px;
@@ -4989,7 +5019,7 @@ body.locked .header-actions button {
         <!-- 🔧 v212 (الزام کاربر): نقطهٔ فعال‌ساز زنگوله حذف شد — notif-badge
              دیگر ساخته نمی‌شود. -->
         <button class="icon-btn share-btn" id="importBtn" onclick="importDatabase()" title="وارد کردن دیتابیس از فایل JSON" style="display:none;">📥</button>
-        <button class="icon-btn share-btn" id="notifBtn" onclick="toggleNotifications()" title="فعال‌سازی اعلان‌ها" style="display:none;">🔔</button>
+        <button class="icon-btn share-btn" id="notifBtn" onclick="openNotifMenu()" title="منوی اعلان‌ها">🔔</button>
         <button class="icon-btn share-btn" id="shareBtn" onclick="confirmBackup()" title="ذخیره بک‌آپ در فضای ذخیره‌سازی" style="display:none;">📤</button>
         <button class="icon-btn add-btn" id="addBtn" onclick="handleAddButtonClick()" title="افزودن یادآور / شخص">+</button>
     </div>
@@ -5455,17 +5485,39 @@ body.locked .header-actions button {
                 <div class="contact-form-row">
                     <div class="contact-form-field">
                         <label>نام شرکت</label>
-                        <input type="text" id="contactCompany" placeholder="نام شرکت">
+                        <!-- 🔧 v283.10 (الزام کاربر): پایین‌ریزندهٔ گزارش‌کارها — منبع =
+                             بانک اطلاعات اشخاص برنامه (سایر اشخاصِ ثبت‌شده).
+                             کلیک = لیست مقادیر قبلاً-استفاده‌شده، تایپ بخشی از
+                             کلمه = فیلتر همان لیست زیر کادر، لمس = انتخاب -->
+                        <div style="position:relative;">
+                            <input type="text" id="contactCompany" placeholder="نام شرکت" autocomplete="off"
+                                oninput="filterReportDropdown('contactCompany','company')"
+                                onfocus="showReportDropdown('contactCompany','company')"
+                                onblur="setTimeout(function(){hideReportDropdown('contactCompany')},200)">
+                            <div id="contactCompany_dd" class="report-search-dropdown"></div>
+                        </div>
                     </div>
                 </div>
                 <div class="contact-form-row">
                     <div class="contact-form-field">
                         <label>نام شخص *</label>
-                        <input type="text" id="contactName" placeholder="نام و نام خانوادگی">
+                        <div style="position:relative;">
+                            <input type="text" id="contactName" placeholder="نام و نام خانوادگی" autocomplete="off"
+                                oninput="filterReportDropdown('contactName','contactName')"
+                                onfocus="showReportDropdown('contactName','contactName')"
+                                onblur="setTimeout(function(){hideReportDropdown('contactName')},200)">
+                            <div id="contactName_dd" class="report-search-dropdown"></div>
+                        </div>
                     </div>
                     <div class="contact-form-field">
                         <label>سمت</label>
-                        <input type="text" id="contactPosition" placeholder="سمت">
+                        <div style="position:relative;">
+                            <input type="text" id="contactPosition" placeholder="سمت" autocomplete="off"
+                                oninput="filterReportDropdown('contactPosition','position')"
+                                onfocus="showReportDropdown('contactPosition','position')"
+                                onblur="setTimeout(function(){hideReportDropdown('contactPosition')},200)">
+                            <div id="contactPosition_dd" class="report-search-dropdown"></div>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -5482,16 +5534,24 @@ body.locked .header-actions button {
                 <div class="contact-chip-list contact-suggest-list" id="contactTypesSuggestions"></div>
             </div>
 
-            <!-- 🔧 v283.0: کلیدواژه‌های شخص (نامحدود — مثلاً چه اجناسی از او می‌خریم) -->
+            <!-- 🔧 v283.0: کلیدواژه‌های شخص — 🔧 v283.7 (الزام کاربر): پیشنهاد
+                 کلیدواژه‌های قبلاً-استفاده‌شده با پایین‌ریزندهٔ گزارش‌کارها روی خود
+                 کادر می‌آید (لمس پیشنهاد = افزودن فوری چیپ)؛ دیگر «همهٔ واژه‌ها زیر
+                 کادر» مثل انواع شخص نمایش داده نمی‌شود -->
             <div class="contact-form-section">
                 <div class="contact-form-section-title">🔑 کلیدواژه‌ها (نامحدود — مثلاً چه اجناسی از او می‌خریم: کفش، لباس و…)</div>
                 <div class="contact-chip-row">
-                    <input type="text" id="contactKeywordInput" list="contactKeywordsDl" placeholder="کلیدواژه بنویسید یا از فهرست انتخاب کنید…" onkeydown="if(event.key==='Enter'){event.preventDefault();contactChipAdd('keyword');}">
-                    <datalist id="contactKeywordsDl"></datalist>
+                    <div style="position:relative;flex:1;">
+                        <input type="text" id="contactKeywordInput" placeholder="کلیدواژه بنویسید یا از فهرست انتخاب کنید…" autocomplete="off"
+                            oninput="filterReportDropdown('contactKeywordInput','contactKeywords')"
+                            onfocus="showReportDropdown('contactKeywordInput','contactKeywords')"
+                            onblur="setTimeout(function(){hideReportDropdown('contactKeywordInput')},200)"
+                            onkeydown="if(event.key==='Enter'){event.preventDefault();contactChipAdd('keyword');}">
+                        <div id="contactKeywordInput_dd" class="report-search-dropdown"></div>
+                    </div>
                     <button type="button" class="contact-chip-add" onclick="contactChipAdd('keyword')">➕</button>
                 </div>
                 <div class="contact-chip-list" id="contactKeywordsChips"></div>
-                <div class="contact-chip-list contact-suggest-list" id="contactKeywordsSuggestions"></div>
             </div>
 
             <!-- بخش تاریخ‌ها -->
@@ -5580,17 +5640,35 @@ body.locked .header-actions button {
                 <div class="contact-form-row">
                     <div class="contact-form-field">
                         <label>نام شرکت</label>
-                        <input type="text" id="searchCompany" placeholder="نام شرکت">
+                        <div style="position:relative;">
+                            <input type="text" id="searchCompany" placeholder="نام شرکت" autocomplete="off"
+                                oninput="filterReportDropdown('searchCompany','company')"
+                                onfocus="showReportDropdown('searchCompany','company')"
+                                onblur="setTimeout(function(){hideReportDropdown('searchCompany')},200)">
+                            <div id="searchCompany_dd" class="report-search-dropdown"></div>
+                        </div>
                     </div>
                 </div>
                 <div class="contact-form-row">
                     <div class="contact-form-field">
                         <label>نام شخص</label>
-                        <input type="text" id="searchName" placeholder="نام و نام خانوادگی">
+                        <div style="position:relative;">
+                            <input type="text" id="searchName" placeholder="نام و نام خانوادگی" autocomplete="off"
+                                oninput="filterReportDropdown('searchName','contactName')"
+                                onfocus="showReportDropdown('searchName','contactName')"
+                                onblur="setTimeout(function(){hideReportDropdown('searchName')},200)">
+                            <div id="searchName_dd" class="report-search-dropdown"></div>
+                        </div>
                     </div>
                     <div class="contact-form-field">
                         <label>سمت</label>
-                        <input type="text" id="searchPosition" placeholder="سمت">
+                        <div style="position:relative;">
+                            <input type="text" id="searchPosition" placeholder="سمت" autocomplete="off"
+                                oninput="filterReportDropdown('searchPosition','position')"
+                                onfocus="showReportDropdown('searchPosition','position')"
+                                onblur="setTimeout(function(){hideReportDropdown('searchPosition')},200)">
+                            <div id="searchPosition_dd" class="report-search-dropdown"></div>
+                        </div>
                     </div>
                 </div>
                 <div class="contact-form-row">
@@ -5603,23 +5681,45 @@ body.locked .header-actions button {
                 <div class="contact-form-row">
                     <div class="contact-form-field">
                         <label>🏷️ نوع (با ویرگول جدا کنید)</label>
-                        <input type="text" id="searchTypes" placeholder="مثال: فروشنده، مشتری" list="searchTypesDl">
-                        <datalist id="searchTypesDl"></datalist>
+                        <div style="position:relative;">
+                            <input type="text" id="searchTypes" placeholder="مثال: فروشنده، مشتری" autocomplete="off"
+                                oninput="filterReportDropdown('searchTypes','contactTypes')"
+                                onfocus="showReportDropdown('searchTypes','contactTypes')"
+                                onblur="setTimeout(function(){hideReportDropdown('searchTypes')},200)">
+                            <div id="searchTypes_dd" class="report-search-dropdown"></div>
+                        </div>
                     </div>
                     <div class="contact-form-field">
                         <label>🔑 کلیدواژه (با ویرگول جدا کنید)</label>
-                        <input type="text" id="searchKeywords" placeholder="مثال: کفش، لباس" list="searchKeywordsDl">
-                        <datalist id="searchKeywordsDl"></datalist>
+                        <div style="position:relative;">
+                            <input type="text" id="searchKeywords" placeholder="مثال: کفش، لباس" autocomplete="off"
+                                oninput="filterReportDropdown('searchKeywords','contactKeywords')"
+                                onfocus="showReportDropdown('searchKeywords','contactKeywords')"
+                                onblur="setTimeout(function(){hideReportDropdown('searchKeywords')},200)">
+                            <div id="searchKeywords_dd" class="report-search-dropdown"></div>
+                        </div>
                     </div>
                 </div>
                 <div class="contact-form-row">
                     <div class="contact-form-field">
                         <label>اشانتیون خواسته شده (کالا)</label>
-                        <input type="text" id="searchCommissionAskedMin" placeholder="نام کالا">
+                        <div style="position:relative;">
+                            <input type="text" id="searchCommissionAskedMin" placeholder="نام کالا" autocomplete="off"
+                                oninput="filterReportDropdown('searchCommissionAskedMin','commissionAsked')"
+                                onfocus="showReportDropdown('searchCommissionAskedMin','commissionAsked')"
+                                onblur="setTimeout(function(){hideReportDropdown('searchCommissionAskedMin')},200)">
+                            <div id="searchCommissionAskedMin_dd" class="report-search-dropdown"></div>
+                        </div>
                     </div>
                     <div class="contact-form-field">
                         <label>اشانتیون داده شده (کالا)</label>
-                        <input type="text" id="searchCommissionPaidMin" placeholder="نام کالا">
+                        <div style="position:relative;">
+                            <input type="text" id="searchCommissionPaidMin" placeholder="نام کالا" autocomplete="off"
+                                oninput="filterReportDropdown('searchCommissionPaidMin','commissionPaid')"
+                                onfocus="showReportDropdown('searchCommissionPaidMin','commissionPaid')"
+                                onblur="setTimeout(function(){hideReportDropdown('searchCommissionPaidMin')},200)">
+                            <div id="searchCommissionPaidMin_dd" class="report-search-dropdown"></div>
+                        </div>
                     </div>
                 </div>
                 <div class="contact-form-row">
@@ -5670,17 +5770,35 @@ body.locked .header-actions button {
                 <div class="contact-form-row">
                     <div class="contact-form-field">
                         <label>نام شرکت</label>
-                        <input type="text" id="reportCompany" placeholder="نام شرکت">
+                        <div style="position:relative;">
+                            <input type="text" id="reportCompany" placeholder="نام شرکت" autocomplete="off"
+                                oninput="filterReportDropdown('reportCompany','company')"
+                                onfocus="showReportDropdown('reportCompany','company')"
+                                onblur="setTimeout(function(){hideReportDropdown('reportCompany')},200)">
+                            <div id="reportCompany_dd" class="report-search-dropdown"></div>
+                        </div>
                     </div>
                 </div>
                 <div class="contact-form-row">
                     <div class="contact-form-field">
                         <label>نام شخص</label>
-                        <input type="text" id="reportName" placeholder="نام">
+                        <div style="position:relative;">
+                            <input type="text" id="reportName" placeholder="نام" autocomplete="off"
+                                oninput="filterReportDropdown('reportName','contactName')"
+                                onfocus="showReportDropdown('reportName','contactName')"
+                                onblur="setTimeout(function(){hideReportDropdown('reportName')},200)">
+                            <div id="reportName_dd" class="report-search-dropdown"></div>
+                        </div>
                     </div>
                     <div class="contact-form-field">
                         <label>سمت</label>
-                        <input type="text" id="reportPosition" placeholder="سمت">
+                        <div style="position:relative;">
+                            <input type="text" id="reportPosition" placeholder="سمت" autocomplete="off"
+                                oninput="filterReportDropdown('reportPosition','position')"
+                                onfocus="showReportDropdown('reportPosition','position')"
+                                onblur="setTimeout(function(){hideReportDropdown('reportPosition')},200)">
+                            <div id="reportPosition_dd" class="report-search-dropdown"></div>
+                        </div>
                     </div>
                 </div>
                 <div class="contact-form-row">
@@ -5693,23 +5811,45 @@ body.locked .header-actions button {
                 <div class="contact-form-row">
                     <div class="contact-form-field">
                         <label>🏷️ نوع (با ویرگول جدا کنید)</label>
-                        <input type="text" id="reportTypes" placeholder="مثال: فروشنده، مشتری" list="reportTypesDl">
-                        <datalist id="reportTypesDl"></datalist>
+                        <div style="position:relative;">
+                            <input type="text" id="reportTypes" placeholder="مثال: فروشنده، مشتری" autocomplete="off"
+                                oninput="filterReportDropdown('reportTypes','contactTypes')"
+                                onfocus="showReportDropdown('reportTypes','contactTypes')"
+                                onblur="setTimeout(function(){hideReportDropdown('reportTypes')},200)">
+                            <div id="reportTypes_dd" class="report-search-dropdown"></div>
+                        </div>
                     </div>
                     <div class="contact-form-field">
                         <label>🔑 کلیدواژه (با ویرگول جدا کنید)</label>
-                        <input type="text" id="reportKeywords" placeholder="مثال: کفش، لباس" list="reportKeywordsDl">
-                        <datalist id="reportKeywordsDl"></datalist>
+                        <div style="position:relative;">
+                            <input type="text" id="reportKeywords" placeholder="مثال: کفش، لباس" autocomplete="off"
+                                oninput="filterReportDropdown('reportKeywords','contactKeywords')"
+                                onfocus="showReportDropdown('reportKeywords','contactKeywords')"
+                                onblur="setTimeout(function(){hideReportDropdown('reportKeywords')},200)">
+                            <div id="reportKeywords_dd" class="report-search-dropdown"></div>
+                        </div>
                     </div>
                 </div>
                 <div class="contact-form-row">
                     <div class="contact-form-field">
                         <label>اشانتیون خواسته شده (کالا)</label>
-                        <input type="text" id="reportCommissionAskedMin" placeholder="نام کالا">
+                        <div style="position:relative;">
+                            <input type="text" id="reportCommissionAskedMin" placeholder="نام کالا" autocomplete="off"
+                                oninput="filterReportDropdown('reportCommissionAskedMin','commissionAsked')"
+                                onfocus="showReportDropdown('reportCommissionAskedMin','commissionAsked')"
+                                onblur="setTimeout(function(){hideReportDropdown('reportCommissionAskedMin')},200)">
+                            <div id="reportCommissionAskedMin_dd" class="report-search-dropdown"></div>
+                        </div>
                     </div>
                     <div class="contact-form-field">
                         <label>اشانتیون داده شده (کالا)</label>
-                        <input type="text" id="reportCommissionPaidMin" placeholder="نام کالا">
+                        <div style="position:relative;">
+                            <input type="text" id="reportCommissionPaidMin" placeholder="نام کالا" autocomplete="off"
+                                oninput="filterReportDropdown('reportCommissionPaidMin','commissionPaid')"
+                                onfocus="showReportDropdown('reportCommissionPaidMin','commissionPaid')"
+                                onblur="setTimeout(function(){hideReportDropdown('reportCommissionPaidMin')},200)">
+                            <div id="reportCommissionPaidMin_dd" class="report-search-dropdown"></div>
+                        </div>
                     </div>
                 </div>
                 <div class="contact-form-row">
@@ -5987,7 +6127,10 @@ body.locked .header-actions button {
         <div class="hamburger-item" onclick="closeHamburgerMenu(); importDatabase();">
             <span class="h-ico">📥</span><span>بازیابی بک‌آپ</span>
         </div>
-        <div class="hamburger-item" onclick="closeHamburgerMenu(); toggleNotifications();">
+        <!-- 🔧 v283.6b: silent + navReplace اتمیک (الگوی BA-218) — navBackِ
+             معمولی با popstate تأخیری، منوی اعلان‌های تازه‌بازشده را فوراً
+             می‌بست و کاربر «هیچ صفحه‌ای» نمی‌دید -->
+        <div class="hamburger-item" onclick="closeHamburgerMenuSilent(); openNotifMenu();">
             <span class="h-ico">🔔</span><span>اعلان‌ها</span>
         </div>
         <div class="hamburger-item" onclick="closeHamburgerMenuSilent(); openHolidaysPanel();">
@@ -8693,7 +8836,7 @@ body.locked .header-actions button {
 //   قانون صفر: جریان WebRTC/سیگنالینگ دست نخورد؛ فقط نمایش، نوتیف و
 //      محل scrim تغییر کرد — پروب ۳۰/۳۰ + رگرسیون کامل سبز.
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v283.4-2026-11-28-group-flat-view-toggle';
+const APP_VERSION = 'v283.10-2026-11-28-dd-local';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -9498,10 +9641,16 @@ async function idbGetAllNotifLog() {
 async function idbPutNotifSettings(settings) {
     if (!idbAvailable()) return;
     try {
+        // 🔧 v283.6: بخش «یادآورهای سررسید» خاموش → در آینهٔ SW هم times خالی
+        // می‌رود تا سرویس‌ورکر در پس‌زمینه هیچ اعلان سررسیدی نفرستد (sw.js
+        // دست‌نخورده می‌ماند — خودش times خالی را هیچ می‌فهمد).
+        const eff = Object.assign({}, settings, {
+            times: (!settings.enabled || (settings.sections && settings.sections.deadlines === false)) ? [] : (settings.times || [])
+        });
         const db = await openIDB();
         await new Promise((resolve, reject) => {
             const tx = db.transaction([STORE_BACKUP], 'readwrite');
-            tx.objectStore(STORE_BACKUP).put(settings, 'notif_settings');
+            tx.objectStore(STORE_BACKUP).put(eff, 'notif_settings');
             tx.oncomplete = resolve;
             tx.onerror = () => reject(tx.error);
         });
@@ -16212,54 +16361,96 @@ async function registerDeadlineSync() {
 function getNotifThresholds() {
     const settings = getNotifSettings();
     if (!settings.enabled || !settings.times || settings.times.length === 0) return [];
+    // 🔧 v283.6: بخش «یادآورهای سررسید» خاموش → هیچ آستانه‌ای برنمی‌گردد
+    if (!notifSectionOn('deadlines')) return [];
     return settings.times.map(function(t) {
         return { minutes: t.minutes, key: t.key, label: t.label };
     });
 }
 
-// 🔧 v148: تابع اصلی toggle — لمس اول فعال، لمس دوم غیرفعال
-async function toggleNotifications() {
-    if (!('Notification' in window)) {
-        showToast('مرورگر شما از اعلان‌ها پشتیبانی نمی‌کند');
-        return;
-    }
-    var settings = getNotifSettings();
-    // اگر فعال است → غیرفعال کن
-    if (settings.enabled && Notification.permission === 'granted') {
-        settings.enabled = false;
+// 🔧 v283.6 — الزام کاربر: «منوی اعلان‌ها خراب شده و باز نمی‌شود. درستش کن اما
+// مثل قبل که با کلیک بر رویش وقتی فعال بود غیرفعال می‌شد، نشود. برود داخلش و
+// از داخل فعال و غیرفعال شود همه بخش‌ها یا بخش‌های خاص. فعال یا غیرفعال بودن
+// قابلیت قبلی را هم در آن اضافه کن».
+//  • علت «باز نمی‌شود»: تابع قدیمی toggleNotifications وقتی اعلان‌ها فعال بود
+//    به‌جای بازکردن منو، اعلان‌ها را خاموش می‌کرد — یعنی در حالت عادیِ کاربر
+//    (اعلان فعال) منو هیچ‌وقت باز نمی‌شد.
+//  • حالا: کلیک روی 🔔 هدر یا آیتم «اعلان‌ها» همبرگری = فقط ورود به منو، بدون
+//    هیچ toggle و بدون درخواست permission. فعال/غیرفعال کردن فقط از داخل منو.
+//  • داخل منو: کلید اصلی «اعلان‌ها» (همان قابلیت قبلی — روشن/خاموش کلی) +
+//    کلید «همهٔ بخش‌ها» + کلید جدا برای هر بخش: یادآورهای سررسید، پیام‌های
+//    شبکه (گروهی و خصوصی)، تماس‌های شبکه.
+// 🔧 v283.6b — رفع «اعلان‌ها را در منو کلیک می‌کنم هیچ صفحه‌ای نمی‌بینم»: سه علت
+//  ۱) رِیس popstate (BA-218 — همان باگ مستند v244 پنل تعطیلات): آیتم همبرگری
+//     از closeHamburgerMenu معمولی استفاده می‌کرد؛ navBack آن یک popstate
+//     تأخیری می‌ساخت که مودال bellSettings تازه‌بازشده را فوراً می‌بست — منو
+//     باز و بی‌درنگ بسته می‌شد. حالا: closeHamburgerMenuSilent + navReplace
+//     اتمیک در showBellSettings (الگوی v212/v244).
+//  ۲) گیت «مرورگرتان اعلان را پشتیبانی نمی‌کند» منو را اصلاً باز نمی‌کرد
+//     (فقط toast گذرا) — در WebView و مرورگرهای درون‌برنامه‌ای منو هرگز باز
+//     نمی‌شد. حالا منو همیشه باز می‌شود؛ بدون API اعلان سیستمی هم بنر
+//     درون‌صفحه‌ای کار می‌کند و کلید اصلی داخل منو همان حالت banner-only.
+//  ۳) دکمهٔ 🔔 هدر از قدیم display:none بود — حالا همیشه دیده می‌شود.
+function openNotifMenu() {
+    try { warmAudioContextOnUserGesture(); } catch(e) {}
+    showBellSettings();
+}
+
+// آیا بخش مشخصی از اعلان‌ها الان باید صد کند؟ کلید اصلی + فلگ بخش (پیش‌فرض روشن)
+function notifSectionOn(key) {
+    var s = getNotifSettings();
+    if (!s.enabled) return false;
+    var sec = s.sections || {};
+    return sec[key] !== false;
+}
+
+// فعال/غیرفعال کردن کل اعلان‌ها — همان قابلیت قدیمی toggle، حالا فقط از داخل
+// منو. اگر liveSettings داده شود همان شیء زندهٔ منو به‌روز می‌شود (تا ذخیرهٔ
+// بعدیِ منو تغییرات را پاک نکند).
+async function setNotificationsEnabled(on, liveSettings) {
+    const settings = liveSettings || getNotifSettings();
+    if (on) {
+        // 🔧 v283.6b: مرورگر بدون API اعلان سیستمی (WebView و امثال آن) —
+        // فعال‌سازی در حالت بنر درون‌صفحه‌ای، بدون اشاره به Notification
+        if (!('Notification' in window)) {
+            try { warmAudioContextOnUserGesture(); } catch(e) {}
+            settings.enabled = true;
+            saveNotifSettings(settings);
+            updateNotifButton();
+            showToast('🔔 اعلان‌ها فعال شد (بنر درون‌صفحه‌ای — مرورگر شما اعلان سیستمی ندارد)');
+            checkNotifications();
+            return true;
+        }
+        if (Notification.permission === 'denied') {
+            showToast('اعلان‌ها مسدود شده‌اند. در تنظیمات مرورگر اجازه دهید');
+            return false;
+        }
+        if (Notification.permission !== 'granted') {
+            try {
+                const permission = await Notification.requestPermission();
+                if (permission !== 'granted') {
+                    showToast('دسترسی به اعلان‌ها داده نشد. با این حال، بنر درون‌صفحه‌ای فعال است');
+                }
+                // 🔧 v201: حتی اگر permission داده نشد، تنظیمات را فعال کن
+                // تا بنر درون‌صفحه‌ای کار کند. permission فقط برای system notif لازم است.
+            } catch(e) {
+                showToast('خطا در درخواست اعلان: ' + e.message + ' — بنر درون‌صفحه‌ای همچنان فعال است');
+            }
+        }
+        // 🔧 v201: AudioContext را در همین gesture گرم کن
+        try { warmAudioContextOnUserGesture(); } catch(e) {}
+        settings.enabled = true;
         saveNotifSettings(settings);
         updateNotifButton();
-        showToast('🔔 اعلان‌ها غیرفعال شد');
-        return;
+        showToast('🔔 اعلان‌ها فعال شد');
+        checkNotifications();
+        return true;
     }
-    // اگر غیرفعال است → فعال کن
-    if (Notification.permission === 'denied') {
-        showToast('اعلان‌ها مسدود شده‌اند. در تنظیمات مرورگر اجازه دهید');
-        return;
-    }
-    if (Notification.permission !== 'granted') {
-        try {
-            const permission = await Notification.requestPermission();
-            if (permission !== 'granted') {
-                showToast('دسترسی به اعلان‌ها داده نشد. با این حال، بنر درون‌صفحه‌ای فعال است');
-            }
-            // 🔧 v201: مهم — حتی اگر permission داده نشد، تنظیمات را فعال کن
-            // تا بنر درون‌صفحه‌ای کار کند. permission فقط برای system notif لازم است.
-        } catch(e) {
-            showToast('خطا در درخواست اعلان: ' + e.message + ' — بنر درون‌صفحه‌ای همچنان فعال است');
-        }
-    }
-    // 🔧 v201: AudioContext را در همین gesture گرم کن — این مهم‌ترین نقطه‌است
-    // چون toggleNotifications از یک کلیک کاربر صدا زده می‌شود.
-    try { warmAudioContextOnUserGesture(); } catch(e) {}
-    // فعال‌سازی + باز کردن منوی تنظیمات
-    settings.enabled = true;
+    settings.enabled = false;
     saveNotifSettings(settings);
     updateNotifButton();
-    // باز کردن منوی تنظیمات زنگوله
-    showBellSettings();
-    showToast('🔔 اعلان‌ها فعال شد');
-    checkNotifications();
+    showToast('🔕 اعلان‌ها غیرفعال شد');
+    return true;
 }
 
 // 🔧 v148: به‌روزرسانی ظاهر دکمه زنگوله
@@ -16288,11 +16479,102 @@ function showBellSettings() {
     // عنوان
     const title = document.createElement('div');
     title.className = 'bell-settings-title';
-    title.textContent = '🔔 تنظیمات زنگوله';
+    title.textContent = '🔔 منوی اعلان‌ها';
     modal.appendChild(title);
+
+    // ── 🔧 v283.6 — بخش ۰: وضعیت اعلان‌ها ──
+    // کلید اصلی فعال/غیرفعال (قابلیت قبلیِ toggle) + کلید «همهٔ بخش‌ها» +
+    // کلید جدا برای هر بخش. کلیک روی خود دکمهٔ 🔔 دیگر toggle نمی‌کند —
+    // همهٔ فعال/غیرفعال کردن‌ها فقط از همین‌جاست.
+    const statusSection = document.createElement('div');
+    statusSection.className = 'bell-settings-section';
+    const statusTitle = document.createElement('div');
+    statusTitle.className = 'bell-settings-section-title';
+    statusTitle.textContent = '⚙️ وضعیت اعلان‌ها';
+    statusSection.appendChild(statusTitle);
+
+    function bellSwitchRow(label, checked, onchange) {
+        const row = document.createElement('div');
+        row.className = 'bell-switch-row';
+        const lab = document.createElement('span');
+        lab.className = 'bell-switch-label';
+        lab.textContent = label;
+        row.appendChild(lab);
+        const sw = document.createElement('label');
+        sw.className = 'bell-switch';
+        const cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.checked = !!checked;
+        const slider = document.createElement('span');
+        slider.className = 'bell-slider';
+        sw.appendChild(cb);
+        sw.appendChild(slider);
+        row.appendChild(sw);
+        cb.addEventListener('change', function() { onchange(cb.checked, sw); });
+        return { row: row, cb: cb, sw: sw };
+    }
+
+    // شیء زندهٔ تنظیمات — همان var settings بالای تابع؛ همهٔ تغییرهای این منو
+    // روی همین شیء می‌رود تا ذخیرهٔ بعدی هیچ تغییری را پاک نکند
+    settings.sections = Object.assign({ deadlines: true, netMsgs: true, netCalls: true, netPresence: true }, settings.sections || {});
+    const sectionsAllOn = () => settings.sections.deadlines !== false && settings.sections.netMsgs !== false && settings.sections.netCalls !== false && settings.sections.netPresence !== false;
+
+    // کلید اصلی — قابلیت قبلی
+    const masterRow = bellSwitchRow('اعلان‌ها (کلید اصلی)', settings.enabled, function(on, sw) {
+        setNotificationsEnabled(on, settings).then(function(ok) {
+            if (!ok) sw.querySelector('input').checked = false;
+            refreshSectionRows();
+            refreshDependentUI();
+        });
+    });
+    statusSection.appendChild(masterRow.row);
+
+    // کلید «همهٔ بخش‌ها»
+    const allRow = bellSwitchRow('همهٔ بخش‌ها', sectionsAllOn(), function(on) {
+        settings.sections.deadlines = on;
+        settings.sections.netMsgs = on;
+        settings.sections.netCalls = on;
+        settings.sections.netPresence = on;
+        saveNotifSettings(settings);
+        sectionRows.forEach(function(r) { r.cb.checked = on; });
+        refreshDependentUI();
+        showToast(on ? '✅ همهٔ بخش‌های اعلان فعال شد' : '⛔ همهٔ بخش‌های اعلان خاموش شد');
+    });
+    statusSection.appendChild(allRow.row);
+
+    // کلید هر بخش به‌تنهایی
+    var sectionRows = [];
+    function appendSectionRow(label, key) {
+        const r = bellSwitchRow(label, settings.sections[key] !== false, function(on) {
+            settings.sections[key] = on;
+            saveNotifSettings(settings);
+            allRow.cb.checked = sectionsAllOn();
+            refreshDependentUI();
+        });
+        sectionRows.push(r);
+        statusSection.appendChild(r.row);
+    }
+    appendSectionRow('⏰ یادآورهای سررسید تسک‌ها', 'deadlines');
+    appendSectionRow('💬 پیام‌های شبکه (گروهی و خصوصی)', 'netMsgs');
+    appendSectionRow('📞 تماس‌های شبکه', 'netCalls');
+    // 🔧 v283.8 (الزام کاربر): گزینهٔ جدایی برای دینگ آنلاین‌شدن اعضای
+    // «تمام گروه‌های فعال منوی شبکه، غیر از رویدادها» — مستقل از پیام/تماس
+    appendSectionRow('🔊 دینگ آنلاین‌شدن اعضای گروه‌های شبکه (غیر از رویدادها)', 'netPresence');
+
+    function refreshSectionRows() {
+        sectionRows.forEach(function(r) {
+            r.row.classList.toggle('bell-row-disabled', !settings.enabled);
+            r.cb.disabled = !settings.enabled;
+        });
+        allRow.row.classList.toggle('bell-row-disabled', !settings.enabled);
+        allRow.cb.disabled = !settings.enabled;
+    }
+    refreshSectionRows();
+    modal.appendChild(statusSection);
     // بخش ۱: انتخاب صدا
     const soundSection = document.createElement('div');
     soundSection.className = 'bell-settings-section';
+    soundSection.setAttribute('data-bell-dep', 'master');   // 🔧 v283.6: فقط با کلید اصلی خاموش می‌شود (صدای همهٔ اعلان‌ها)
     const soundTitle = document.createElement('div');
     soundTitle.className = 'bell-settings-section-title';
     soundTitle.textContent = '🎵 صدا';
@@ -16320,6 +16602,7 @@ function showBellSettings() {
     // بخش ۲: زمان‌های یادآور (تا ۳ مورد)
     const timeSection = document.createElement('div');
     timeSection.className = 'bell-settings-section';
+    timeSection.setAttribute('data-bell-dep', 'reminders');   // 🔧 v283.6: با کلید اصلی یا بخش سررسیدها خاموش می‌شود
     const timeTitle = document.createElement('div');
     timeTitle.className = 'bell-settings-section-title';
     timeTitle.textContent = '⏰ زمان‌های یادآور (حداکثر ۳ مورد)';
@@ -16390,6 +16673,7 @@ function showBellSettings() {
     const testSection = document.createElement('div');
     testSection.className = 'bell-settings-section';
     testSection.style.cssText = 'border-top: 1px dashed #ccc; padding-top: 10px; margin-top: 8px;';
+    testSection.setAttribute('data-bell-dep', 'master');   // 🔧 v283.6: تست فقط وقتی اعلان‌ها روشن‌اند معنا دارد
     const testBtn = document.createElement('button');
     testBtn.type = 'button';
     testBtn.className = 'btn btn-secondary';
@@ -16464,10 +16748,29 @@ function showBellSettings() {
     btnRow.appendChild(cancelBtn);
     modal.appendChild(btnRow);
     overlay.appendChild(modal);
+    // 🔧 v283.6: وضعیت اولیهٔ خاکستری بخش‌های وابسته (بعد از ساخت همهٔ بخش‌ها)
+    function refreshDependentUI() {
+        const masterOn = !!settings.enabled;
+        const remindersOn = masterOn && settings.sections.deadlines !== false;
+        modal.querySelectorAll('[data-bell-dep="master"]').forEach(function(el) { el.classList.toggle('bell-disabled', !masterOn); });
+        modal.querySelectorAll('[data-bell-dep="reminders"]').forEach(function(el) { el.classList.toggle('bell-disabled', !remindersOn); });
+    }
+    refreshDependentUI();
     overlay.onclick = function(e) { if (e.target === overlay) closeBellSettings(); };
     document.body.appendChild(overlay);
     // 🔧 v216: marker مودال + track — Back موبایل تنظیمات زنگوله را می‌بندد
-    navPush({ view: 'modal', type: 'bellSettings' });
+    // 🔧 v283.6b (BA-218 — الگوی اتمیک v212/v244): اگر منو از آیتم همبرگری
+    // باز شده، ورودی فعلی تاریخچه marker همان منو است؛ navPush تازه یک ورودی
+    // دوم می‌ساخت و navBackِ تأخیریِ منو مودال تازه‌بازشده را فوراً می‌بست
+    // (گزارش کاربر: «کلیک می‌کنم هیچ صفحه‌ای نمی‌بینم»). حالا: ورودی hamburger
+    // با navReplace به bellSettings تبدیل می‌شود — نه popstate ساخته می‌شود
+    // نه ورودی stale می‌ماند. در فراخوانی مستقیم (دکمهٔ 🔔 هدر) navPush عادی.
+    const _curNav = history.state;
+    if (_curNav && _curNav.view === 'modal' && _curNav.type === 'hamburger') {
+        navReplace({ view: 'modal', type: 'bellSettings' });
+    } else {
+        navPush({ view: 'modal', type: 'bellSettings' });
+    }
     trackModalOpen('bellSettings');
 }
 
@@ -18654,6 +18957,15 @@ let _contactSugCache = { type: [], keyword: [] };
 function contactChipRenderSuggestions(kind) {
     const box = document.getElementById(kind === 'type' ? 'contactTypesSuggestions' : 'contactKeywordsSuggestions');
     if (!box) return;
+    // 🔧 v283.7 — الزام کاربر: کلیدواژه‌ها دیگر «همهٔ واژه‌ها زیر کادر» ندارند
+    // (برخلاف انواع شخص) — پیشنهادشان با پایین‌ریزندهٔ گزارش‌کارها روی خودِ
+    // کادر ورودی می‌آید (contactKeywordInput_dd).
+    if (kind === 'keyword') {
+        box.style.display = 'none';
+        box.innerHTML = '';
+        _contactSugCache.keyword = [];
+        return;
+    }
     const list = contactSuggestionList(kind);
     _contactSugCache[kind] = list;
     if (!list.length) {
@@ -18667,10 +18979,9 @@ function contactChipRenderSuggestions(kind) {
         }).join('');
 }
 function contactChipFillDatalists() {
+    // 🔧 v283.7: فقط datalist انواع — کلیدواژه‌ها با پایین‌ریزندهٔ گزارش‌کارها
     const tdl = document.getElementById('contactTypesDl');
-    const kdl = document.getElementById('contactKeywordsDl');
     if (tdl) tdl.innerHTML = allContactTypes().map(function(t) { return '<option value="' + escA(t) + '">'; }).join('');
-    if (kdl) kdl.innerHTML = allContactKeywords().map(function(t) { return '<option value="' + escA(t) + '">'; }).join('');
 }
 function contactChipAdd(kind) {
     const inp = document.getElementById(kind === 'type' ? 'contactTypeInput' : 'contactKeywordInput');
@@ -18871,13 +19182,10 @@ function openContactSearch() {
     document.getElementById('searchName').value = '';
     document.getElementById('searchPosition').value = '';
     document.getElementById('searchPhone').value = '';
-    // 🔧 v283.0: فیلدهای نوع/کلیدواژه + فهرست پیشنهادی از دادهٔ موجود
+    // 🔧 v283.0: فیلدهای نوع/کلیدواژه — 🔧 v283.7: پیشنهادها حالا با
+    // پایین‌ریزندهٔ گزارش‌کارها (report-search-dropdown) روی خود کادرند
     document.getElementById('searchTypes').value = '';
     document.getElementById('searchKeywords').value = '';
-    const _stDl = document.getElementById('searchTypesDl');
-    const _skDl = document.getElementById('searchKeywordsDl');
-    if (_stDl) _stDl.innerHTML = allContactTypes().map(function(t) { return '<option value="' + escA(t) + '">'; }).join('');
-    if (_skDl) _skDl.innerHTML = allContactKeywords().map(function(t) { return '<option value="' + escA(t) + '">'; }).join('');
     document.getElementById('searchCommissionAskedMin').value = '';
     document.getElementById('searchCommissionPaidMin').value = '';
     document.getElementById('searchCommissionMode').value = 'all';
@@ -19159,13 +19467,9 @@ function openContactReport() {
     document.getElementById('reportName').value = '';
     document.getElementById('reportPosition').value = '';
     document.getElementById('reportPhone').value = '';
-    // 🔧 v283.0
+    // 🔧 v283.0 — 🔧 v283.7: پیشنهادها با پایین‌ریزندهٔ گزارش‌کارها
     document.getElementById('reportTypes').value = '';
     document.getElementById('reportKeywords').value = '';
-    const _rtDl = document.getElementById('reportTypesDl');
-    const _rkDl = document.getElementById('reportKeywordsDl');
-    if (_rtDl) _rtDl.innerHTML = allContactTypes().map(function(t) { return '<option value="' + escA(t) + '">'; }).join('');
-    if (_rkDl) _rkDl.innerHTML = allContactKeywords().map(function(t) { return '<option value="' + escA(t) + '">'; }).join('');
     document.getElementById('reportCommissionAskedMin').value = '';
     document.getElementById('reportCommissionPaidMin').value = '';
     // 🔧 v146: درصد کارپردازی — ۴ حالت
@@ -20023,6 +20327,7 @@ let NET_STATE = {
     unreadByGroup: {}, // L-5 (BA-252): تعداد پیام خوانده‌نشدهٔ هر گروه {code: n}
     lastMsgAt: {},     // L-5 (BA-252): آخرین پیام دیده‌شدهٔ هر گروه (پشتیبان پول)
     sideChs: {},       // L-5 (BA-252): کانال‌های جانبی همهٔ گروه‌های عضو
+    sideOnline: {},    // 🔧 v283.8: نقشهٔ حضور هر گروهِ جانبی — مبنای مقایسهٔ دینگ آنلاین‌شدن
     lastNotifCode: null, // L-5 (BA-252): گروه آخرین نوتیف — با لمس نوار هدر باز می‌شود
     group: null,       // {id, code, name}
     members: [], tasks: [], msgs: [],
@@ -20371,6 +20676,108 @@ function NET_broadcast(event, payload) {
         try { NET_STATE.ch.send({ type: 'broadcast', event: event, payload: payload }); } catch(e) {}
     }
 }
+// ─── 🔧 v283.5 — دینگِ آنلاین‌شدن کاربر دیگر (الزام کاربر) ───
+// «اگر کاربری دیگر آنلاین شد و برنامه ما فعال بود این موضوع را بفهمد و یک
+// صدای دینگ زیبا پخش کند بدون هیچ نوتیف یا پیام دیگری».
+//   • تشخیص: در هندلر presence «sync» کانال گروه — مقایسهٔ نقشهٔ قبلی
+//     NET_STATE.online با نقشهٔ جدید؛ هر uid که قبلاً نبود و حالا هست =
+//     تازه‌آنلاین. sync اولِ بعد از اتصال/تغییر گروه فقط «مبنا» است و زنگ
+//     نمی‌خورد (بقیه از قبل آنلاین‌اند، «آنلاین شدن» رخ نداده).
+//   • فقط کاربرِ دیگر: uid خودم زنگ ندارد؛ چنددستگاههٔ خودم هم (همان uid).
+//   • فقط وقتی برنامه فعال است: تب نمایان + صفحهٔ قفل بسته. وگرنه هیچ —
+//     نه زنگ، نه صف، نه پیام.
+//   • بدون هیچ نوتیف/پیام: showToast هرگز صدا نمی‌خورد؛ هیچ عنصری به DOM
+//     اضافه نمی‌شود؛ فقط صدا. اگر AudioContext در دسترس نبود یا suspended
+//     ماند، بی‌صدا رد می‌شود.
+//   • صدای «دینگ» — WebAudio بدون فایل: دو نت نرم B5→E6 با هارمونیک زنگی،
+//     حملهٔ ۲۰ms و افت نمایی؛ ملایم و کوتاه (~۱.۱ ثانیه).
+//   • ضد فلوکینگ: برای هر uid حداکثر یک زنگ در ۱۰ ثانیه؛ زنگ‌های هم‌زمانِ
+//     چند کاربر با فاصلهٔ ۹۰۰ms پشت هم.
+const NET_DING_STATE = { ctx: null, lastPerUid: {}, lastGlobal: 0 };
+function netAudioUnlock() {
+    // اولین تعامل کاربر (کلیک/تایپ) → AudioContext ساخته و resume می‌شود
+    // تا زنگ‌های بعدی مجاز باشند. خطاها بی‌صدا نادیده (هیچ پیامی نمی‌دهیم).
+    try {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        if (!NET_DING_STATE.ctx) NET_DING_STATE.ctx = new AC();
+        if (NET_DING_STATE.ctx.state === 'suspended') NET_DING_STATE.ctx.resume().catch(function() {});
+    } catch (e) {}
+}
+['pointerdown', 'keydown', 'touchstart'].forEach(function(ev) {
+    try { document.addEventListener(ev, netAudioUnlock, { passive: true }); } catch (e) {}
+});
+function netAppActive() {
+    // «برنامهٔ فعال» = تب جلوی چشم کاربر + صفحهٔ قفل بسته
+    try {
+        if (document.visibilityState !== 'visible') return false;
+        const ls = document.getElementById('lockScreen');
+        if (ls && ls.classList.contains('active')) return false;
+        return true;
+    } catch (e) { return false; }
+}
+function netDingNow(ctx) {
+    try {
+        const t0 = ctx.currentTime + 0.02;
+        [
+            { f: 987.77,  at: 0.00,  dur: 0.9, g: 0.15 },   // B5
+            { f: 1318.51, at: 0.13,  dur: 1.1, g: 0.12 }    // E6
+        ].forEach(function(n) {
+            const t1 = t0 + n.at, tEnd = t1 + n.dur;
+            const osc = ctx.createOscillator();  osc.type = 'sine';
+            const harm = ctx.createOscillator(); harm.type = 'sine';
+            osc.frequency.value = n.f;
+            harm.frequency.value = n.f * 2.756;   // پارشیال زنگ
+            const g1 = ctx.createGain(), g2 = ctx.createGain();
+            g1.gain.setValueAtTime(0.0001, t1);
+            g1.gain.exponentialRampToValueAtTime(n.g, t1 + 0.02);
+            g1.gain.exponentialRampToValueAtTime(0.0001, tEnd);
+            g2.gain.setValueAtTime(0.0001, t1);
+            g2.gain.exponentialRampToValueAtTime(n.g * 0.22, t1 + 0.02);
+            g2.gain.exponentialRampToValueAtTime(0.0001, t1 + n.dur * 0.45);
+            osc.connect(g1).connect(ctx.destination);
+            harm.connect(g2).connect(ctx.destination);
+            osc.start(t1);  osc.stop(tEnd + 0.05);
+            harm.start(t1); harm.stop(t1 + n.dur * 0.45 + 0.05);
+        });
+    } catch (e) {}
+}
+function netPlayOnlineDing() {
+    if (!netAppActive()) return;
+    netAudioUnlock();
+    const ctx = NET_DING_STATE.ctx;
+    if (!ctx) return;
+    if (ctx.state === 'running') { netDingNow(ctx); return; }
+    // کانتکست تازه‌ساخته معمولاً suspended است — یک‌بار resume و تلاش مجدد؛
+    // اگر نشد بی‌صدا رد می‌شود (هیچ پیامی نمی‌دهیم).
+    if (ctx.state === 'suspended') {
+        try { ctx.resume().catch(function() {}); } catch (e) {}
+        setTimeout(function() {
+            if (NET_DING_STATE.ctx === ctx && ctx.state === 'running' && netAppActive()) netDingNow(ctx);
+        }, 260);
+    }
+}
+function netPresenceDiffs(oldMap, newMap, groupCode) {
+    // در هندلر «sync» presence صدا زده می‌شود — «قبل از» جایگزینی NET_STATE.online
+    // 🔧 v283.8 — الزام کاربر: کلید جدای «دینگ آنلاین‌شدن اعضای گروه‌های
+    // شبکه (غیر از رویدادها)» در منوی اعلان‌ها — خاموش → هیچ دینگِ آنلاین‌شدنی نه
+    if (!notifSectionOn('netPresence')) return;
+    // گروه رویدادهای سروری (EVSRV) دینگ ندارد — همهٔ اعضا به‌طور خودکار
+    // عضو آن می‌شوند و «آنلاین شدن» در آن معنا ندارد.
+    if (groupCode === EVSRV_CODE) return;
+    if (!NET_STATE._presenceBaselined) { NET_STATE._presenceBaselined = true; return; }
+    const now = Date.now();
+    Object.keys(newMap || {}).forEach(function(uid) {
+        if (oldMap && oldMap[uid]) return;                        // قبلاً آنلاین بوده
+        if (uid === netMyUid()) return;                           // خودم (یا دستگاه دوم خودم)
+        if (now - (NET_DING_STATE.lastPerUid[uid] || 0) < 10000) return;   // ضد فلوکینگ هر کاربر
+        const delay = Math.max(0, NET_DING_STATE.lastGlobal + 900 - now);  // فاصلهٔ زنگ‌های هم‌زمان
+        NET_DING_STATE.lastPerUid[uid] = now;
+        NET_DING_STATE.lastGlobal = now + delay;
+        setTimeout(function() { netPlayOnlineDing(); }, delay);
+    });
+}
+
 function NET_subscribe() {
     if (ghEnabled()) { ghStartPoll(); return; }
     if (NET_STATE.voice.in) netVoiceLeave(true);   // BA-232: تغییر کانال → جلسهٔ صوتی قبلی منحل
@@ -20467,6 +20874,9 @@ function NET_subscribe() {
                 (st[k] || []).forEach(function(pl) { if (pl && pl.uid) map[pl.uid] = { name: (pl.name || 'کاربر'), mic: !!pl.mic, lis: !!pl.lis }; });
             });
         } catch(e) {}
+        // 🔧 v283.5: دینگ آنلاین‌شدن کاربر دیگر — مقایسه با نقشهٔ قبلی، قبل از جایگزینی
+        // 🔧 v283.8: کد گروه هم پاس داده می‌شود (استثنای EVSRV)
+        netPresenceDiffs(NET_STATE.online, map, g.code);
         NET_STATE.online = map;
         if (document.getElementById('netChatHeader')) netRenderChatHeader();
         const ov = document.getElementById('netOverlay');
@@ -20501,6 +20911,7 @@ function netEnsureSideChannels() {
         if (!want[code]) {
             try { NET_STATE.sb.removeChannel(NET_STATE.sideChs[code]); } catch(e) {}
             delete NET_STATE.sideChs[code];
+            delete NET_STATE.sideOnline[code];   // 🔧 v283.8: نقشهٔ حضور گروه حذف‌شده
         }
     });
     Object.keys(want).forEach(function(code) {
@@ -20532,7 +20943,30 @@ function netEnsureSideChannels() {
             if (!p || !p.code) return;
             netAfterGroupRenamed(p.code, p.name || '');
         });
-        c.subscribe(function() {});
+        // 🔧 v283.8 — رفع «یک نفر دیگر آنلاین شد پخش این صدا انجام نشد»:
+        // کانال‌های جانبی از قدیم فقط broadcast داشتند — نه presence sync و نه
+        // track؛ یعنی آنلاین‌شدن عضو در هر گروهی «غیر از گروهِ باز» اصلاً دیده
+        // نمی‌شد و دینگ فقط برای گروه فعال کار می‌کرد. حالا هر کانال جانبی هم
+        // حضور همه را می‌بیند (sync) و خودش هم track می‌شود تا بقیه او را ببینند.
+        // sync اولِ هر گروه «مبنا» است و زنگ نمی‌خورد (آنلاین شدن رخ نداده).
+        c.on('presence', { event: 'sync' }, function() {
+            const smap = {};
+            try {
+                const st = c.presenceState();
+                Object.keys(st).forEach(function(k) {
+                    (st[k] || []).forEach(function(pl) { if (pl && pl.uid) smap[pl.uid] = { name: (pl.name || 'کاربر'), mic: !!pl.mic, lis: !!pl.lis }; });
+                });
+            } catch(e) {}
+            const prev = NET_STATE.sideOnline[code];
+            if (prev === undefined) { NET_STATE.sideOnline[code] = smap; return; }   // مبنا
+            netPresenceDiffs(prev, smap, code);
+            NET_STATE.sideOnline[code] = smap;
+        });
+        c.subscribe(function(status) {
+            if (status === 'SUBSCRIBED') {
+                try { c.track({ uid: netMyUid(), name: NET_STATE.myName, mic: NET_STATE.voice.in ? NET_STATE.voice.mic : false, lis: !!NET_STATE.voice.in }); } catch(e) {}
+            }
+        });
         NET_STATE.sideChs[code] = c;
     });
 }
@@ -20575,11 +21009,14 @@ function netNotifyIncoming(code, msg) {
     const mine = netMyGroups().find(function(x) { return x.code === code; });
     const gname = (mine && mine.name) || 'گروه';
     netNotifStripRender();
-    netSysNotify('💬 ' + (msg.sender_name || 'کاربر') + ' — ' + gname, netMsgPreview(msg));
+    // 🔧 v283.6: بخش «پیام‌های شبکه» خاموش → بدون اعلان (شمارندهٔ نخوانده‌ها همان‌طور کار می‌کند)
+    if (notifSectionOn('netMsgs')) netSysNotify('💬 ' + (msg.sender_name || 'کاربر') + ' — ' + gname, netMsgPreview(msg));
     if (ov && ov.classList.contains('active')) { try { netRender(); } catch(e) {} }
 }
 // نوتیف تماس/ورود به گفتگوی صوتی یک گروه
 function netNotifyCall(code, name) {
+    // 🔧 v283.6: بخش «تماس‌های شبکه» خاموش → بدون اعلان و بدون صدا
+    if (!notifSectionOn('netCalls')) return;
     const ov = document.getElementById('netOverlay');
     const viewing = !!(ov && ov.classList.contains('active') && NET_STATE.tab === 'chat'
         && NET_STATE.group && NET_STATE.group.code === code);
@@ -20616,7 +21053,8 @@ function netNotifyIncomingGroupMsgs(gname, rows) {
         wm[gname] = new Date().toISOString();
         if (!fresh.length) return;
         const m0 = fresh[fresh.length - 1];
-        netSysNotify('💬 ' + gname + (fresh.length > 1 ? ' — ' + toPersianNumber(fresh.length) + ' پیام جدید' : ''),
+        // 🔧 v283.6: بخش «پیام‌های شبکه» خاموش → بدون اعلان (واترمارک همان‌طور تازه می‌شود)
+        if (notifSectionOn('netMsgs')) netSysNotify('💬 ' + gname + (fresh.length > 1 ? ' — ' + toPersianNumber(fresh.length) + ' پیام جدید' : ''),
             (m0.sender_name || '') + ': ' + ((m0.text || '').slice(0, 60) || 'پیوست'));
     } catch(e) {}
 }
@@ -22755,7 +23193,7 @@ function netForget() {
     NET_STATE.unreadByGroup = {}; NET_STATE.lastMsgAt = {}; NET_STATE.notifKeys = {};
     netNotifStripRender();
     NET_STATE.showSetup = false;
-    NET_STATE.members = []; NET_STATE.tasks = []; NET_STATE.msgs = []; NET_STATE.online = {};
+    NET_STATE.members = []; NET_STATE.tasks = []; NET_STATE.msgs = []; NET_STATE.online = {}; NET_STATE._presenceBaselined = false;   // 🔧 v283.5: sync بعدی دوباره «مبنا» — بدون زنگ
     netStatusSet('غیرفعال');
     netRender();
     showToast('تنظیمات شبکه پاک شد');
@@ -22988,7 +23426,7 @@ async function netLeaveGroup() {
             }
         } catch(e) {}
         netSetActiveGroup(null);
-        NET_STATE.members = []; NET_STATE.tasks = []; NET_STATE.msgs = []; NET_STATE.online = {};
+        NET_STATE.members = []; NET_STATE.tasks = []; NET_STATE.msgs = []; NET_STATE.online = {}; NET_STATE._presenceBaselined = false;   // 🔧 v283.5: sync بعدی دوباره «مبنا» — بدون زنگ
         netRenderTab();
         showToast('از گروه خارج شدید');
         return;
@@ -22998,7 +23436,7 @@ async function netLeaveGroup() {
     }
     NET_leaveChannel();
     netSetActiveGroup(null);
-    NET_STATE.members = []; NET_STATE.tasks = []; NET_STATE.msgs = []; NET_STATE.online = {};
+    NET_STATE.members = []; NET_STATE.tasks = []; NET_STATE.msgs = []; NET_STATE.online = {}; NET_STATE._presenceBaselined = false;   // 🔧 v283.5: sync بعدی دوباره «مبنا» — بدون زنگ
     netRenderTab();
     showToast('از گروه خارج شدید');
 }
@@ -23557,6 +23995,7 @@ function netStartGroupPoll() {
     }, 12000);   // 🔧 v283.0: ۲۰→۱۲ ثانیه — پشتیبانِ کانال زودتر می‌آید
 }
 function netStopGroupPoll() { if (netGroupPoll) { clearInterval(netGroupPoll); netGroupPoll = null; } }
+
 // L-5 (BA-252): نظرسنجی چت همهٔ گروه‌ها — اگر کانال Realtime پیامی را از دست
 // داده باشد (قطع‌وصلی، آپدیت برنامه، بسته بودن صفحه) با پول هم نوتیف می‌آید.
 async function netPollAllChats() {
@@ -23711,7 +24150,7 @@ function netRemoveGroupEverywhere(code, name, msg) {
             netVoiceLeave(true);
             NET_leaveChannel();
             netSetActiveGroup(null);
-            NET_STATE.members = []; NET_STATE.tasks = []; NET_STATE.msgs = []; NET_STATE.online = {};
+            NET_STATE.members = []; NET_STATE.tasks = []; NET_STATE.msgs = []; NET_STATE.online = {}; NET_STATE._presenceBaselined = false;   // 🔧 v283.5: sync بعدی دوباره «مبنا» — بدون زنگ
             if (NET_STATE.tab !== 'groups') { NET_STATE.tab = 'groups'; }
             netRenderTab();
         }
@@ -24806,7 +25245,7 @@ function netPvHideForMe(mid) {
 function netPvNotify(m) {
     // 🔧 Q (v264): هر پیام خصوصی دریافتی → نوتیف کامل (بنر درون‌صفحه +
     // نوتیف سیستم) — مثل پیام گروهی، الزام کاربر «هرگونه دریافت نوتیف».
-    try { netSysNotify('💬 پیام خصوصی — ' + (m.sender_name || NET_STATE.pv.peerName || ''), ((m.text || '').slice(0, 60) || 'پیوست')); } catch(e) {}
+    try { if (notifSectionOn('netMsgs')) netSysNotify('💬 پیام خصوصی — ' + (m.sender_name || NET_STATE.pv.peerName || ''), ((m.text || '').slice(0, 60) || 'پیوست')); } catch(e) {}
 }
 // دریافت رویدادهای چت خصوصی (روی کانال سیگنال شخصی خودم)
 function NET_onPv(p) {
@@ -24995,7 +25434,8 @@ function NET_onCallSignal(p) {
                 NET_sendSignal({ kind: 'end', to: p.from, from: netMyUid(), reason: 'missed' });
                 netCallRingStop();
                 NET_callCleanup();
-                netSysNotify('📞 تماس از دست‌رفته', 'تماس ورودی ' + (C.peerName || 'ناشناس') + ' بی‌پاسخ ماند');
+                // 🔧 v283.6: بخش «تماس‌های شبکه» خاموش → بدون اعلان تماس از دست‌رفته
+                if (notifSectionOn('netCalls')) netSysNotify('📞 تماس از دست‌رفته', 'تماس ورودی ' + (C.peerName || 'ناشناس') + ' بی‌پاسخ ماند');
             }
         }, 30000);
         return;
@@ -28549,6 +28989,31 @@ function renderReportDropdown(fieldId, type, query) {
             }
         });
     }
+    // 🔧 v283.7 — الزام کاربر: پایین‌ریزندهٔ گزارش‌کارها برای صفحات جستجو/
+    // گزارش اشخاص هم — انواع/کلیدواژه‌های قبلاً-استفاده‌شده + نام و نام
+    // خانوادگی + سمت + شرکت + اشانتیون‌ها
+    else if (type === 'contactTypes') {
+        values = allContactTypes().slice();
+    } else if (type === 'contactKeywords') {
+        values = allContactKeywords().slice();
+    } else if (type === 'commissionAsked' || type === 'commissionPaid') {
+        const seen = new Set();
+        getContacts().forEach(c => {
+            getContactCommissions(c).forEach(cm => {
+                const val = (cm[type === 'commissionAsked' ? 'asked' : 'paid'] || '').trim();
+                if (val && !seen.has(val.toLowerCase())) {
+                    seen.add(val.toLowerCase());
+                    values.push(val);
+                }
+            });
+        });
+    }
+    // 🔧 v283.7: در فیلدهای چندمقداری (با ویرگول) فقط آخرین قطعهٔ تایپ‌شده
+    // ملاک فیلتر است تا بعد از ویرگول هم پیشنهاد ادامه یابد
+    if ((type === 'contactTypes' || type === 'contactKeywords') && query) {
+        const parts = query.split(/[,،]/);
+        query = (parts[parts.length - 1] || '').trim();
+    }
     // فیلتر بر اساس query
     if (query) {
         values = values.filter(v => v.toLowerCase().includes(query));
@@ -28575,6 +29040,14 @@ function renderReportDropdown(fieldId, type, query) {
 }
 
 function selectReportDropdown(fieldId, value) {
+    // 🔧 v283.7: ورودی چیپِ کلیدواژهٔ فرم شخص — لمس پیشنهاد = افزودن فوری چیپ
+    if (fieldId === 'contactKeywordInput') {
+        contactChipAddValue('keyword', value);
+        const inp = document.getElementById(fieldId);
+        if (inp) inp.value = '';
+        hideReportDropdown(fieldId);
+        return;
+    }
     document.getElementById(fieldId).value = value;
     hideReportDropdown(fieldId);
 }
