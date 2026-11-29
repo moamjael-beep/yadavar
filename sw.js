@@ -34,7 +34,7 @@
 // + pagehide wake-up full set (KEEPALIVE/CHECK_DEADLINES/SCHEDULE_TRIGGERS/sync).
 // 🔧 v205: fresh audit — ممیزی کامل دوباره؛ تنها تغییر: اصلاح نویسهٔ چینی در کامنت بخش ۳.
 // 🔧 v208: گارد حذف شخصِ دارای ارجاع در تسک‌ها (یکپارچگی داده) — تغییر فقط در HTML.
-const CACHE_NAME = 'yadavar-cache-v28312';
+const CACHE_NAME = 'yadavar-cache-v2850';
 
 // نام پایگاه دادهٔ IndexedDB. این پایگاه داده بین سرویس ورکر و صفحهٔ
 // HTML مشترک است و یادآورها + تاریخچهٔ اعلان‌ها را در خود نگه می‌دارد.
@@ -71,10 +71,16 @@ const APP_SHELL = [
   './apple-touch-icon.png',
   './favicon-32.png',
   './favicon-16.png',
-  // فونت فارسی وزیرمتن از CDN (در صورت قطع بودن، فونت پیش‌فرض استفاده می‌شود)
-  'https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css',
-  // کتابخانهٔ SortableJS برای قابلیت کشیدن و رها کردن (Drag & Drop)
-  'https://cdn.jsdelivr.net/npm/sortablejs@1.15.0/Sortable.min.js'
+  // 🔧 v284.0: فونت وزیرمتن محلی شد (fonts/ کنار برنامه) — precache از
+  // حافظهٔ دستگاه؛ Sortable و Supabase هم درون‌خطی در HTML هستند و
+  // هیچ URL بیرونی در APP_SHELL باقی نمی‌ماند
+  './fonts/Vazirmatn-Light.woff2',
+  './fonts/Vazirmatn-Regular.woff2',
+  './fonts/Vazirmatn-Medium.woff2',
+  './fonts/Vazirmatn-SemiBold.woff2',
+  './fonts/Vazirmatn-Bold.woff2',
+  './fonts/Vazirmatn-ExtraBold.woff2',
+  './fonts/Vazirmatn-Black.woff2'
 ];
 
 
@@ -883,11 +889,15 @@ async function checkDeadlinesBackground() {
 
     let notificationsSent = 0;
 
-    // ۲) روی هر یادآور و هر سطح زمانی بگذر
+    // 🔧 v284.0 — الزام کاربر: «اگر برنامه باز شد و چند تسک زمان اعلان‌شان
+    // فرا رسیده بود یک اعلان برای همه کافی است». اول همهٔ موارد سررسیده جمع
+    // می‌شوند؛ بعد فقط «یک» اعلان (تکی یا تجمیعی) فرستاده می‌شود.
+    const _fa = (n) => String(n).replace(/\d/g, d => '۰۱۲۳۴۵۶۷۸۹'[d]);
+    const dueList = [];
+
+    // ۲) روی هر یادآور و هر سطح زمانی بگذر — فقط جمع‌آوری
     for (const item of reminders) {
-      // یادآورهای انجام‌شده را رد کن
       if (item.done) continue;
-      // 🔧 v181: تسک‌های لغوشده هم اعلان نمی‌گیرند
       if (item.cancelled == true) continue;
       const deadlineMs = new Date(item.deadline).getTime();
       if (isNaN(deadlineMs)) continue;
@@ -896,11 +906,7 @@ async function checkDeadlinesBackground() {
       for (const t of thresholds) {
         const triggerMs = t.minutes * 60 * 1000;
         const notifKey = `${item.id}_${t.key}`;
-        // اگر این اعلان قبلاً فرستاده شده، رد کن
         if (sentSet.has(notifKey)) continue;
-
-        // 🔧 v200: اگر اعلانِ تریگرِ زمان‌بندی‌شده همین الان نمایش داده شده،
-        // دوبار نفرست — کلید را ثبت کن و رد شو (prefix-match روی تگ).
         try {
           if (shownTags.some(tag => tag.indexOf('trig-' + notifKey) === 0)) {
             await idbPut(STORE_NOTIF_LOG, { key: notifKey, ts: now });
@@ -908,69 +914,67 @@ async function checkDeadlinesBackground() {
             continue;
           }
         } catch(e) { /* نادیده بگیر */ }
-
-        // در بررسی پس‌زمینه (که کم‌تر اجرا می‌شود)، پنجرهٔ زمانی وسیع‌تر
-        // می‌گیریم (تا ۲۴ ساعت بعد از آستانه) تا اگر سرویس ورکر دیر بیدار
-        // شد، اعلان از قلم نیفتد.
         if (remaining <= triggerMs && remaining > triggerMs - 24 * 60 * 60 * 1000) {
-          // متن کوتاه برای عنوان اعلان (حداکثر ۴۰ کاراکتر)
-          const text = item.text.length > 40 ? item.text.substring(0, 40) + '...' : item.text;
-          const isOverdue = remaining <= 0;
-          const title = isOverdue
-            ? `⚠️ سررسید گذشته: ${text}`
-            : `${t.label} تا سررسید: ${text}`;
-          const body = isOverdue
-            ? 'زمان انجام این یادآور گذشته است. همین حالا بررسی کنید.'
-            : 'یادآور شما نزدیک سررسید است';
-
-          // اعلان را نمایش بده
-          try {
-            // 🔧 v140: تنظیمات اعلان — بلندتر، طولانی‌تر، و requireInteraction برای همه
-            const notifOptions = {
-              body: body,
-              icon: 'icon-192.png',
-              badge: 'favicon-32.png',
-              dir: 'rtl',
-              lang: 'fa-IR',
-              tag: `reminder-${item.id}`,
-              // 🔧 v140: الگوی لرزش طولانی‌تر و قوی‌تر (۵ ثانیه)
-              vibrate: [300, 100, 300, 100, 300, 100, 300, 100, 300, 100, 300],
-              // 🔧 v140: همهٔ اعلان‌ها requireInteraction دارند (تا کلیک کاربر پنهان نشوند)
-              requireInteraction: true,
-              // 🔧 v140: صدای اعلان — اگر مرورگر پشتیبانی کند (Chrome)
-              // در غیر این صورت، پیام PLAY_NOTIFICATION_SOUND به صفحه فرستاده می‌شود
-              // تا با Web Audio API صدای زیبا پخش کند.
-              silent: false,
-              // notify: true باعث می‌شود مرورگر صدای پیش‌فرض اعلان را پخش کند
-            };
-            await self.registration.showNotification(title, notifOptions);
-            // کلید را در تاریخچه ثبت کن تا دوبار فرستاده نشود
-            await idbPut(STORE_NOTIF_LOG, { key: notifKey, ts: now });
-            sentSet.add(notifKey);
-            notificationsSent++;
-            console.log('[SW] Notification sent for', notifKey);
-
-            // 🔧 v140: پیام به صفحه برای پخش صدای زیبا (Web Audio API)
-            // اگر صفحه باز است، صدای زیبا و بلند پخش می‌شود.
-            try {
-              const clientList = await self.clients.matchAll({ includeUncontrolled: true, type: 'window' });
-              clientList.forEach(c => c.postMessage({
-                type: 'PLAY_NOTIFICATION_SOUND',
-                title: title,
-                body: body,
-                itemId: item.id,
-                threshold: t.key
-              }));
-              console.log('[SW] PLAY_NOTIFICATION_SOUND sent to', clientList.length, 'clients');
-            } catch(e) {
-              console.warn('[SW] Failed to send sound message:', e);
-            }
-
-            // 🔧 v181: بلوک تکرار (که برای h3 و m15 بود) حذف شد — دیگر تکراری نیست
-          } catch(e) {
-            console.error('[SW] Failed to show notification:', e);
-          }
+          dueList.push({
+            item: item, t: t, notifKey: notifKey,
+            isOverdue: remaining <= 0,
+            text: item.text.length > 40 ? item.text.substring(0, 40) + '...' : item.text
+          });
         }
+      }
+    }
+
+    if (dueList.length > 0) {
+      const _line = d => (d.isOverdue ? '⚠️ ' : '🔔 ') + d.text;
+      let title, body, tag;
+      if (dueList.length === 1) {
+        const d = dueList[0];
+        title = d.isOverdue ? `⚠️ سررسید گذشته: ${d.text}` : `${d.t.label} تا سررسید: ${d.text}`;
+        body = d.isOverdue ? 'زمان انجام این یادآور گذشته است. همین حالا بررسی کنید.' : 'یادآور شما نزدیک سررسید است';
+        tag = `reminder-${d.item.id}`;
+      } else {
+        const N = dueList.length;
+        const _over = dueList.filter(d => d.isOverdue).length;
+        title = `⏰ ${_fa(N)} یادآور نیاز به توجه دارد` + (_over ? ` (${_fa(_over)} گذشته)` : '');
+        const lines = dueList.slice(0, 5).map(_line);
+        if (N > 5) lines.push(`و ${_fa(N - 5)} مورد دیگر…`);
+        body = lines.join('\n');
+        tag = 'reminder-batch';
+      }
+      const notifOptions = {
+        body: body,
+        icon: 'icon-192.png',
+        badge: 'favicon-32.png',
+        dir: 'rtl',
+        lang: 'fa-IR',
+        tag: tag,
+        // 🔧 v140: الگوی لرزش قوی + requireInteraction تا کاربر اعلان را ببیند
+        vibrate: [300, 100, 300, 100, 300, 100, 300, 100, 300, 100, 300],
+        requireInteraction: true,
+        silent: false
+      };
+      try {
+        await self.registration.showNotification(title, notifOptions);
+        // کلیدهای همهٔ موارد بلافاصله ثبت شوند — دیگر هیچ چکی دوباره نفرستد
+        for (const d of dueList) {
+          await idbPut(STORE_NOTIF_LOG, { key: d.notifKey, ts: now });
+          sentSet.add(d.notifKey);
+        }
+        notificationsSent++;
+        console.log('[SW] Notification sent (' + (dueList.length === 1 ? 'single' : 'batched ' + dueList.length) + ')');
+        // فقط یک‌بار پیام صدا به صفحه — حتی برای تجمیعی
+        try {
+          const clientList = await self.clients.matchAll({ includeUncontrolled: true, type: 'window' });
+          clientList.forEach(c => c.postMessage({
+            type: 'PLAY_NOTIFICATION_SOUND',
+            title: title,
+            body: body,
+            itemId: dueList[0].item.id,
+            threshold: dueList[0].t.key
+          }));
+        } catch(e) {}
+      } catch(e) {
+        console.error('[SW] Failed to show notification:', e);
       }
     }
 
