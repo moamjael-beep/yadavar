@@ -8886,7 +8886,7 @@ body.locked .header-actions button {
 //   قانون صفر: جریان WebRTC/سیگنالینگ دست نخورد؛ فقط نمایش، نوتیف و
 //      محل scrim تغییر کرد — پروب ۳۰/۳۰ + رگرسیون کامل سبز.
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v285.0-2026-11-29-acc-reveal';
+const APP_VERSION = 'v286.0-2026-11-29-secure-net';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -20517,8 +20517,7 @@ const NET_DEFAULTS = {
     url: 'https://uuedqototmxgzoltwdxc.supabase.co',
     key: 'sb_publishable_SrK_j002xlTRy58VAl3v3Q_XEB0aAsi'
 };
-const NET_SQL_HELP = '-- ════════════════════════════════════════════════════════════════════\n-- یادآور صوتی — اسکریپت جامع شبکه (v283.0 — GRANT service_role + سررسید text + گروه رویدادها EVSRV + ستون query رویدادها)\n-- این یک اسکریپت است که «همه‌چیز» را می‌سازد یا تعمیر می‌کند:\n--   • جدول‌ها: net_groups، net_members، net_tasks، net_messages،\n--     net_msg_hides، net_events\n--   • 🔧 v282.5: گروه «رویدادها» (کد EVSRV) — ردیف واقعی در net_groups؛\n--     پیوستن با کد EVSRV و عضویت اتوماتیک برنامه دیگر «پیدا نشد» نمی‌دهد\n--   • همهٔ ستون‌های افزوده‌شده در طول تاریخ (برای دیتابیس‌های قدیمی)\n--   • RLS + سیاست‌های باز + GRANT کامل\n--   • باکت storage «net-chat» (پیوست‌های چت) + سیاست‌هایش\n--   • پاک‌سازی رویدادهای گذشته + به‌روزرسانی فوری کشِ schema\n-- ▶ اجرای چندباره کاملاً بی‌خطاست (idempotent): سیاست‌ها با DO-block\n--   ساخته می‌شوند، پس دیگر خطای «already exists» و برگشتِ کل تراکنش\n--   (علت اصلی خرابی دیتابیس‌های قدیمی) پیش نمی‌آید.\n-- ▶ اجرا: Supabase Dashboard → SQL Editor → New query → کل متن را\n--   پیست کنید → Run. پیام «Success. No rows returned» یعنی موفق.\n-- ════════════════════════════════════════════════════════════════════\n\ncreate extension if not exists pgcrypto;\n\n-- ─── ۱) جدول‌ها ──────────────────────────────────────────────────────\ncreate table if not exists net_groups (\n  id uuid primary key default gen_random_uuid(),\n  code text unique not null,\n  name text not null,\n  created_by text not null,\n  created_at timestamptz default now()\n);\n\n-- 🔧 v282.5: گروه «رویدادها» از همین اسکریپت ردیف واقعی می‌گیرد —\n-- پیوستن دستی با کد EVSRV و عضویت اتوماتیک برنامه کار می‌کند\ninsert into net_groups (code, name, created_by) values (\'EVSRV\', \'رویدادها\', \'system\') on conflict (code) do nothing;\n\ncreate table if not exists net_members (\n  group_id uuid references net_groups(id) on delete cascade,\n  user_id text not null,\n  display_name text not null,\n  joined_at timestamptz default now(),\n  primary key (group_id, user_id)\n);\n\ncreate table if not exists net_tasks (\n  id uuid primary key default gen_random_uuid(),\n  group_id uuid references net_groups(id) on delete cascade,\n  title text not null,\n  -- v282.3: text تا «ساعتِ» سررسید هم می‌ماند (با date ساعت بی‌صدا قیچی می‌شد)\n  deadline text,\n  owner_id text not null,\n  owner_name text not null,\n  assignee_id text,\n  assignee_name text,\n  done boolean not null default false,\n  completed_at timestamptz,\n  cancelled boolean default false,\n  suspended boolean default false,\n  urgent boolean default false,\n  pinned boolean default false,\n  repeat text,\n  deleted boolean default false,\n  subgroup_id text,\n  subgroup_name text,\n  created_at timestamptz default now(),\n  updated_at timestamptz default now()\n);\n\ncreate table if not exists net_messages (\n  id uuid primary key default gen_random_uuid(),\n  group_id uuid references net_groups(id) on delete cascade,\n  sender_id text not null,\n  sender_name text not null,\n  text text not null,\n  created_at timestamptz default now()\n);\n\ncreate table if not exists net_msg_hides (\n  msg_id uuid references net_messages(id) on delete cascade,\n  user_id text not null,\n  hidden_at timestamptz default now(),\n  primary key (msg_id, user_id)\n);\n\n-- v281: رویدادهای سروری (گروه EVSRV) — Edge Function «ev-sync» این را پر می‌کند\ncreate table if not exists net_events (\n  id uuid primary key default gen_random_uuid(),\n  ev_key text unique not null,\n  group_code text not null default \'EVSRV\',\n  title text not null,\n  sub text,\n  src text not null,\n  ev_date date,\n  ev_time text,\n  date_j text,\n  starts_at timestamptz,\n  created_at timestamptz default now()\n);\n\n-- ─── ۲) ستون‌های افزوده‌شده در طول تاریخ (دیتابیس قدیمی را کامل می‌کند) ──\n-- v282.3: سررسید تسک text شود تا ساعتش روی سرور بماند (قدیمی date بود)\nalter table net_tasks alter column deadline type text;\nalter table net_events add column if not exists query text;   -- 🔧 v282.6: پیکربندی نامی سازندهٔ ردیف (پاک‌سازی خودکار مغایرت‌ها با تغییر نام بازیکن)\nalter table net_messages add column if not exists img text;\nalter table net_messages add column if not exists kind text default \'text\';\nalter table net_messages add column if not exists url text;\nalter table net_messages add column if not exists fname text;\nalter table net_messages add column if not exists fsize bigint;\nalter table net_messages add column if not exists dur int;\nalter table net_messages add column if not exists edited_at timestamptz;\nalter table net_messages add column if not exists deleted boolean default false;\nalter table net_tasks add column if not exists completed_at timestamptz;\nalter table net_tasks add column if not exists cancelled boolean default false;\nalter table net_tasks add column if not exists suspended boolean default false;\nalter table net_tasks add column if not exists urgent boolean default false;\nalter table net_tasks add column if not exists pinned boolean default false;\nalter table net_tasks add column if not exists repeat text;\nalter table net_tasks add column if not exists deleted boolean default false;\nalter table net_tasks add column if not exists subgroup_id text;\nalter table net_tasks add column if not exists subgroup_name text;\n\n-- ─── ۳) RLS (روی همهٔ جدول‌ها) ───────────────────────────────────────\nalter table net_groups   enable row level security;\nalter table net_members  enable row level security;\nalter table net_tasks    enable row level security;\nalter table net_messages enable row level security;\nalter table net_msg_hides enable row level security;\nalter table net_events   enable row level security;\n\n-- ─── ۴) سیاست‌های باز (idempotent — DO block) ───────────────────────\ndo $$ begin\n  if not exists (select 1 from pg_policies where tablename=\'net_groups\' and policyname=\'net_groups_all\') then\n    create policy "net_groups_all" on net_groups for all using (true) with check (true);\n  end if;\n  if not exists (select 1 from pg_policies where tablename=\'net_members\' and policyname=\'net_members_all\') then\n    create policy "net_members_all" on net_members for all using (true) with check (true);\n  end if;\n  if not exists (select 1 from pg_policies where tablename=\'net_tasks\' and policyname=\'net_tasks_all\') then\n    create policy "net_tasks_all" on net_tasks for all using (true) with check (true);\n  end if;\n  if not exists (select 1 from pg_policies where tablename=\'net_messages\' and policyname=\'net_messages_all\') then\n    create policy "net_messages_all" on net_messages for all using (true) with check (true);\n  end if;\n  if not exists (select 1 from pg_policies where tablename=\'net_msg_hides\' and policyname=\'net_msg_hides_all\') then\n    create policy "net_msg_hides_all" on net_msg_hides for all using (true) with check (true);\n  end if;\n  if not exists (select 1 from pg_policies where tablename=\'net_events\' and policyname=\'net_events_all\') then\n    create policy "net_events_all" on net_events for all using (true) with check (true);\n  end if;\nend $$;\n\n-- ─── ۵) GRANT کامل (v282.2: service_role هم — تابع ev-sync با Secret آن وصل می‌شود؛ بدون GRANT خطای ۴۰۳/۴۲۵۰۱ permission denied می‌دهد) ──\ngrant usage on schema public to anon, authenticated, service_role;\ngrant select, insert, update, delete on all tables in schema public to anon, authenticated, service_role;\nalter default privileges in schema public grant all on tables to anon, authenticated, service_role;\n\n-- ─── ۶) باکت storage پیوست‌های چت + سیاست‌هایش ──────────────────────\ninsert into storage.buckets (id, name, public) values (\'net-chat\', \'net-chat\', true) on conflict (id) do nothing;\ndo $$ begin\n  if not exists (select 1 from pg_policies where tablename=\'objects\' and policyname=\'net-chat-read\') then\n    create policy "net-chat-read" on storage.objects for select using (bucket_id = \'net-chat\');\n  end if;\n  if not exists (select 1 from pg_policies where tablename=\'objects\' and policyname=\'net-chat-insert\') then\n    create policy "net-chat-insert" on storage.objects for insert with check (bucket_id = \'net-chat\');\n  end if;\n  if not exists (select 1 from pg_policies where tablename=\'objects\' and policyname=\'net-chat-update\') then\n    create policy "net-chat-update" on storage.objects for update using (bucket_id = \'net-chat\');\n  end if;\n  if not exists (select 1 from pg_policies where tablename=\'objects\' and policyname=\'net-chat-delete\') then\n    create policy "net-chat-delete" on storage.objects for delete using (bucket_id = \'net-chat\');\n  end if;\nend $$;\n\n-- ─── ۷) اندیس‌های کمکی (پرس‌وجوهای سریع‌تر — بی‌ضرر) ────────────────\ncreate index if not exists net_tasks_group_idx   on net_tasks (group_id);\ncreate index if not exists net_tasks_upd_idx     on net_tasks (updated_at);\ncreate index if not exists net_messages_grp_idx  on net_messages (group_id, created_at);\ncreate index if not exists net_events_grp_idx    on net_events (group_code, starts_at);\n\n-- ─── ۸) نگهداری — 🔧 v283.3: پاک‌سازی سنی برداشته شد ───────────────\n-- درخواست کاربر: «تسک‌های سروری بعد از ۲۴ ساعت حذف نشود». نسخه‌های قبلی\n-- این اسکریپت رویدادها/تسک‌های گذشته را حذف می‌کردند؛ دیگر هیچ delete\n-- سنی وجود ندارد — رویدادها و تسک‌های آینه می‌مانند و فقط ۱۲ ساعت بعد\n-- از پخش «انجام‌شده» می‌شوند. حذف فقط با تغییر نام بازیکن (مغایرت‌ها)\n-- توسط تابع ev-sync (v283.3) رخ می‌دهد.\n\n-- ─── ۹) به‌روزرسانی فوری کشِ schema (پیام «schema cache» را فوری می‌خواباند) ──\nnotify pgrst, \'reload schema\';\n\n-- ════════════════════════════════════════════════════════════════════\n-- پایان — «Success. No rows returned» یعنی موفق.\n-- حالا در برنامه: منوی ☰ → 🛰️ شبکه → «↻ اتصال دوباره» (یا رفرش صفحه)\n-- تسک‌ها/پیام‌ها بین همهٔ گوشی‌ها سینک می‌شوند؛ دکمهٔ سروری رویدادها هم\n-- جدول net_events را می‌بیند.\n-- ════════════════════════════════════════════════════════════════════';
-
+const NET_SQL_HELP = '-- ════════════════════════════════════════════════════════════════════\n-- یادآور صوتی — امن‌سازی سرور v286.0 (RLS اعضا-فقط + ورود بی‌صدا)\n-- ════════════════════════════════════════════════════════════════════\n-- ▶ این فایل هم «مهاجرتِ» سرور فعلی است و هم «بازیابیِ» کامل بعد از ریست\n--   (idempotent — اجرای چندباره بی‌خطاست).\n--\n-- ▶ پیش‌نیاز در داشبورد (دو کلید، هر دو لازم است):\n--   ۱) Authentication → Sign In / Up → Anonymous sign-ins = ON\n--      (ورود بی‌صدا؛ هر دستگاه بدون ایمیل/رمز یک هویت واقعی می‌گیرد)\n--   ۲) Realtime → Settings → Private channels = ON (اگر در پروژه هست)\n--      (کانال‌های گفتگو فقط برای اعضای همان گروه باز می‌شوند)\n--\n-- ▶ بعد از اجرا، نسخهٔ جدید برنامه (v286.0) را روی همهٔ گوشی‌ها ببرید؛\n--   نسخه‌های قدیمی بعد از این اسکریپت دیگر به داده نمی‌رسند (طبیعی است).\n--\n-- ▶ مدل امنیتی از این پس:\n--   • هر دستگاه با ورود بی‌صدا یک هویت سروری (auth.uid) می‌گیرد و یک‌بار\n--     عضویت‌های قدیمی‌اش با RPC «net_bind» به همان هویت گره می‌خورد.\n--   • گروه‌ها/اعضا/پیام‌ها/تسک‌ها/رویدادها فقط برای اعضای همان گروه دیده\n--     می‌شوند؛ چت شخصی (کانال net-sig) فقط برای اعضای مشترکِ گروه باز است.\n--   • باکت net-chat خصوصی می‌شود؛ پیوست‌ها فقط با URL امضاشدهٔ کوتاه‌عمر\n--     (۷ روز) برای اعضای هم‌گروه باز می‌شوند — لینک‌های عمومی قدیمی می‌میرند.\n--   • تابع ev-sync با service_role کار می‌کند و از این قوانین مستثناست.\n-- ════════════════════════════════════════════════════════════════════\n\ncreate extension if not exists pgcrypto;\n\n-- ─── ۱) جدول‌ها (برای بازیابی از صفر؛ روی دیتابیس موجود بی‌اثر) ─────\ncreate table if not exists net_groups (\n  id uuid primary key default gen_random_uuid(),\n  code text unique not null,\n  name text not null,\n  created_by text not null,\n  created_at timestamptz default now()\n);\ninsert into net_groups (code, name, created_by) values (\'EVSRV\', \'رویدادها\', \'system\') on conflict (code) do nothing;\n\ncreate table if not exists net_members (\n  group_id uuid references net_groups(id) on delete cascade,\n  user_id text not null,\n  display_name text not null,\n  joined_at timestamptz default now(),\n  primary key (group_id, user_id)\n);\n\ncreate table if not exists net_tasks (\n  id uuid primary key default gen_random_uuid(),\n  group_id uuid references net_groups(id) on delete cascade,\n  title text not null,\n  deadline text,\n  owner_id text not null,\n  owner_name text not null,\n  assignee_id text,\n  assignee_name text,\n  done boolean not null default false,\n  completed_at timestamptz,\n  cancelled boolean default false,\n  suspended boolean default false,\n  urgent boolean default false,\n  pinned boolean default false,\n  repeat text,\n  deleted boolean default false,\n  subgroup_id text,\n  subgroup_name text,\n  created_at timestamptz default now(),\n  updated_at timestamptz default now()\n);\n\ncreate table if not exists net_messages (\n  id uuid primary key default gen_random_uuid(),\n  group_id uuid references net_groups(id) on delete cascade,\n  sender_id text not null,\n  sender_name text not null,\n  text text not null,\n  created_at timestamptz default now()\n);\n\ncreate table if not exists net_msg_hides (\n  msg_id uuid references net_messages(id) on delete cascade,\n  user_id text not null,\n  hidden_at timestamptz default now(),\n  primary key (msg_id, user_id)\n);\n\ncreate table if not exists net_events (\n  id uuid primary key default gen_random_uuid(),\n  ev_key text unique not null,\n  group_code text not null default \'EVSRV\',\n  title text not null,\n  sub text,\n  src text not null,\n  ev_date date,\n  ev_time text,\n  date_j text,\n  starts_at timestamptz,\n  created_at timestamptz default now()\n);\n\n-- ─── ۲) ستون‌های تاریخی ──────────────────────────────────────────────\nalter table net_tasks alter column deadline type text;\nalter table net_events add column if not exists query text;\nalter table net_messages add column if not exists img text;\nalter table net_messages add column if not exists kind text default \'text\';\nalter table net_messages add column if not exists url text;\nalter table net_messages add column if not exists fname text;\nalter table net_messages add column if not exists fsize bigint;\nalter table net_messages add column if not exists dur int;\nalter table net_messages add column if not exists edited_at timestamptz;\nalter table net_messages add column if not exists deleted boolean default false;\nalter table net_tasks add column if not exists completed_at timestamptz;\nalter table net_tasks add column if not exists cancelled boolean default false;\nalter table net_tasks add column if not exists suspended boolean default false;\nalter table net_tasks add column if not exists urgent boolean default false;\nalter table net_tasks add column if not exists pinned boolean default false;\nalter table net_tasks add column if not exists repeat text;\nalter table net_tasks add column if not exists deleted boolean default false;\nalter table net_tasks add column if not exists subgroup_id text;\nalter table net_tasks add column if not exists subgroup_name text;\n\n-- 🔧 v286: گره زدن عضویت به هویت سروری دستگاه\nalter table net_members add column if not exists auth_id uuid;\ncreate index if not exists net_members_auth_idx on net_members (auth_id);\n\n-- ─── ۳) RPCهای امن (security definer — چون عضوِ نه‌شده حق دیدن گروه را\n--     ندارد، جوین باید سمت سرور با کد دعوت انجام شود) ─────────────────\ncreate or replace function public.net_bind(p_local_uid text)\nreturns integer language plpgsql security definer set search_path = public as $$\ndeclare n int;\nbegin\n  if auth.uid() is null then raise exception \'AUTH_REQUIRED\'; end if;\n  update net_members set auth_id = auth.uid()\n   where user_id = p_local_uid and auth_id is null;\n  get diagnostics n = row_count;\n  return n;\nend $$;\n\ncreate or replace function public.net_join(p_code text, p_local_uid text, p_name text)\nreturns json language plpgsql security definer set search_path = public as $$\ndeclare g record; already boolean;\nbegin\n  if auth.uid() is null then raise exception \'AUTH_REQUIRED\'; end if;\n  select * into g from net_groups where code = upper(btrim(coalesce(p_code, \'\'))) limit 1;\n  if not found then return json_build_object(\'ok\', false, \'error\', \'NOT_FOUND\'); end if;\n  select count(*) > 0 into already from net_members\n   where group_id = g.id and user_id = p_local_uid;\n  if already then\n    update net_members set auth_id = coalesce(auth_id, auth.uid())\n     where group_id = g.id and user_id = p_local_uid;\n    return json_build_object(\'ok\', true, \'id\', g.id, \'name\', g.name,\n                             \'creator\', (g.created_by = p_local_uid), \'already\', true);\n  end if;\n  insert into net_members (group_id, user_id, display_name, auth_id)\n   values (g.id, p_local_uid, coalesce(nullif(btrim(coalesce(p_name, \'\')), \'\'), \'کاربر\'), auth.uid());\n  return json_build_object(\'ok\', true, \'id\', g.id, \'name\', g.name,\n                           \'creator\', (g.created_by = p_local_uid), \'already\', false);\nend $$;\n\ncreate or replace function public.net_leave(p_group_id uuid, p_local_uid text)\nreturns integer language plpgsql security definer set search_path = public as $$\ndeclare n int;\nbegin\n  if auth.uid() is null then raise exception \'AUTH_REQUIRED\'; end if;\n  delete from net_members\n   where group_id = p_group_id and user_id = p_local_uid and auth_id = auth.uid();\n  get diagnostics n = row_count;\n  return n;\nend $$;\n\n-- 🔧 v286: خروج با «کد دعوت» — برای وقتی کلاینت فقط کد دارد و اجازهٔ دیدن\n-- ردیف گروه را ندارد (overload با امضای متفاوت؛ PostgREST با نام آرگومان‌ها\n-- نسخهٔ درست را انتخاب می‌کند)\ncreate or replace function public.net_leave(p_code text, p_local_uid text)\nreturns integer language plpgsql security definer set search_path = public as $$\ndeclare n int;\nbegin\n  if auth.uid() is null then raise exception \'AUTH_REQUIRED\'; end if;\n  delete from net_members\n   using net_groups g\n   where g.id = net_members.group_id and g.code = upper(btrim(coalesce(p_code, \'\')))\n     and net_members.user_id = p_local_uid and net_members.auth_id = auth.uid();\n  get diagnostics n = row_count;\n  return n;\nend $$;\n\nrevoke execute on function public.net_bind(text) from public, anon;\nrevoke execute on function public.net_join(text, text, text) from public, anon;\nrevoke execute on function public.net_leave(uuid, text) from public, anon;\nrevoke execute on function public.net_leave(text, text) from public, anon;\ngrant execute on function public.net_bind(text) to authenticated;\ngrant execute on function public.net_join(text, text, text) to authenticated;\ngrant execute on function public.net_leave(uuid, text) to authenticated;\ngrant execute on function public.net_leave(text, text) to authenticated;\n\n-- ─── ۴) RLS روی همهٔ جدول‌ها ─────────────────────────────────────────\nalter table net_groups    enable row level security;\nalter table net_members   enable row level security;\nalter table net_tasks     enable row level security;\nalter table net_messages  enable row level security;\nalter table net_msg_hides enable row level security;\nalter table net_events    enable row level security;\n\n-- ─── ۵) حذف سیاست‌های باز قدیمی (idempotent) ────────────────────────\ndo $$ declare p record;\nbegin\n  for p in select policyname, tablename from pg_policies\n           where schemaname = \'public\' and tablename like \'net_%\'\n           -- v286: همهٔ سیاست‌های قدیمی «باز» حذف می‌شوند؛ فقط سیاست‌های\n           -- امنِ همین اسکریپت (نامشان با net-sec شروع می‌شود) می‌مانند\n             and policyname not like \'net-sec-%\'\n  loop\n    execute format(\'drop policy if exists %I on public.%I\', p.policyname, p.tablename);\n  end loop;\nend $$;\n\n-- ─── ۶) سیاست‌های امن اعضا-فقط (to authenticated) ───────────────────\ndo $$ begin\n  -- گروه‌ها: فقط عضو، خودش را می‌بیند؛ ساخت گروه برای هر کاربر وارد‌شده باز است\n  if not exists (select 1 from pg_policies where policyname = \'net-sec-groups-select\') then\n    create policy "net-sec-groups-select" on net_groups for select to authenticated using (\n      exists (select 1 from net_members m\n               where m.group_id = net_groups.id and m.auth_id = (select auth.uid())));\n  end if;\n  if not exists (select 1 from pg_policies where policyname = \'net-sec-groups-insert\') then\n    create policy "net-sec-groups-insert" on net_groups for insert to authenticated\n      with check ((select auth.uid()) is not null);\n  end if;\n  if not exists (select 1 from pg_policies where policyname = \'net-sec-groups-update\') then\n    create policy "net-sec-groups-update" on net_groups for update to authenticated using (\n      exists (select 1 from net_members m\n               where m.group_id = net_groups.id and m.auth_id = (select auth.uid())));\n  end if;\n  if not exists (select 1 from pg_policies where policyname = \'net-sec-groups-delete\') then\n    create policy "net-sec-groups-delete" on net_groups for delete to authenticated using (\n      exists (select 1 from net_members mc\n               where mc.group_id = net_groups.id and mc.auth_id = (select auth.uid())\n                 and mc.user_id = net_groups.created_by));\n  end if;\n\n  -- اعضا: فقط هم‌گروهی‌ها دیده می‌شوند؛ درج/ویرایش فقط با RPC (definer)؛\n  -- حذف = خودِ من یا سازندهٔ گروه (حذف کل گروه)\n  if not exists (select 1 from pg_policies where policyname = \'net-sec-members-select\') then\n    create policy "net-sec-members-select" on net_members for select to authenticated using (\n      exists (select 1 from net_members me\n               where me.group_id = net_members.group_id and me.auth_id = (select auth.uid())));\n  end if;\n  if not exists (select 1 from pg_policies where policyname = \'net-sec-members-delete\') then\n    create policy "net-sec-members-delete" on net_members for delete to authenticated using (\n      net_members.auth_id = (select auth.uid())\n      or exists (select 1 from net_groups g join net_members mc on mc.group_id = g.id\n                 where g.id = net_members.group_id and mc.auth_id = (select auth.uid())\n                   and mc.user_id = g.created_by));\n  end if;\n\n  -- پیام‌ها: خواندن = عضو گروه؛ نوشتن/ویرایش/حذف = فرستندهٔ خودِ من در گروه عضو\n  if not exists (select 1 from pg_policies where policyname = \'net-sec-messages-select\') then\n    create policy "net-sec-messages-select" on net_messages for select to authenticated using (\n      exists (select 1 from net_members m\n               where m.group_id = net_messages.group_id and m.auth_id = (select auth.uid())));\n  end if;\n  if not exists (select 1 from pg_policies where policyname = \'net-sec-messages-insert\') then\n    create policy "net-sec-messages-insert" on net_messages for insert to authenticated with check (\n      exists (select 1 from net_members m\n               where m.group_id = net_messages.group_id and m.auth_id = (select auth.uid()))\n      and exists (select 1 from net_members s\n               where s.user_id = net_messages.sender_id and s.auth_id = (select auth.uid())));\n  end if;\n  if not exists (select 1 from pg_policies where policyname = \'net-sec-messages-update\') then\n    create policy "net-sec-messages-update" on net_messages for update to authenticated using (\n      exists (select 1 from net_members m\n               where m.group_id = net_messages.group_id and m.auth_id = (select auth.uid()))\n      and exists (select 1 from net_members s\n               where s.user_id = net_messages.sender_id and s.auth_id = (select auth.uid())));\n  end if;\n  if not exists (select 1 from pg_policies where policyname = \'net-sec-messages-delete\') then\n    create policy "net-sec-messages-delete" on net_messages for delete to authenticated using (\n      exists (select 1 from net_members s\n               where s.user_id = net_messages.sender_id and s.auth_id = (select auth.uid()))\n      or exists (select 1 from net_groups g join net_members mc on mc.group_id = g.id\n               where g.id = net_messages.group_id and mc.auth_id = (select auth.uid())\n                 and mc.user_id = g.created_by));\n  end if;\n\n  -- مخفی‌سازی پیام: فقط ردیف‌های خودِ من\n  if not exists (select 1 from pg_policies where policyname = \'net-sec-hides-select\') then\n    create policy "net-sec-hides-select" on net_msg_hides for select to authenticated using (\n      exists (select 1 from net_members m\n               where m.user_id = net_msg_hides.user_id and m.auth_id = (select auth.uid())));\n  end if;\n  if not exists (select 1 from pg_policies where policyname = \'net-sec-hides-insert\') then\n    create policy "net-sec-hides-insert" on net_msg_hides for insert to authenticated with check (\n      exists (select 1 from net_members m\n               where m.user_id = net_msg_hides.user_id and m.auth_id = (select auth.uid())));\n  end if;\n  if not exists (select 1 from pg_policies where policyname = \'net-sec-hides-delete\') then\n    create policy "net-sec-hides-delete" on net_msg_hides for delete to authenticated using (\n      exists (select 1 from net_members m\n               where m.user_id = net_msg_hides.user_id and m.auth_id = (select auth.uid())));\n  end if;\n\n  -- تسک‌ها: هر عضوِ گروه، داخل همان گروه (مطابق رفتار فعلی برنامه)\n  if not exists (select 1 from pg_policies where policyname = \'net-sec-tasks-select\') then\n    create policy "net-sec-tasks-select" on net_tasks for select to authenticated using (\n      exists (select 1 from net_members m\n               where m.group_id = net_tasks.group_id and m.auth_id = (select auth.uid())));\n  end if;\n  if not exists (select 1 from pg_policies where policyname = \'net-sec-tasks-insert\') then\n    create policy "net-sec-tasks-insert" on net_tasks for insert to authenticated with check (\n      exists (select 1 from net_members m\n               where m.group_id = net_tasks.group_id and m.auth_id = (select auth.uid())));\n  end if;\n  if not exists (select 1 from pg_policies where policyname = \'net-sec-tasks-update\') then\n    create policy "net-sec-tasks-update" on net_tasks for update to authenticated using (\n      exists (select 1 from net_members m\n               where m.group_id = net_tasks.group_id and m.auth_id = (select auth.uid())));\n  end if;\n  if not exists (select 1 from pg_policies where policyname = \'net-sec-tasks-delete\') then\n    create policy "net-sec-tasks-delete" on net_tasks for delete to authenticated using (\n      exists (select 1 from net_members m\n               where m.group_id = net_tasks.group_id and m.auth_id = (select auth.uid())));\n  end if;\n\n  -- رویدادهای سروری: فقط اعضای گروه EVSRV؛ نوشتن فقط با service_role (ev-sync)\n  if not exists (select 1 from pg_policies where policyname = \'net-sec-events-select\') then\n    create policy "net-sec-events-select" on net_events for select to authenticated using (\n      exists (select 1 from net_groups g join net_members m on m.group_id = g.id\n               where g.code = net_events.group_code and m.auth_id = (select auth.uid())));\n  end if;\nend $$;\n\n-- ─── ۷) GRANTهای جدول (RLS خودش سد است) ─────────────────────────────\ngrant usage on schema public to anon, authenticated, service_role;\ngrant select, insert, update, delete on all tables in schema public to anon, authenticated, service_role;\nalter default privileges in schema public grant all on tables to anon, authenticated, service_role;\n\n-- ─── ۸) باکت پیوست‌ها: خصوصی + سیاست‌های اعضا-فقط ───────────────────\ninsert into storage.buckets (id, name, public) values (\'net-chat\', \'net-chat\', false)\n  on conflict (id) do update set public = false;\ndo $$ begin\n  if not exists (select 1 from pg_policies where schemaname=\'storage\' and policyname=\'net-sec-chat-read\') then\n    create policy "net-sec-chat-read" on storage.objects for select to authenticated using (\n      bucket_id = \'net-chat\' and exists (\n        select 1 from public.net_members a join public.net_members b on a.group_id = b.group_id\n         where a.auth_id = (select auth.uid()) and b.user_id = split_part(name, \'/\', 2)));\n  end if;\n  if not exists (select 1 from pg_policies where schemaname=\'storage\' and policyname=\'net-sec-chat-insert\') then\n    create policy "net-sec-chat-insert" on storage.objects for insert to authenticated with check (\n      bucket_id = \'net-chat\' and exists (\n        select 1 from public.net_members m\n         where m.user_id = split_part(name, \'/\', 2) and m.auth_id = (select auth.uid())));\n  end if;\n  if not exists (select 1 from pg_policies where schemaname=\'storage\' and policyname=\'net-sec-chat-update\') then\n    create policy "net-sec-chat-update" on storage.objects for update to authenticated using (\n      bucket_id = \'net-chat\' and exists (\n        select 1 from public.net_members m\n         where m.user_id = split_part(name, \'/\', 2) and m.auth_id = (select auth.uid())));\n  end if;\n  if not exists (select 1 from pg_policies where schemaname=\'storage\' and policyname=\'net-sec-chat-delete\') then\n    create policy "net-sec-chat-delete" on storage.objects for delete to authenticated using (\n      bucket_id = \'net-chat\' and exists (\n        select 1 from public.net_members m\n         where m.user_id = split_part(name, \'/\', 2) and m.auth_id = (select auth.uid())));\n  end if;\nend $$;\n\n-- ─── ۹) کانال‌های خصوصی Realtime (اگر جدول realtime.channels هست) ───\ndo $$ begin\n  if to_regclass(\'realtime.channels\') is not null then\n    grant select on realtime.channels to authenticated;\n    if not exists (select 1 from pg_policies where schemaname=\'realtime\' and policyname=\'net-sec-channels\') then\n      create policy "net-sec-channels" on realtime.channels for select to authenticated using (\n        (topic like \'net-group-%\' and exists (\n            select 1 from public.net_groups g join public.net_members m on m.group_id = g.id\n             where m.auth_id = (select auth.uid()) and \'net-group-\' || g.code = topic))\n        or (topic like \'net-side-%\' and exists (\n            select 1 from public.net_groups g join public.net_members m on m.group_id = g.id\n             where m.auth_id = (select auth.uid()) and \'net-side-\' || g.code = topic))\n        or (topic like \'net-sig-%\' and exists (\n            select 1 from public.net_members a join public.net_members b on a.group_id = b.group_id\n             where a.auth_id = (select auth.uid())\n               and b.user_id = substr(topic, length(\'net-sig-\') + 1))));\n    end if;\n  end if;\nend $$;\n\n-- ─── ۱۰) نگهداری — v283.3: پاک‌سازی سنی برداشته شد ──────────────────\n-- درخواست کاربر: «تسک‌های سروری بعد از ۲۴ ساعت حذف نشود». هیچ delete سنی\n-- وجود ندارد — رویدادها و تسک‌های آینه می‌مانند و فقط ۱۲ ساعت بعد از پخش\n-- «انجام‌شده» می‌شوند (تابع ev-sync). حذف فقط با تغییر نام بازیکن (مغایرت‌ها).\n\n-- ─── ۱۱) به‌روزرسانی فوری کشِ schema ────────────────────────────────\nnotify pgrst, \'reload schema\';\n\n-- ═══ پایان — «Success. No rows returned» یعنی موفق.\n-- سپس: همهٔ گوشی‌ها → نسخهٔ v286.0 برنامه. ورود و گره‌زدن عضویت‌ها بی‌صدا است.\n-- ═══\n';
 let NET_STATE = {
     sb: null,          // کلاینت Supabase
     ch: null,          // کانال Realtime گروه فعال
@@ -20816,6 +20815,39 @@ function netBackendToggle() {
 }
 // BA-230: اگر اتصال در جریان است صبر می‌کنیم به‌جای خروج بی‌صدا — ریشهٔ
 // اشکال «ساخت گروه کار نمی‌کند» همین بود.
+// ═══ 🔧 v286.0 (الزام امنیتی کاربر): ورود بی‌صدا + گره‌زدن هویت ═══
+// هر دستگاه با Supabase Anonymous Auth یک هویت سروری واقعی می‌گیرد (بدون
+// ایمیل/رمز، بی‌صدا) و عضویت‌های قدیمی‌اش با RPC net_bind به همان هویت
+// گره می‌خورد. از این پس RLS سخت‌گیر است: بدون هویت، هیچ ردیفی از سرور
+// به دست نمی‌آید — کلید عمومی برنامه به‌تنهایی هیچ داده‌ای نمی‌دهد.
+async function netSecureAuth() {
+    if (!NET_STATE.sb || NET_STATE.secureAuthDone) return true;
+    try {
+        const gs = await NET_STATE.sb.auth.getSession();
+        if (!(gs && gs.data && gs.data.session)) {
+            const si = await NET_STATE.sb.auth.signInAnonymously();
+            if (si && si.error) throw new Error(si.error.message);
+        }
+        const bd = await NET_STATE.sb.rpc('net_bind', { p_local_uid: netMyUid() });
+        if (bd && bd.error) {
+            const em = String((bd.error && bd.error.message) || bd.error);
+            if (em.indexOf('AUTH_REQUIRED') >= 0) throw new Error('ورود بی‌صدا روی سرور فعال نیست');
+            throw new Error(em);
+        }
+        NET_STATE.secureAuthDone = true;
+        return true;
+    } catch (e) {
+        const m = String((e && e.message) || e);
+        let hint = '';
+        if (/anonymous|anon sign/i.test(m) || m.indexOf('ورود بی‌صدا') >= 0) {
+            hint = ' — سازندهٔ سرور در داشبورد: Authentication → Sign In / Up → «Anonymous sign-ins» را روشن کند';
+        }
+        showToast('⚠️ امنیت شبکه: ' + m + hint);
+        NET_STATE.secureAuthErr = m + hint;
+        return false;
+    }
+}
+
 async function netEnsureConnected() {
     if (NET_STATE.sb || NET_STATE.gh) return true;
     if (NET_STATE.connecting) {
@@ -20841,6 +20873,9 @@ async function NET_connect() {
     try {
         NET_STATE.sb = lib.createClient(st.url, st.key);
         NET_STATE.myName = st.name || 'کاربر';
+        // 🔧 v286: اول ورود امن — بعد هر خواندنی از سرور
+        const sec = await netSecureAuth();
+        if (!sec) throw new Error('__SECURE_AUTH_FAIL__');
         const probe = await NET_STATE.sb.from('net_groups').select('id').limit(1);
         if (probe.error) {
             const er = probe.error || {};
@@ -20857,6 +20892,10 @@ async function NET_connect() {
     } catch(e) {
         NET_STATE.sb = null;
         NET_STATE.connecting = false;
+        if (String((e && e.message) || e) === '__SECURE_AUTH_FAIL__') {   // 🔧 v286: پیام راهنمای امنیتی از پیش نمایش داده شده
+            netStatusSet('اتصال امن نشد — پیام راهنما را ببینید', 'err');
+            return false;
+        }
         let raw = String((e && e.message) || e);
         if (raw === '__EMPTY_NET_ERR__' || /failed to fetch|networkerror|network error|fetch failed|load failed|timeout|timed out/i.test(raw)) {
             const deep = await netDeepProbe(st);
@@ -21000,7 +21039,7 @@ function NET_subscribe() {
     netEnsureSideChannels();
     netStartGroupPoll();
     if (!g) return;
-    const ch = NET_STATE.sb.channel('net-group-' + g.code);
+    const ch = NET_STATE.sb.channel('net-group-' + g.code, { config: { private: true } });   // 🔧 v286
     ch.on('broadcast', { event: 'chat' }, function(m) {
         const p = m && m.payload;
         if (!p || !p.msg) return;
@@ -21126,7 +21165,7 @@ function netEnsureSideChannels() {
     Object.keys(want).forEach(function(code) {
         if (code === activeCode || NET_STATE.sideChs[code]) return;
         const m = want[code];
-        const c = NET_STATE.sb.channel('net-side-' + code);
+        const c = NET_STATE.sb.channel('net-side-' + code, { config: { private: true } });   // 🔧 v286
         c.on('broadcast', { event: 'chat' }, function(msg) {
             const p = msg && msg.payload;
             if (!p || !p.msg) return;
@@ -23192,27 +23231,16 @@ async function evSrvAutoJoin() {
     if (EVSRV_AUTOJOIN_TRY) return netMyGroups().some(function(g) { return g.code === EVSRV_CODE; });
     EVSRV_AUTOJOIN_TRY = true;
     try {
-        const r = await sb.from('net_groups').select('*').eq('code', EVSRV_CODE).limit(1);
-        let g = (r.data || [])[0];
-        // 🔧 v282.5 (BA-282.5): گروه «رویدادها» حالا ردیف واقعی net_groups
-        // دارد — اگر هیچ کلاینت/SQL/تابع هنوز نساخته، همین کلاینت بی‌صدا
-        // می‌سازد (RLS باز)؛ در رقابت دو کلاینت، خطای یکتا بودن کد → دوباره
-        // می‌خوانیم و برنده را می‌پذیریم. علت ریشه‌ای «گروهی با این کد پیدا
-        // نشد» همین نبودِ ردیف بود.
-        if (!g) {
-            const cg = await sb.from('net_groups').insert({ code: EVSRV_CODE, name: 'رویدادها', created_by: netMyUid() });
-            if (!cg.error && cg.data && cg.data[0]) g = cg.data[0];
-            if (!g) {
-                const r2 = await sb.from('net_groups').select('*').eq('code', EVSRV_CODE).limit(1);
-                g = (r2.data || [])[0];
-            }
-            if (!g) return false;
+        // 🔧 v286: جوین EVSRV فقط با RPC امن؛ اگر ردیف گروه نبود بی‌صدا ساخته
+// می‌شود (idempotent) و دوباره بجوین — کسی غیر از RPC به گروه نمی‌رسد
+        let jr = await sb.rpc('net_join', { p_code: EVSRV_CODE, p_local_uid: netMyUid(), p_name: NET_STATE.myName || 'کاربر' });
+        if (jr.error) throw new Error(jr.error.message);
+        if (!((jr.data || {}).ok)) {
+            try { await sb.from('net_groups').insert({ code: EVSRV_CODE, name: 'رویدادها', created_by: netMyUid() }); } catch (e2) {}
+            jr = await sb.rpc('net_join', { p_code: EVSRV_CODE, p_local_uid: netMyUid(), p_name: NET_STATE.myName || 'کاربر' });
+            if (jr.error || !((jr.data || {}).ok)) return false;
         }
-        const mem = await sb.from('net_members').select('*').eq('group_id', g.id).eq('user_id', netMyUid()).limit(1);
-        if (!((mem.data || []).length)) {
-            const ins = await sb.from('net_members').insert({ group_id: g.id, user_id: netMyUid(), display_name: NET_STATE.myName || 'کاربر' });
-            if (ins.error) throw new Error(ins.error.message);
-        }
+        const g = { id: jr.data.id, code: EVSRV_CODE, name: jr.data.name };
         netEnsureGroupInMain({ id: g.id, code: g.code, name: g.name }, false);
         evSrvJoinBtnSync();
         return true;
@@ -23564,7 +23592,8 @@ async function netCreateGroup() {
         const r = await NET_STATE.sb.from('net_groups').insert({ code: code, name: name, created_by: netMyUid() }).select();
         if (r.error) throw new Error(r.error.message);
         const g = r.data[0];
-        await NET_STATE.sb.from('net_members').insert({ group_id: g.id, user_id: netMyUid(), display_name: NET_STATE.myName });
+        const jr0 = await NET_STATE.sb.rpc('net_join', { p_code: code, p_local_uid: netMyUid(), p_name: NET_STATE.myName || 'کاربر' });
+        if (jr0.error || !((jr0.data || {}).ok)) throw new Error('عضویت سازنده ثبت نشد');
         netSetActiveGroup({ id: g.id, code: g.code, name: g.name });
         await NET_subscribe();
         await netLoadMembers();
@@ -23602,19 +23631,17 @@ async function netJoinGroup() {
         return;
     }
     try {
-        const r = await NET_STATE.sb.from('net_groups').select('*').eq('code', code).limit(1);
-        if (r.error) throw new Error(r.error.message);
-        const g = (r.data || [])[0];
-        if (!g) { showToast('⚠️ گروهی با این کد پیدا نشد'); return; }
-        const mem = await NET_STATE.sb.from('net_members').select('*').eq('group_id', g.id).eq('user_id', netMyUid()).limit(1);
-        if (!((mem.data || []).length)) {
-            await NET_STATE.sb.from('net_members').insert({ group_id: g.id, user_id: netMyUid(), display_name: NET_STATE.myName });
-            NET_broadcast('members-refresh', {});   // 🔧 v246: اعضای دیگر زنده ببینند
-        }
+        // 🔧 v286: جوین فقط با RPC امن — کد دعوت سمت سرور بررسی می‌شود
+        const jr = await NET_STATE.sb.rpc('net_join', { p_code: code, p_local_uid: netMyUid(), p_name: NET_STATE.myName || 'کاربر' });
+        if (jr.error) throw new Error(jr.error.message);
+        const jd = (jr.data || {});
+        if (!jd.ok) { showToast('⚠️ گروهی با این کد پیدا نشد'); return; }
+        const g = { id: jd.id, code: code, name: jd.name };
+        NET_broadcast('members-refresh', {});   // 🔧 v246: اعضای دیگر زنده ببینند
         netSetActiveGroup({ id: g.id, code: g.code, name: g.name });
         await NET_subscribe();
         await netLoadMembers();
-        netEnsureGroupInMain(g, g.created_by === netMyUid());   // BA-238: بلافاصله در گروه‌های صفحهٔ اصلی
+        netEnsureGroupInMain(g, !!jd.creator);   // BA-238: بلافاصله در گروه‌های صفحهٔ اصلی
         await netLoadTasksAll();
         netRenderTab();
         showToast('✅ به گروه «' + g.name + '» وصل شدید');
@@ -23641,7 +23668,7 @@ async function netLeaveGroup() {
         return;
     }
     if (NET_STATE.sb) {
-        try { await NET_STATE.sb.from('net_members').delete().eq('group_id', g.id).eq('user_id', netMyUid()); NET_broadcast('members-refresh', {}); } catch(e) {}
+        try { await NET_STATE.sb.rpc('net_leave', { p_group_id: g.id, p_local_uid: netMyUid() }); NET_broadcast('members-refresh', {}); } catch(e) {}   // 🔧 v286
     }
     NET_leaveChannel();
     netSetActiveGroup(null);
@@ -23705,16 +23732,11 @@ async function netSilentJoinByCode(code) {
     }
     if (!NET_STATE.sb) return false;
     try {
-        const r = await NET_STATE.sb.from('net_groups').select('*').eq('code', code).limit(1);
-        if (r.error) return false;
-        const g = (r.data || [])[0];
-        if (!g) return false;
-        // عضو بودن با همان uid → ردیف همان است؛ فقط اگر واقعاً نبود insert
-        const mem = await NET_STATE.sb.from('net_members').select('*').eq('group_id', g.id).eq('user_id', netMyUid()).limit(1);
-        if (!((mem.data || []).length)) {
-            await NET_STATE.sb.from('net_members').insert({ group_id: g.id, user_id: netMyUid(), display_name: NET_STATE.myName });
-        }
-        netEnsureGroupInMain(g, g.created_by === netMyUid());   // سازندگی از حقیقت سرور
+        // 🔧 v286: جوین فقط با RPC امن
+        const jr = await NET_STATE.sb.rpc('net_join', { p_code: code, p_local_uid: netMyUid(), p_name: NET_STATE.myName || 'کاربر' });
+        if (jr.error || !((jr.data || {}).ok)) return false;
+        const g = { id: jr.data.id, code: code, name: jr.data.name };
+        netEnsureGroupInMain(g, !!jr.data.creator);   // سازندگی از حقیقت سرور
         return true;
     } catch(e) { return false; }
 }
@@ -24483,12 +24505,9 @@ async function netLeaveMyGroup(code) {
     }
     if (NET_STATE.sb) {
         try {
-            const r0 = await NET_STATE.sb.from('net_groups').select('*').eq('code', code).limit(1);
-            const gr = (r0.data || [])[0];
-            if (gr) {
-                await NET_STATE.sb.from('net_members').delete().eq('group_id', gr.id).eq('user_id', netMyUid());
-                if (g && g.code === code && NET_STATE.ch) NET_broadcast('members-refresh', {});
-            }
+            // 🔧 v286: خروج با کد فقط با RPC امن — بدون نیاز به دیدن ردیف گروه
+            const lv = await NET_STATE.sb.rpc('net_leave', { p_code: code, p_local_uid: netMyUid() });
+            if (!lv.error && g && g.code === code && NET_STATE.ch) NET_broadcast('members-refresh', {});
         } catch(e) {}
     }
     netRemoveGroupEverywhere(code, mine && mine.name, 'از گروه خارج شدید');
@@ -24721,11 +24740,11 @@ function netFaSize(n) {
 function netMsgBodyHtml(m) {
     if (m.deleted) return '<span class="net-msg-deleted">🚫 این پیام حذف شد</span>';
     let h = '';
-    if (m.img) h += '<img class="net-msg-img" src="' + m.img + '" alt="عکس" onclick="netOpenLightbox(this.src)">';
-    if (m.kind === 'image' && m.url) h += '<img class="net-msg-img" src="' + m.url + '" alt="عکس" onclick="netOpenLightbox(this.src)">';
-    if (m.kind === 'voice' && m.url) h += '<div class="net-msg-voice">🎙 پیام صوتی' + (m.dur ? ' — ' + toPersianNumber(m.dur) + ' ثانیه' : '') + '<audio controls preload="metadata" src="' + m.url + '"></audio></div>';
-    if (m.kind === 'video' && m.url) h += '<video class="net-msg-video" controls preload="metadata" src="' + m.url + '"></video>';
-    if (m.kind === 'file' && m.url) h += '<a class="net-msg-file" href="' + m.url + '" download="' + escA(m.fname || 'فایل') + '" target="_blank" rel="noopener">📎 ' + escapeHtml(m.fname || 'فایل') + ' <small>(' + netFaSize(m.fsize) + ')</small></a>';
+    if (m.img) h += '<img class="net-msg-img" data-netasset="' + escA(netAssetPath(m.img)) + '" alt="عکس" onclick="netOpenLightbox(this.src)">';
+    if (m.kind === 'image' && m.url) h += '<img class="net-msg-img" data-netasset="' + escA(netAssetPath(m.url)) + '" alt="عکس" onclick="netOpenLightbox(this.src)">';
+    if (m.kind === 'voice' && m.url) h += '<div class="net-msg-voice">🎙 پیام صوتی' + (m.dur ? ' — ' + toPersianNumber(m.dur) + ' ثانیه' : '') + '<audio controls preload="metadata" data-netasset="' + escA(netAssetPath(m.url)) + '"></audio></div>';
+    if (m.kind === 'video' && m.url) h += '<video class="net-msg-video" controls preload="metadata" data-netasset="' + escA(netAssetPath(m.url)) + '"></video>';
+    if (m.kind === 'file' && m.url) h += '<a class="net-msg-file" href="#" data-netasset="' + escA(netAssetPath(m.url)) + '" download="' + escA(m.fname || 'فایل') + '" target="_blank" rel="noopener">📎 ' + escapeHtml(m.fname || 'فایل') + ' <small>(' + netFaSize(m.fsize) + ')</small></a>';
     if (m.text && m.kind !== 'image' && m.kind !== 'video' && m.kind !== 'file') h += (h ? '<br>' : '') + escapeHtml(m.text);
     return h;
 }
@@ -24739,6 +24758,43 @@ function netMsgMenuBtn(m, mine) {
 }
 function netMsgKey(m) {
     return (m.sender_id || '') + '|' + (m.created_at || '') + '|' + (m.text || '') + '|' + (m.url || '') + (m.img ? '|img' : '');
+}
+// ═══ 🔧 v286.0: پیوست‌ها فقط با URL امضاشدهٔ کوتاه‌عمر باز می‌شوند ═══
+// msg.img/msg.url حالا «مسیر» است (پیام‌های قدیمی URL عمومی داشتند — مسیرش
+// استخراج می‌شود). رندر با data-netasset انجام و بعداً signed URL می‌گیرد.
+function netAssetPath(v) {
+    if (!v) return '';
+    let s = String(v);
+    try { s = decodeURIComponent(s); } catch (e) {}
+    let i = s.indexOf('/object/public/net-chat/');
+    if (i >= 0) return s.slice(i + '/object/public/net-chat/'.length).split('?')[0];
+    i = s.indexOf('/object/sign/net-chat/');
+    if (i >= 0) return s.slice(i + '/object/sign/net-chat/'.length).split('?')[0];
+    return s;
+}
+function netAssetApply(el, url) {
+    if (!el) return;
+    if (el.tagName === 'A') { el.href = url; } else { el.src = url; }
+}
+async function netFillAssets(root) {
+    if (!NET_STATE.sb || !root || !root.querySelectorAll) return;
+    NET_STATE.assetUrls = NET_STATE.assetUrls || {};
+    const els = root.querySelectorAll('[data-netasset]');
+    for (let k = 0; k < els.length; k++) {
+        const el = els[k];
+        const p = el.getAttribute('data-netasset') || '';
+        if (!p) continue;
+        const hit = NET_STATE.assetUrls[p];
+        const now = Date.now();
+        if (hit && hit.exp > now) { netAssetApply(el, hit.url); continue; }
+        try {
+            const r = await NET_STATE.sb.storage.from('net-chat').createSignedUrl(p, 604800);
+            if (r && r.data && r.data.signedUrl) {
+                NET_STATE.assetUrls[p] = { url: r.data.signedUrl, exp: now + 6 * 24 * 3600 * 1000 };
+                netAssetApply(el, r.data.signedUrl);
+            } else { el.setAttribute('data-netfail', '1'); }
+        } catch (e) { el.setAttribute('data-netfail', '1'); }
+    }
 }
 function netRenderChatList() {
     const el = document.getElementById('netChatList');
@@ -24755,6 +24811,7 @@ function netRenderChatList() {
             + body
             + '<div class="net-msg-meta">' + netFaTime(m.created_at) + edited + netMsgMenuBtn(m, mine) + '</div></div>';
     }).join('') || '<div class="net-empty">پیامی نیست — اولین پیام را بفرستید</div>';
+    netFillAssets(el);   // 🔧 v286: پیوست‌ها با signed URL
     const nb = document.getElementById('netBody');
     if (nb) nb.scrollTop = 0;   // 🔧 Q (v264): تازه‌ترین پیام بالای لیست است
 }
@@ -24791,9 +24848,7 @@ async function netSendAttachment(blob, kind, dur, fnameOverride) {
         const path = 'chat/' + netMyUid() + '/' + Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '.' + ext;
         const up = await NET_STATE.sb.storage.from('net-chat').upload(path, blob, { cacheControl: '3600', upsert: false });
         if (up.error) throw new Error(up.error.message);
-        const pub = NET_STATE.sb.storage.from('net-chat').getPublicUrl(path);
-        const url = pub && pub.data && pub.data.publicUrl;
-        if (!url) throw new Error('لینک پیوست ساخته نشد');
+        const url = path;   // 🔧 v286: مسیر ذخیره می‌شود؛ نمایش با URL امضاشدهٔ کوتاه‌عمر
         const msg = await netSendAttachmentMsg(kind, url, fnameOverride ? ('پیام-صوتی.' + ext) : null, blob.size, dur || 0);
         if (msg) showToast('✅ پیوست ارسال شد');
     } catch(e) {
@@ -25373,7 +25428,7 @@ function netSigChannelName(uid) { return 'net-sig-' + uid; }
 function netSigEnsureMine() {
     if (!NET_STATE.sb || NET_STATE.sig.mine) return;
     try {
-        const c = NET_STATE.sb.channel(netSigChannelName(netMyUid()));
+        const c = NET_STATE.sb.channel(netSigChannelName(netMyUid()), { config: { private: true } });   // 🔧 v286
         c.on('broadcast', { event: 'call-signal' }, function(m) { const p = m && m.payload; if (p) NET_onCallSignal(p); });
         c.on('broadcast', { event: 'pv' }, function(m) { const p = m && m.payload; if (p) NET_onPv(p); });
         c.subscribe(function() {});
@@ -25388,7 +25443,7 @@ function netSigSendTo(uid, event, payload) {
             try { existing.send({ type: 'broadcast', event: event, payload: payload }); resolve(true); } catch(e) { resolve(false); }
             return;
         }
-        const c = NET_STATE.sb.channel(netSigChannelName(uid));
+        const c = NET_STATE.sb.channel(netSigChannelName(uid), { config: { private: true } });   // 🔧 v286
         NET_STATE.sig.chs[uid] = c;
         let sent = false;
         const doSend = function() {
@@ -25457,6 +25512,7 @@ function netPvRender() {
             + body
             + '<div class="net-msg-meta">' + netFaTime(m.created_at) + edited + netPvMenuBtn(m, mine) + '</div></div>';
     }).join('') || '<div class="net-empty">پیامی نیست — اولین پیام خصوصی را بفرستید</div>';
+    netFillAssets(el);   // 🔧 v286: پیوست‌ها با signed URL
     el.scrollTop = 0;   // 🔧 Q (v264): تازه‌ترین پیام بالای لیست است
 }
 function netPvMenuBtn(m, mine) {
@@ -25582,9 +25638,7 @@ async function netPvUpload(blob, kind, dur, ext) {
     const path = 'chat/' + netMyUid() + '/' + Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '.' + (ext || 'dat');
     const up = await NET_STATE.sb.storage.from('net-chat').upload(path, blob, { cacheControl: '3600', upsert: false });
     if (up.error) throw new Error(up.error.message);
-    const pub = NET_STATE.sb.storage.from('net-chat').getPublicUrl(path);
-    const url = pub && pub.data && pub.data.publicUrl;
-    if (!url) throw new Error('لینک پیوست ساخته نشد');
+    const url = path;   // 🔧 v286: مسیر ذخیره می‌شود؛ نمایش با URL امضاشدهٔ کوتاه‌عمر
     return { kind: kind, url: url, fsize: blob.size, dur: dur || 0 };
 }
 async function netPvSendAttachment(blob, kind, dur, ext) {
