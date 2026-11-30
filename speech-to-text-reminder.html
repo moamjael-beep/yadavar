@@ -8886,7 +8886,29 @@ body.locked .header-actions button {
 //   قانون صفر: جریان WebRTC/سیگنالینگ دست نخورد؛ فقط نمایش، نوتیف و
 //      محل scrim تغییر کرد — پروب ۳۰/۳۰ + رگرسیون کامل سبز.
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v286.4-2026-11-30-recover-by-code';
+// ════════════════════════════════════════════════════════════════════
+// 🔧 v286.5-2026-11-30 (الزام کاربر: «رویدادها را سرور خودش آپدیت کند») —
+//   تا حالا فراخوانی تابع سروری ev-sync فقط با باز شدن پنل رویدادها انجام
+//   می‌شد؛ پنل بسته = هیچ سرچ خودکاری، و رویدادهای جدید فقط با دکمهٔ دستی
+//   می‌آمدند. حالا evSrvAutoStart: بعد از اتصال امن (۸ ثانیه بعد) یک‌بار،
+//   و از آن پس هر ۳۰ دقیقه (هم‌گام با EVSRV_TTL) یک فراخوانی بی‌صدای
+//   غیر-force — اگر TTL گذشت سرور سرچ تازه می‌کند، جدول خوانده می‌شود و
+//   پنل (اگر باز باشد) تازه می‌شود؛ تب پنهان صرفه‌جویی می‌کند.
+//   بازگشت از تخلف قانون آهنی ۲/۳ (v286.1→v286.4): اسپک و نسخه‌های
+//   sw.js/version.txt هم‌زمان به‌روز نشده بودند — این نسخه هر دو را جبران
+//   می‌کند و به BEHAVIOR-SPEC.md ثبت شده است.
+// ── خلاصهٔ تأخیری v286.1→v286.4 (همه در BEHAVIOR-SPEC.md ثبت شدند):
+//   v286.1 رفع infinite recursion پالیسی net_members (توابع کمکی definer)
+//   v286.2 RPC net_reclaim — بازیابی خودکار عضویت‌های هم‌نام + سه‌لایهٔ
+//         بازیابی بعد از bind + گارد sync بدون حذف روی خطای خواندن
+//   v286.3 پس‌گرفتن عضویت یتیم (bind/join/reclaim با آستانهٔ یک‌ساعت) +
+//         اجرای دوبارهٔ امنِ اتصال بعد از بازیابی بکاپ + جوین بدون .select()
+//   v286.3.1 اصلاح اجرای SQL (اعلام متغیر n2 در net_bind — خطای rollback)
+//   v286.4 گارد sync هرگز خودکار حذف نکند + نوشتن واقعی کدهای joined بکاپ
+//         در لیست محلی + کادر «بازیابی چندگروهی با کد» در تب شبکه
+//   قانون صفر: جریان restart/watchdog رکوردرها و پروتکل شبکه دست نخورد.
+// ════════════════════════════════════════════════════════════════════
+const APP_VERSION = 'v286.5-2026-11-30-ev-auto-server';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -20899,6 +20921,8 @@ async function netSecureAuth() {
         try { await netRejoinLocalGroups(); } catch (e0) {}
         try { await netBootstrapGroups(); } catch (e0) {}
         NET_STATE.secureAuthDone = true;
+        // 🔧 v286.5: چرخهٔ خودکار رویدادهای سروری از همین‌جا روشن می‌شود
+        try { evSrvAutoStart(); } catch (e0) {}
         return true;
     } catch (e) {
         const m = String((e && e.message) || e);
@@ -23264,6 +23288,27 @@ async function evServerAll(force) {
 }
 // فیلتر خواسته/ناخواسته روی ردیف‌های سروری — همان منطق runEventsSearch
 // (خواسته‌ها با «یا» / ناخواسته‌ها حذف می‌کنند؛ بدون خواسته = همه)
+// 🔧 v286.5 (الزام کاربر) — چرخهٔ خودکار سروری: سرور باید خودش رویدادهای
+// جدید را بیاورد، بدون آنکه کاربر پنل را باز کند یا دکمهٔ دستی بزند.
+let evSrvAutoTimer = null;
+function evSrvAutoStart() {
+    if (evSrvAutoTimer) return;
+    // تیک اول: کمی بعد از اتصال امن — بدون مزاحمت برای لود اولیه
+    setTimeout(function() {
+        if (document.hidden) return;
+        if (typeof NET_STATE === 'undefined' || !NET_STATE.sb) return;
+        if (typeof ghEnabled === 'function' && ghEnabled()) return;
+        try { evServerAll(); } catch (e) {}
+    }, 8000);
+    // تیک‌های دوره‌ای: هر ۳۰ دقیقه (هم‌گام با EVSRV_TTL — non-force یعنی
+    // فقط وقتی TTL گذشت سرچ تازه می‌شود + همیشه جدول خوانده می‌شود)
+    evSrvAutoTimer = setInterval(function() {
+        if (document.hidden) return;
+        if (typeof NET_STATE === 'undefined' || !NET_STATE.sb) return;
+        if (typeof ghEnabled === 'function' && ghEnabled()) return;
+        try { evServerAll(); } catch (e) {}
+    }, EVSRV_TTL);
+}
 function evApplyWantedFilters(rows) {
     let wanted = [], unwanted = [];
     try {
