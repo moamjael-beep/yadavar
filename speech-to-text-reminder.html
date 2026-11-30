@@ -8886,7 +8886,7 @@ body.locked .header-actions button {
 //   قانون صفر: جریان WebRTC/سیگنالینگ دست نخورد؛ فقط نمایش، نوتیف و
 //      محل scrim تغییر کرد — پروب ۳۰/۳۰ + رگرسیون کامل سبز.
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v286.0-2026-11-29-secure-net';
+const APP_VERSION = 'v286.4-2026-11-30-recover-by-code';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -16072,6 +16072,22 @@ function importDatabase() {
                         // بدون لاشهٔ اکانت قبلی). قبل از هر کاری نوشته شود.
                         try { if (typeof netMyUid === 'function' && netMyUid() !== importNet.uid) localStorage.setItem('net_uid', importNet.uid); } catch(e) {}
                     }
+                    // 🔧 v286.4: کدهای گروه‌های بکاپ واقعاً در لیست محلی نوشته
+                    // شوند — تا حالا فقط در پیام تأیید «شمرده» می‌شدند و بعد از
+                    // بازیابی هیچ‌وقت عضو نمی‌شدند (همان «بکاپ گروه‌ها را قطع می‌کند»).
+                    try {
+                        if (importNet && Array.isArray(importNet.joined) && importNet.joined.length) {
+                            const cur = JSON.parse(localStorage.getItem('net_groups_v1') || '[]');
+                            importNet.joined.forEach(function(jg) {
+                                const code = String((jg && jg.code) || jg || '').trim().toUpperCase();
+                                if (!code) return;
+                                const ex = cur.find(function(x) { return x && x.code === code; });
+                                if (ex) { if (jg && jg.name) ex.name = jg.name; if (jg && jg.isOwner !== undefined) ex.isOwner = !!jg.isOwner; }
+                                else cur.push({ code: code, id: code, name: (jg && jg.name) || ('گروه ' + code), isOwner: !!(jg && jg.isOwner) });
+                            });
+                            localStorage.setItem('net_groups_v1', JSON.stringify(cur));
+                        }
+                    } catch (eJ) {}
                 } else {
                     throw new Error('ساختار فایل نامعتبر است');
                 }
@@ -16281,6 +16297,11 @@ function importDatabase() {
                     });
                     showToast('⚙️ تنظیمات و داده‌های کامل بکاپ برگردانده شد');
                 }
+                // 🔧 v286.3: بعد از بازیابی بکاپ، ورودِ امن دوباره اجرا می‌شود تا
+                // عضویت‌های گره‌خورده با uid بکاپ — حتی ردیف‌های بسته به هویتِ
+                // مُردهٔ قبلی — به هویت همین دستگاه برگردند (درمان «بکاپ گروه‌های
+                // شبکه‌ای را قطع می‌کند»).
+                try { if (typeof NET_STATE !== 'undefined' && NET_STATE.sb) { const stN = netSettings(); if (stN && stN.name) NET_STATE.myName = stN.name; NET_STATE.secureAuthDone = false; netSecureAuth(); } } catch (eSec) {}
                 if (restoredMode && importNet) {
                     try { netRestoreMemberships(importNet); } catch(e) {}
                 }
@@ -20820,6 +20841,45 @@ function netBackendToggle() {
 // ایمیل/رمز، بی‌صدا) و عضویت‌های قدیمی‌اش با RPC net_bind به همان هویت
 // گره می‌خورد. از این پس RLS سخت‌گیر است: بدون هویت، هیچ ردیفی از سرور
 // به دست نمی‌آید — کلید عمومی برنامه به‌تنهایی هیچ داده‌ای نمی‌دهد.
+// ═══ 🔧 v286.2: بازیابی خودکار گروه‌ها (سه لایه) ═══
+// ۱) net_reclaim: عضویت‌های گره‌نخوردهٔ «هم‌نامِ من» به هویت فعلی برمی‌گردند
+//    (درمانِ عوض‌شدن شناسهٔ محلی دستگاه — «گروه رویدادها برگشت ولی گروهِ خودم نه»)
+// ۲) جوین مجدد بی‌صدای گروه‌های شناخته‌شدهٔ همین دستگاه (idempotent)
+// ۳) بازخوانی فهرست گروه‌ها از سرور — اگر رکورد محلی پاک شده باشد بازمی‌گردد
+async function netReclaimMine() {
+    const sb = NET_STATE.sb;
+    if (!sb) return;
+    const nm = (NET_STATE.myName || '').trim();
+    if (!nm) return;
+    try {
+        const rc = await sb.rpc('net_reclaim', { p_name: nm, p_local_uid: netMyUid() });
+        if (rc && !rc.error && (rc.data || {}).count) {
+            console.log('[Net v286.2] reclaim →', (rc.data || {}).count, 'عضویت برگشت:', ((rc.data || {}).groups || []).join(', '));
+        }
+    } catch (e) {}
+}
+async function netRejoinLocalGroups() {
+    const sb = NET_STATE.sb;
+    if (!sb) return;
+    const codes = netMyGroups().map(function(g) { return g && g.code; }).filter(Boolean);
+    for (let i = 0; i < codes.length; i++) {
+        try { await sb.rpc('net_join', { p_code: codes[i], p_local_uid: netMyUid(), p_name: NET_STATE.myName || 'کاربر' }); } catch (e) {}
+    }
+}
+async function netBootstrapGroups() {
+    const sb = NET_STATE.sb;
+    if (!sb) return;
+    try {
+        const gr = await sb.from('net_groups').select('id,code,name,created_by');
+        if (gr && gr.error) return;
+        const rows = gr.data || [];
+        for (let i = 0; i < rows.length; i++) {
+            const g = rows[i];
+            if (!g || !g.code) continue;
+            netEnsureGroupInMain({ id: g.id, code: g.code, name: g.name }, g.created_by === netMyUid());
+        }
+    } catch (e) {}
+}
 async function netSecureAuth() {
     if (!NET_STATE.sb || NET_STATE.secureAuthDone) return true;
     try {
@@ -20834,6 +20894,10 @@ async function netSecureAuth() {
             if (em.indexOf('AUTH_REQUIRED') >= 0) throw new Error('ورود بی‌صدا روی سرور فعال نیست');
             throw new Error(em);
         }
+        // 🔧 v286.2: بازیابی سه‌لایهٔ گروه‌های قدیمی بعد از گره‌زدن هویت
+        try { await netReclaimMine(); } catch (e0) {}
+        try { await netRejoinLocalGroups(); } catch (e0) {}
+        try { await netBootstrapGroups(); } catch (e0) {}
         NET_STATE.secureAuthDone = true;
         return true;
     } catch (e) {
@@ -23534,7 +23598,11 @@ function netGroupsHtml() {
     h += '<div class="net-card"><h4>پیوستن با کد دعوت</h4>'
         + '<div class="net-field"><label>کد دعوت</label><input id="netJoinCode" style="direction:ltr;text-align:center;letter-spacing:2px;" placeholder="مثلاً K7M2PQ"></div>'
         + '<button class="net-btn" onclick="netJoinGroup()">🔑 پیوستن به گروه</button>'
-        + '<div class="net-empty" style="margin-top:6px;">سازندهٔ گروه کد ۶ حرفی را برایتان می‌فرستد؛ آن را این‌جا وارد و «🔑 پیوستن» را بزنید — گروه بلافاصله در صفحهٔ اصلی برنامه هم ساخته می‌شود.</div></div>';
+        + '<div class="net-empty" style="margin-top:6px;">سازندهٔ گروه کد ۶ حرفی را برایتان می‌فرستد؛ آن را این‌جا وارد و «🔑 پیوستن» را بزنید — گروه بلافاصله در صفحهٔ اصلی برنامه هم ساخته می‌شود.</div></div>'
+        + '<div class="net-card"><h4>🛟 بازیابی گروه‌ها با کد (چندتایی)</h4>'
+        + '<div class="net-field"><label>کد دعوت‌ها — هر خط یکی، یا با ویرگول جدا کنید</label><textarea id="netRecoverCodes" rows="3" style="direction:ltr;text-align:center;letter-spacing:1px;" placeholder="AWGXNF, MQZBFD, ..."></textarea></div>'
+        + '<button class="net-btn" onclick="netRecoverByCodes()">🛟 بازیابی همهٔ کدها</button>'
+        + '<div class="net-empty" style="margin-top:6px;">اگر عضویت گروهی روی سرور از دست رفته، با کد دعوتش دوباره عضو می‌شوید — عضویت تازه با هویت همین دستگاه گره می‌خورد و گروه برمی‌گردد. کدها در داشبورد: Table Editor ← net_groups.</div></div>';
     return h;
 }
 async function netLoadMembers() {
@@ -23589,11 +23657,21 @@ async function netCreateGroup() {
         return;
     }
     try {
-        const r = await NET_STATE.sb.from('net_groups').insert({ code: code, name: name, created_by: netMyUid() }).select();
-        if (r.error) throw new Error(r.error.message);
-        const g = r.data[0];
+        // 🔧 v286.3: درج بدون .select() — با RLS سخت‌گیرانه، RETURNING گروهِ
+        // تازه (که هنوز عضوی ندارد) از policy انتخاب رد می‌شود و خطای
+        // «new row violates row-level security» می‌دهد. درج ساده → جوینِ
+        // سازنده با RPC → خواندن ردیف گروه که حالا مرئی است.
+        const ir = await NET_STATE.sb.from('net_groups').insert({ code: code, name: name, created_by: netMyUid() });
+        if (ir.error) {
+            const em = String((ir.error && ir.error.message) || ir.error);
+            throw new Error(em + (em.indexOf('row-level') >= 0 ? ' — ابتدا SQL v286.3 را در SQL Editor اجرا کنید' : ''));
+        }
         const jr0 = await NET_STATE.sb.rpc('net_join', { p_code: code, p_local_uid: netMyUid(), p_name: NET_STATE.myName || 'کاربر' });
         if (jr0.error || !((jr0.data || {}).ok)) throw new Error('عضویت سازنده ثبت نشد');
+        const r = await NET_STATE.sb.from('net_groups').select('*').eq('code', code).limit(1);
+        if (r.error) throw new Error(r.error.message);
+        const g = (r.data || [])[0];
+        if (!g) throw new Error('گروه روی سرور ساخته شد ولی خوانده نشد');
         netSetActiveGroup({ id: g.id, code: g.code, name: g.name });
         await NET_subscribe();
         await netLoadMembers();
@@ -23602,6 +23680,29 @@ async function netCreateGroup() {
         netRenderTab();
         showToast('✅ گروه ساخته شد — کد دعوت: ' + code);
     } catch(e) { showToast('⚠️ ' + (e.message || e)); }
+}
+// 🔧 v286.4: بازیابی چندگروهی با کد دعوت — برای عضویت‌هایی که ردیفشان
+// روی سرور از بین رفته است؛ net_join دوباره می‌سازد و به هویت فعلی گره می‌زند.
+async function netRecoverByCodes() {
+    if (!NET_STATE.sb) { showToast('⚠️ ابتدا «تست و اتصال» را بزنید'); return; }
+    const ta = document.getElementById('netRecoverCodes');
+    const raw = ((ta && ta.value) || '').trim();
+    if (!raw) { showToast('⚠️ کد یا کدها را بچسبانید'); return; }
+    const codes = raw.split(/[\s,;،]+/).map(function(x) { return x.trim().toUpperCase(); }).filter(Boolean);
+    if (!codes.length) { showToast('⚠️ کد معتبری پیدا نشد'); return; }
+    let okN = 0; const fails = [];
+    for (let i = 0; i < codes.length; i++) {
+        const c = codes[i];
+        try {
+            const jr = await NET_STATE.sb.rpc('net_join', { p_code: c, p_local_uid: netMyUid(), p_name: NET_STATE.myName || 'کاربر' });
+            const d = (jr && jr.data) || {};
+            if (jr.error || !d.ok) { fails.push(c); continue; }
+            netEnsureGroupInMain({ id: d.id || c, code: c, name: d.name || ('گروه ' + c) }, !!d.creator);
+            okN++;
+        } catch (e) { fails.push(c); }
+    }
+    showToast('✅ بازیابی: ' + okN + ' گروه' + (fails.length ? (' — ناموفق: ' + fails.join('، ')) : ''));
+    if (okN) { try { await NET_subscribe(); } catch (e1) {} netLoadTasksAll(); netRenderTab(); }
 }
 async function netJoinGroup() {
     const inp = document.getElementById('netJoinCode');
@@ -24275,8 +24376,14 @@ async function netLoadTasksAll() {
         const gm = list[i];
         try {
             const gr0 = await NET_STATE.sb.from('net_groups').select('*').eq('code', gm.code).limit(1);
-            const g = (gr0.data || [])[0];
-            if (!g) { netRemoveGroupEverywhere(gm.code, gm.name, 'گروه «' + gm.name + '» حذف شد'); continue; }
+            if (gr0.error) continue;   // 🔧 v286.2: خطای خواندن موقتی است — هرگز گروه را حذف نکن
+            let g = (gr0.data || [])[0];
+            if (!g) {   // 🔧 v286.2: اول جوین امنِ بی‌صدا (عضویتِ گره‌نخورده)، بعد تصمیم به حذف
+                try { await NET_STATE.sb.rpc('net_join', { p_code: gm.code, p_local_uid: netMyUid(), p_name: NET_STATE.myName || 'کاربر' }); } catch (e2) {}
+                const gr1 = await NET_STATE.sb.from('net_groups').select('*').eq('code', gm.code).limit(1);
+                g = (gr1.data || [])[0];
+            }
+            if (!g) { continue; }   // 🔧 v286.4: هرگز خودکار حذف نشود — فقط بی‌صدا رد شو؛ بازیابی با کد یا از بکاپ
             const fresh = netMyGroups().find(function(x) { return x.code === gm.code; });
             if (fresh) { fresh.name = g.name || gm.name; fresh.isOwner = g.created_by === netMyUid(); netGroupsSave(netMyGroups()); }
             const r = await NET_STATE.sb.from('net_tasks').select('*').eq('group_id', g.id).order('created_at', { ascending: true });
