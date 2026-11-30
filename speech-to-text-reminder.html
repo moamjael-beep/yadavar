@@ -8908,7 +8908,22 @@ body.locked .header-actions button {
 //         در لیست محلی + کادر «بازیابی چندگروهی با کد» در تب شبکه
 //   قانون صفر: جریان restart/watchdog رکوردرها و پروتکل شبکه دست نخورد.
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v286.5-2026-11-30-ev-auto-server';
+// ════════════════════════════════════════════════════════════════════
+// 🔧 v286.6-2026-11-30 (الزام کاربر: «چت گروهی حاضرین خراب است؛ صدا به
+//   طرف مقابل نمی‌رسد؛ تماس صوتی هم خراب است») — کانال‌های خصوصی Realtime:
+//   ① ریشه: پالیسی‌های realtime.messages (دریافت SELECT / ارسال INSERT /
+//     presence) در SQL نبود — presence بی‌صدا حذف و broadcast بی‌صدا گم
+//     می‌شد؛ voice.members خالی می‌ماند → میک باز می‌شد ولی offer به هیچ‌کس
+//     نمی‌رفت و تماس زنگ نمی‌خورد. درمان سرور: فایل server-security-v286.6.sql.
+//   ② کلاینت: شکست subscribe دیگر بی‌صدا نیست — netRealtimeFail پیام
+//     صادقانهٔ قابل‌اقدام می‌دهد (داشبورد → Realtime → Private channels = ON
+//     + اجرای فایل سرور v286.6)؛ یک تلاش دوبارهٔ خودکار کانال گروه؛
+//     netVoiceEnter بدون کانال toast صادقانه می‌دهد؛ باز شدن میک بدون هیچ
+//     حاضری دیگر دروغ «صدای شما به گروه می‌رسد» نمی‌گوید؛ کانال‌های
+//     جانبی/سیگنال شخصی هم وضعیتشان گزارش می‌شود.
+//   قانون صفر: جریان WebRTC (offer/answer/ICE/TURN) و پروتکل شبکه دست نخورد.
+// ════════════════════════════════════════════════════════════════════
+const APP_VERSION = 'v286.6-2026-11-30-rt-auth';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -20564,6 +20579,8 @@ const NET_SQL_HELP = '-- ══════════════════�
 let NET_STATE = {
     sb: null,          // کلاینت Supabase
     ch: null,          // کانال Realtime گروه فعال
+    chOk: false,       // 🔧 v286.6: کانال گروه واقعاً SUBSCRIBED شده؟
+    chRetried: false,  // 🔧 v286.6: تلاش دوبارهٔ خودکار کانال گروه انجام شد؟
     myName: '',
     lastErr: null,     // BA-225: آخرین خطای اتصال {raw, hint}
     showSetup: false,  // BA-226: true → فرم اتصال حتی با تنظیمات ذخیره‌شده نشان داده می‌شود
@@ -21007,6 +21024,18 @@ function NET_leaveChannel() {
     }
     NET_STATE.ch = null;
 }
+// 🔧 v286.6 — گزارش صادقانهٔ شکست کانال خصوصی Realtime (ضد اسپم: یک‌بار در نشست)
+// تا حالا CHANNEL_ERROR/TIMED_OUT/CLOSED بی‌صدا بلعیده می‌شد و کاربر فقط
+// «خراب است» می‌دید. حالا پیام قابل‌اقدام: داشبورد → Realtime → «Private
+// channels» روشن + اجرای فایل سرور v286.6 (پالیسی‌های realtime.messages).
+let NET_RT_FAIL_SHOWN = false;
+function netRealtimeFail(what, err) {
+    try { console.error('[Net v286.6] کانال خصوصی باز نشد —', what, err || ''); } catch(e0) {}
+    if (NET_RT_FAIL_SHOWN) return;
+    NET_RT_FAIL_SHOWN = true;
+    const d = String(err || '').trim();
+    showToast('⚠️ ' + what + ' باز نشد — داشبورد: Realtime → «Private channels» روشن + اجرای فایل سرور v286.6' + (d ? ' | ' + d.slice(0, 60) : ''));
+}
 function NET_broadcast(event, payload) {
     if (NET_STATE.ch) {
         try { NET_STATE.ch.send({ type: 'broadcast', event: event, payload: payload }); } catch(e) {}
@@ -21218,10 +21247,22 @@ function NET_subscribe() {
         const ov = document.getElementById('netOverlay');
         if (NET_STATE.tab === 'groups' && ov && ov.classList.contains('active')) netRenderMembersList();
     });
-    ch.subscribe(function(status) {
+    ch.subscribe(function(status, err) {
         if (status === 'SUBSCRIBED') {
+            NET_STATE.chOk = true; NET_STATE.chRetried = false;
             // 🔧 N-4 (v261): lis=false — تازه آنلاین شده هنوز در جلسهٔ صوتی نیست
             try { ch.track({ uid: netMyUid(), name: NET_STATE.myName, mic: NET_STATE.voice.in ? NET_STATE.voice.mic : false, lis: !!NET_STATE.voice.in }); } catch(e) {}
+        } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+            // 🔧 v286.6: دیگر بی‌صدا نیست — پیام صادقانه + یک تلاش دوبارهٔ خودکار
+            // (بعد از bind/reclaim عضویت ممکن است درست شده باشد)
+            NET_STATE.chOk = false;
+            netRealtimeFail('گفتگوی زندهٔ گروه', err);
+            if (!NET_STATE.chRetried) {
+                NET_STATE.chRetried = true;
+                setTimeout(function() {
+                    try { if (NET_STATE.sb && !ghEnabled()) NET_subscribe(); } catch (e2) {}
+                }, 4000);
+            }
         }
     });
     NET_STATE.ch = ch;
@@ -21298,9 +21339,12 @@ function netEnsureSideChannels() {
             netPresenceDiffs(prev, smap, code);
             NET_STATE.sideOnline[code] = smap;
         });
-        c.subscribe(function(status) {
+        c.subscribe(function(status, err) {
             if (status === 'SUBSCRIBED') {
                 try { c.track({ uid: netMyUid(), name: NET_STATE.myName, mic: NET_STATE.voice.in ? NET_STATE.voice.mic : false, lis: !!NET_STATE.voice.in }); } catch(e) {}
+            } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+                // 🔧 v286.6: نوتیف زندهٔ این گروه خراب است — گزارش (netRealtimeFail یک‌بار نشان می‌دهد)
+                netRealtimeFail('نوتیف زندهٔ گروه', err);
             }
         });
         NET_STATE.sideChs[code] = c;
@@ -25371,7 +25415,7 @@ async function netVoiceEnter() {
     if (ghEnabled()) return;
     if (NET_STATE.voice.in) return;
     if (!(await netEnsureConnected())) return;
-    if (!NET_STATE.ch) return;
+    if (!NET_STATE.ch) { showToast('⚠️ کانال گفتگوی زندهٔ گروه باز نشده — اتصال شبکه را چک کنید'); return; }
     NET_STATE.voice.in = true;
     NET_STATE.voice.mic = false;
     NET_STATE.voice.pcs = {};
@@ -25415,8 +25459,12 @@ async function netVoiceMicToggle() {
         NET_STATE.voice.mic = true;
         NET_STATE.voice.stream.getAudioTracks().forEach(function(t) { t.enabled = true; });
         // مذاکرهٔ دوباره با هر عضو حاضر — از این لحظه صدای من هم می‌رود
-        Object.keys(NET_STATE.voice.members).forEach(function(uid) { netVoiceOfferTo(uid); });
-        showToast('🎙 میکروفون باز شد — صدای شما به گروه می‌رسد');
+        // 🔧 v286.6: اگر presence بی‌صدا حذف شده بود، members خالی است —
+        // دیگر دروغ «صدای شما به گروه می‌رسد» نمی‌گوییم
+        let _nm = 0;
+        Object.keys(NET_STATE.voice.members).forEach(function(uid) { netVoiceOfferTo(uid); _nm++; });
+        if (_nm === 0) showToast('⚠️ میک باز شد ولی هیچ حاضری دریافت نشد — کانال زندهٔ گروه خراب است: داشبورد → Realtime → «Private channels» روشن + اجرای فایل سرور v286.6');
+        else showToast('🎙 میکروفون باز شد — صدای شما به گروه می‌رسد');
     } else {
         NET_STATE.voice.mic = false;
         if (NET_STATE.voice.stream) NET_STATE.voice.stream.getAudioTracks().forEach(function(t) { t.enabled = false; });
@@ -25583,7 +25631,11 @@ function netSigEnsureMine() {
         const c = NET_STATE.sb.channel(netSigChannelName(netMyUid()), { config: { private: true } });   // 🔧 v286
         c.on('broadcast', { event: 'call-signal' }, function(m) { const p = m && m.payload; if (p) NET_onCallSignal(p); });
         c.on('broadcast', { event: 'pv' }, function(m) { const p = m && m.payload; if (p) NET_onPv(p); });
-        c.subscribe(function() {});
+        // 🔧 v286.6: شکست کانال تماس/پیام خصوصی بی‌صدا نمی‌ماند
+        c.subscribe(function(status, err) {
+            if (status === 'SUBSCRIBED') { c._sigReady = true; }
+            else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') { netRealtimeFail('کانال تماس/پیام خصوصی', err); }
+        });
         NET_STATE.sig.mine = c;
     } catch(e) {}
 }
@@ -25601,10 +25653,11 @@ function netSigSendTo(uid, event, payload) {
         const doSend = function() {
             if (sent) return;
             sent = true; c._sigReady = true;
+            if (c._sigDead) { resolve(false); return; }   // 🔧 v286.6: کانال رد شده — ارسال بی‌فایده
             try { c.send({ type: 'broadcast', event: event, payload: payload }); resolve(true); } catch(e) { resolve(false); }
         };
         const t = setTimeout(doSend, 1500);   // حتی اگر SUBSCRIBED دیر آمد، بفرست
-        try { c.subscribe(function(status) { if (status === 'SUBSCRIBED') { clearTimeout(t); doSend(); } }); }
+        try { c.subscribe(function(status, err) { if (status === 'SUBSCRIBED') { clearTimeout(t); doSend(); } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') { c._sigDead = true; netRealtimeFail('ارسال سیگنال تماس', err); } }); }
         catch(e) { clearTimeout(t); doSend(); }
     });
 }
