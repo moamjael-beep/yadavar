@@ -8886,44 +8886,7 @@ body.locked .header-actions button {
 //   قانون صفر: جریان WebRTC/سیگنالینگ دست نخورد؛ فقط نمایش، نوتیف و
 //      محل scrim تغییر کرد — پروب ۳۰/۳۰ + رگرسیون کامل سبز.
 // ════════════════════════════════════════════════════════════════════
-// ════════════════════════════════════════════════════════════════════
-// 🔧 v286.5-2026-11-30 (الزام کاربر: «رویدادها را سرور خودش آپدیت کند») —
-//   تا حالا فراخوانی تابع سروری ev-sync فقط با باز شدن پنل رویدادها انجام
-//   می‌شد؛ پنل بسته = هیچ سرچ خودکاری، و رویدادهای جدید فقط با دکمهٔ دستی
-//   می‌آمدند. حالا evSrvAutoStart: بعد از اتصال امن (۸ ثانیه بعد) یک‌بار،
-//   و از آن پس هر ۳۰ دقیقه (هم‌گام با EVSRV_TTL) یک فراخوانی بی‌صدای
-//   غیر-force — اگر TTL گذشت سرور سرچ تازه می‌کند، جدول خوانده می‌شود و
-//   پنل (اگر باز باشد) تازه می‌شود؛ تب پنهان صرفه‌جویی می‌کند.
-//   بازگشت از تخلف قانون آهنی ۲/۳ (v286.1→v286.4): اسپک و نسخه‌های
-//   sw.js/version.txt هم‌زمان به‌روز نشده بودند — این نسخه هر دو را جبران
-//   می‌کند و به BEHAVIOR-SPEC.md ثبت شده است.
-// ── خلاصهٔ تأخیری v286.1→v286.4 (همه در BEHAVIOR-SPEC.md ثبت شدند):
-//   v286.1 رفع infinite recursion پالیسی net_members (توابع کمکی definer)
-//   v286.2 RPC net_reclaim — بازیابی خودکار عضویت‌های هم‌نام + سه‌لایهٔ
-//         بازیابی بعد از bind + گارد sync بدون حذف روی خطای خواندن
-//   v286.3 پس‌گرفتن عضویت یتیم (bind/join/reclaim با آستانهٔ یک‌ساعت) +
-//         اجرای دوبارهٔ امنِ اتصال بعد از بازیابی بکاپ + جوین بدون .select()
-//   v286.3.1 اصلاح اجرای SQL (اعلام متغیر n2 در net_bind — خطای rollback)
-//   v286.4 گارد sync هرگز خودکار حذف نکند + نوشتن واقعی کدهای joined بکاپ
-//         در لیست محلی + کادر «بازیابی چندگروهی با کد» در تب شبکه
-//   قانون صفر: جریان restart/watchdog رکوردرها و پروتکل شبکه دست نخورد.
-// ════════════════════════════════════════════════════════════════════
-// ════════════════════════════════════════════════════════════════════
-// 🔧 v286.6-2026-11-30 (الزام کاربر: «چت گروهی حاضرین خراب است؛ صدا به
-//   طرف مقابل نمی‌رسد؛ تماس صوتی هم خراب است») — کانال‌های خصوصی Realtime:
-//   ① ریشه: پالیسی‌های realtime.messages (دریافت SELECT / ارسال INSERT /
-//     presence) در SQL نبود — presence بی‌صدا حذف و broadcast بی‌صدا گم
-//     می‌شد؛ voice.members خالی می‌ماند → میک باز می‌شد ولی offer به هیچ‌کس
-//     نمی‌رفت و تماس زنگ نمی‌خورد. درمان سرور: فایل server-security-v286.6.sql.
-//   ② کلاینت: شکست subscribe دیگر بی‌صدا نیست — netRealtimeFail پیام
-//     صادقانهٔ قابل‌اقدام می‌دهد (داشبورد → Realtime → Private channels = ON
-//     + اجرای فایل سرور v286.6)؛ یک تلاش دوبارهٔ خودکار کانال گروه؛
-//     netVoiceEnter بدون کانال toast صادقانه می‌دهد؛ باز شدن میک بدون هیچ
-//     حاضری دیگر دروغ «صدای شما به گروه می‌رسد» نمی‌گوید؛ کانال‌های
-//     جانبی/سیگنال شخصی هم وضعیتشان گزارش می‌شود.
-//   قانون صفر: جریان WebRTC (offer/answer/ICE/TURN) و پروتکل شبکه دست نخورد.
-// ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v286.6-2026-11-30-rt-auth';
+const APP_VERSION = 'v286.0-2026-11-29-secure-net';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -16109,22 +16072,6 @@ function importDatabase() {
                         // بدون لاشهٔ اکانت قبلی). قبل از هر کاری نوشته شود.
                         try { if (typeof netMyUid === 'function' && netMyUid() !== importNet.uid) localStorage.setItem('net_uid', importNet.uid); } catch(e) {}
                     }
-                    // 🔧 v286.4: کدهای گروه‌های بکاپ واقعاً در لیست محلی نوشته
-                    // شوند — تا حالا فقط در پیام تأیید «شمرده» می‌شدند و بعد از
-                    // بازیابی هیچ‌وقت عضو نمی‌شدند (همان «بکاپ گروه‌ها را قطع می‌کند»).
-                    try {
-                        if (importNet && Array.isArray(importNet.joined) && importNet.joined.length) {
-                            const cur = JSON.parse(localStorage.getItem('net_groups_v1') || '[]');
-                            importNet.joined.forEach(function(jg) {
-                                const code = String((jg && jg.code) || jg || '').trim().toUpperCase();
-                                if (!code) return;
-                                const ex = cur.find(function(x) { return x && x.code === code; });
-                                if (ex) { if (jg && jg.name) ex.name = jg.name; if (jg && jg.isOwner !== undefined) ex.isOwner = !!jg.isOwner; }
-                                else cur.push({ code: code, id: code, name: (jg && jg.name) || ('گروه ' + code), isOwner: !!(jg && jg.isOwner) });
-                            });
-                            localStorage.setItem('net_groups_v1', JSON.stringify(cur));
-                        }
-                    } catch (eJ) {}
                 } else {
                     throw new Error('ساختار فایل نامعتبر است');
                 }
@@ -16334,11 +16281,6 @@ function importDatabase() {
                     });
                     showToast('⚙️ تنظیمات و داده‌های کامل بکاپ برگردانده شد');
                 }
-                // 🔧 v286.3: بعد از بازیابی بکاپ، ورودِ امن دوباره اجرا می‌شود تا
-                // عضویت‌های گره‌خورده با uid بکاپ — حتی ردیف‌های بسته به هویتِ
-                // مُردهٔ قبلی — به هویت همین دستگاه برگردند (درمان «بکاپ گروه‌های
-                // شبکه‌ای را قطع می‌کند»).
-                try { if (typeof NET_STATE !== 'undefined' && NET_STATE.sb) { const stN = netSettings(); if (stN && stN.name) NET_STATE.myName = stN.name; NET_STATE.secureAuthDone = false; netSecureAuth(); } } catch (eSec) {}
                 if (restoredMode && importNet) {
                     try { netRestoreMemberships(importNet); } catch(e) {}
                 }
@@ -20579,8 +20521,6 @@ const NET_SQL_HELP = '-- ══════════════════�
 let NET_STATE = {
     sb: null,          // کلاینت Supabase
     ch: null,          // کانال Realtime گروه فعال
-    chOk: false,       // 🔧 v286.6: کانال گروه واقعاً SUBSCRIBED شده؟
-    chRetried: false,  // 🔧 v286.6: تلاش دوبارهٔ خودکار کانال گروه انجام شد؟
     myName: '',
     lastErr: null,     // BA-225: آخرین خطای اتصال {raw, hint}
     showSetup: false,  // BA-226: true → فرم اتصال حتی با تنظیمات ذخیره‌شده نشان داده می‌شود
@@ -20880,45 +20820,6 @@ function netBackendToggle() {
 // ایمیل/رمز، بی‌صدا) و عضویت‌های قدیمی‌اش با RPC net_bind به همان هویت
 // گره می‌خورد. از این پس RLS سخت‌گیر است: بدون هویت، هیچ ردیفی از سرور
 // به دست نمی‌آید — کلید عمومی برنامه به‌تنهایی هیچ داده‌ای نمی‌دهد.
-// ═══ 🔧 v286.2: بازیابی خودکار گروه‌ها (سه لایه) ═══
-// ۱) net_reclaim: عضویت‌های گره‌نخوردهٔ «هم‌نامِ من» به هویت فعلی برمی‌گردند
-//    (درمانِ عوض‌شدن شناسهٔ محلی دستگاه — «گروه رویدادها برگشت ولی گروهِ خودم نه»)
-// ۲) جوین مجدد بی‌صدای گروه‌های شناخته‌شدهٔ همین دستگاه (idempotent)
-// ۳) بازخوانی فهرست گروه‌ها از سرور — اگر رکورد محلی پاک شده باشد بازمی‌گردد
-async function netReclaimMine() {
-    const sb = NET_STATE.sb;
-    if (!sb) return;
-    const nm = (NET_STATE.myName || '').trim();
-    if (!nm) return;
-    try {
-        const rc = await sb.rpc('net_reclaim', { p_name: nm, p_local_uid: netMyUid() });
-        if (rc && !rc.error && (rc.data || {}).count) {
-            console.log('[Net v286.2] reclaim →', (rc.data || {}).count, 'عضویت برگشت:', ((rc.data || {}).groups || []).join(', '));
-        }
-    } catch (e) {}
-}
-async function netRejoinLocalGroups() {
-    const sb = NET_STATE.sb;
-    if (!sb) return;
-    const codes = netMyGroups().map(function(g) { return g && g.code; }).filter(Boolean);
-    for (let i = 0; i < codes.length; i++) {
-        try { await sb.rpc('net_join', { p_code: codes[i], p_local_uid: netMyUid(), p_name: NET_STATE.myName || 'کاربر' }); } catch (e) {}
-    }
-}
-async function netBootstrapGroups() {
-    const sb = NET_STATE.sb;
-    if (!sb) return;
-    try {
-        const gr = await sb.from('net_groups').select('id,code,name,created_by');
-        if (gr && gr.error) return;
-        const rows = gr.data || [];
-        for (let i = 0; i < rows.length; i++) {
-            const g = rows[i];
-            if (!g || !g.code) continue;
-            netEnsureGroupInMain({ id: g.id, code: g.code, name: g.name }, g.created_by === netMyUid());
-        }
-    } catch (e) {}
-}
 async function netSecureAuth() {
     if (!NET_STATE.sb || NET_STATE.secureAuthDone) return true;
     try {
@@ -20933,13 +20834,7 @@ async function netSecureAuth() {
             if (em.indexOf('AUTH_REQUIRED') >= 0) throw new Error('ورود بی‌صدا روی سرور فعال نیست');
             throw new Error(em);
         }
-        // 🔧 v286.2: بازیابی سه‌لایهٔ گروه‌های قدیمی بعد از گره‌زدن هویت
-        try { await netReclaimMine(); } catch (e0) {}
-        try { await netRejoinLocalGroups(); } catch (e0) {}
-        try { await netBootstrapGroups(); } catch (e0) {}
         NET_STATE.secureAuthDone = true;
-        // 🔧 v286.5: چرخهٔ خودکار رویدادهای سروری از همین‌جا روشن می‌شود
-        try { evSrvAutoStart(); } catch (e0) {}
         return true;
     } catch (e) {
         const m = String((e && e.message) || e);
@@ -21023,18 +20918,6 @@ function NET_leaveChannel() {
         try { NET_STATE.ch.untrack(); NET_STATE.sb.removeChannel(NET_STATE.ch); } catch(e) {}
     }
     NET_STATE.ch = null;
-}
-// 🔧 v286.6 — گزارش صادقانهٔ شکست کانال خصوصی Realtime (ضد اسپم: یک‌بار در نشست)
-// تا حالا CHANNEL_ERROR/TIMED_OUT/CLOSED بی‌صدا بلعیده می‌شد و کاربر فقط
-// «خراب است» می‌دید. حالا پیام قابل‌اقدام: داشبورد → Realtime → «Private
-// channels» روشن + اجرای فایل سرور v286.6 (پالیسی‌های realtime.messages).
-let NET_RT_FAIL_SHOWN = false;
-function netRealtimeFail(what, err) {
-    try { console.error('[Net v286.6] کانال خصوصی باز نشد —', what, err || ''); } catch(e0) {}
-    if (NET_RT_FAIL_SHOWN) return;
-    NET_RT_FAIL_SHOWN = true;
-    const d = String(err || '').trim();
-    showToast('⚠️ ' + what + ' باز نشد — داشبورد: Realtime → «Private channels» روشن + اجرای فایل سرور v286.6' + (d ? ' | ' + d.slice(0, 60) : ''));
 }
 function NET_broadcast(event, payload) {
     if (NET_STATE.ch) {
@@ -21247,22 +21130,10 @@ function NET_subscribe() {
         const ov = document.getElementById('netOverlay');
         if (NET_STATE.tab === 'groups' && ov && ov.classList.contains('active')) netRenderMembersList();
     });
-    ch.subscribe(function(status, err) {
+    ch.subscribe(function(status) {
         if (status === 'SUBSCRIBED') {
-            NET_STATE.chOk = true; NET_STATE.chRetried = false;
             // 🔧 N-4 (v261): lis=false — تازه آنلاین شده هنوز در جلسهٔ صوتی نیست
             try { ch.track({ uid: netMyUid(), name: NET_STATE.myName, mic: NET_STATE.voice.in ? NET_STATE.voice.mic : false, lis: !!NET_STATE.voice.in }); } catch(e) {}
-        } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
-            // 🔧 v286.6: دیگر بی‌صدا نیست — پیام صادقانه + یک تلاش دوبارهٔ خودکار
-            // (بعد از bind/reclaim عضویت ممکن است درست شده باشد)
-            NET_STATE.chOk = false;
-            netRealtimeFail('گفتگوی زندهٔ گروه', err);
-            if (!NET_STATE.chRetried) {
-                NET_STATE.chRetried = true;
-                setTimeout(function() {
-                    try { if (NET_STATE.sb && !ghEnabled()) NET_subscribe(); } catch (e2) {}
-                }, 4000);
-            }
         }
     });
     NET_STATE.ch = ch;
@@ -21339,12 +21210,9 @@ function netEnsureSideChannels() {
             netPresenceDiffs(prev, smap, code);
             NET_STATE.sideOnline[code] = smap;
         });
-        c.subscribe(function(status, err) {
+        c.subscribe(function(status) {
             if (status === 'SUBSCRIBED') {
                 try { c.track({ uid: netMyUid(), name: NET_STATE.myName, mic: NET_STATE.voice.in ? NET_STATE.voice.mic : false, lis: !!NET_STATE.voice.in }); } catch(e) {}
-            } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
-                // 🔧 v286.6: نوتیف زندهٔ این گروه خراب است — گزارش (netRealtimeFail یک‌بار نشان می‌دهد)
-                netRealtimeFail('نوتیف زندهٔ گروه', err);
             }
         });
         NET_STATE.sideChs[code] = c;
@@ -23332,27 +23200,6 @@ async function evServerAll(force) {
 }
 // فیلتر خواسته/ناخواسته روی ردیف‌های سروری — همان منطق runEventsSearch
 // (خواسته‌ها با «یا» / ناخواسته‌ها حذف می‌کنند؛ بدون خواسته = همه)
-// 🔧 v286.5 (الزام کاربر) — چرخهٔ خودکار سروری: سرور باید خودش رویدادهای
-// جدید را بیاورد، بدون آنکه کاربر پنل را باز کند یا دکمهٔ دستی بزند.
-let evSrvAutoTimer = null;
-function evSrvAutoStart() {
-    if (evSrvAutoTimer) return;
-    // تیک اول: کمی بعد از اتصال امن — بدون مزاحمت برای لود اولیه
-    setTimeout(function() {
-        if (document.hidden) return;
-        if (typeof NET_STATE === 'undefined' || !NET_STATE.sb) return;
-        if (typeof ghEnabled === 'function' && ghEnabled()) return;
-        try { evServerAll(); } catch (e) {}
-    }, 8000);
-    // تیک‌های دوره‌ای: هر ۳۰ دقیقه (هم‌گام با EVSRV_TTL — non-force یعنی
-    // فقط وقتی TTL گذشت سرچ تازه می‌شود + همیشه جدول خوانده می‌شود)
-    evSrvAutoTimer = setInterval(function() {
-        if (document.hidden) return;
-        if (typeof NET_STATE === 'undefined' || !NET_STATE.sb) return;
-        if (typeof ghEnabled === 'function' && ghEnabled()) return;
-        try { evServerAll(); } catch (e) {}
-    }, EVSRV_TTL);
-}
 function evApplyWantedFilters(rows) {
     let wanted = [], unwanted = [];
     try {
@@ -23687,11 +23534,7 @@ function netGroupsHtml() {
     h += '<div class="net-card"><h4>پیوستن با کد دعوت</h4>'
         + '<div class="net-field"><label>کد دعوت</label><input id="netJoinCode" style="direction:ltr;text-align:center;letter-spacing:2px;" placeholder="مثلاً K7M2PQ"></div>'
         + '<button class="net-btn" onclick="netJoinGroup()">🔑 پیوستن به گروه</button>'
-        + '<div class="net-empty" style="margin-top:6px;">سازندهٔ گروه کد ۶ حرفی را برایتان می‌فرستد؛ آن را این‌جا وارد و «🔑 پیوستن» را بزنید — گروه بلافاصله در صفحهٔ اصلی برنامه هم ساخته می‌شود.</div></div>'
-        + '<div class="net-card"><h4>🛟 بازیابی گروه‌ها با کد (چندتایی)</h4>'
-        + '<div class="net-field"><label>کد دعوت‌ها — هر خط یکی، یا با ویرگول جدا کنید</label><textarea id="netRecoverCodes" rows="3" style="direction:ltr;text-align:center;letter-spacing:1px;" placeholder="AWGXNF, MQZBFD, ..."></textarea></div>'
-        + '<button class="net-btn" onclick="netRecoverByCodes()">🛟 بازیابی همهٔ کدها</button>'
-        + '<div class="net-empty" style="margin-top:6px;">اگر عضویت گروهی روی سرور از دست رفته، با کد دعوتش دوباره عضو می‌شوید — عضویت تازه با هویت همین دستگاه گره می‌خورد و گروه برمی‌گردد. کدها در داشبورد: Table Editor ← net_groups.</div></div>';
+        + '<div class="net-empty" style="margin-top:6px;">سازندهٔ گروه کد ۶ حرفی را برایتان می‌فرستد؛ آن را این‌جا وارد و «🔑 پیوستن» را بزنید — گروه بلافاصله در صفحهٔ اصلی برنامه هم ساخته می‌شود.</div></div>';
     return h;
 }
 async function netLoadMembers() {
@@ -23746,21 +23589,11 @@ async function netCreateGroup() {
         return;
     }
     try {
-        // 🔧 v286.3: درج بدون .select() — با RLS سخت‌گیرانه، RETURNING گروهِ
-        // تازه (که هنوز عضوی ندارد) از policy انتخاب رد می‌شود و خطای
-        // «new row violates row-level security» می‌دهد. درج ساده → جوینِ
-        // سازنده با RPC → خواندن ردیف گروه که حالا مرئی است.
-        const ir = await NET_STATE.sb.from('net_groups').insert({ code: code, name: name, created_by: netMyUid() });
-        if (ir.error) {
-            const em = String((ir.error && ir.error.message) || ir.error);
-            throw new Error(em + (em.indexOf('row-level') >= 0 ? ' — ابتدا SQL v286.3 را در SQL Editor اجرا کنید' : ''));
-        }
+        const r = await NET_STATE.sb.from('net_groups').insert({ code: code, name: name, created_by: netMyUid() }).select();
+        if (r.error) throw new Error(r.error.message);
+        const g = r.data[0];
         const jr0 = await NET_STATE.sb.rpc('net_join', { p_code: code, p_local_uid: netMyUid(), p_name: NET_STATE.myName || 'کاربر' });
         if (jr0.error || !((jr0.data || {}).ok)) throw new Error('عضویت سازنده ثبت نشد');
-        const r = await NET_STATE.sb.from('net_groups').select('*').eq('code', code).limit(1);
-        if (r.error) throw new Error(r.error.message);
-        const g = (r.data || [])[0];
-        if (!g) throw new Error('گروه روی سرور ساخته شد ولی خوانده نشد');
         netSetActiveGroup({ id: g.id, code: g.code, name: g.name });
         await NET_subscribe();
         await netLoadMembers();
@@ -23769,29 +23602,6 @@ async function netCreateGroup() {
         netRenderTab();
         showToast('✅ گروه ساخته شد — کد دعوت: ' + code);
     } catch(e) { showToast('⚠️ ' + (e.message || e)); }
-}
-// 🔧 v286.4: بازیابی چندگروهی با کد دعوت — برای عضویت‌هایی که ردیفشان
-// روی سرور از بین رفته است؛ net_join دوباره می‌سازد و به هویت فعلی گره می‌زند.
-async function netRecoverByCodes() {
-    if (!NET_STATE.sb) { showToast('⚠️ ابتدا «تست و اتصال» را بزنید'); return; }
-    const ta = document.getElementById('netRecoverCodes');
-    const raw = ((ta && ta.value) || '').trim();
-    if (!raw) { showToast('⚠️ کد یا کدها را بچسبانید'); return; }
-    const codes = raw.split(/[\s,;،]+/).map(function(x) { return x.trim().toUpperCase(); }).filter(Boolean);
-    if (!codes.length) { showToast('⚠️ کد معتبری پیدا نشد'); return; }
-    let okN = 0; const fails = [];
-    for (let i = 0; i < codes.length; i++) {
-        const c = codes[i];
-        try {
-            const jr = await NET_STATE.sb.rpc('net_join', { p_code: c, p_local_uid: netMyUid(), p_name: NET_STATE.myName || 'کاربر' });
-            const d = (jr && jr.data) || {};
-            if (jr.error || !d.ok) { fails.push(c); continue; }
-            netEnsureGroupInMain({ id: d.id || c, code: c, name: d.name || ('گروه ' + c) }, !!d.creator);
-            okN++;
-        } catch (e) { fails.push(c); }
-    }
-    showToast('✅ بازیابی: ' + okN + ' گروه' + (fails.length ? (' — ناموفق: ' + fails.join('، ')) : ''));
-    if (okN) { try { await NET_subscribe(); } catch (e1) {} netLoadTasksAll(); netRenderTab(); }
 }
 async function netJoinGroup() {
     const inp = document.getElementById('netJoinCode');
@@ -24465,14 +24275,8 @@ async function netLoadTasksAll() {
         const gm = list[i];
         try {
             const gr0 = await NET_STATE.sb.from('net_groups').select('*').eq('code', gm.code).limit(1);
-            if (gr0.error) continue;   // 🔧 v286.2: خطای خواندن موقتی است — هرگز گروه را حذف نکن
-            let g = (gr0.data || [])[0];
-            if (!g) {   // 🔧 v286.2: اول جوین امنِ بی‌صدا (عضویتِ گره‌نخورده)، بعد تصمیم به حذف
-                try { await NET_STATE.sb.rpc('net_join', { p_code: gm.code, p_local_uid: netMyUid(), p_name: NET_STATE.myName || 'کاربر' }); } catch (e2) {}
-                const gr1 = await NET_STATE.sb.from('net_groups').select('*').eq('code', gm.code).limit(1);
-                g = (gr1.data || [])[0];
-            }
-            if (!g) { continue; }   // 🔧 v286.4: هرگز خودکار حذف نشود — فقط بی‌صدا رد شو؛ بازیابی با کد یا از بکاپ
+            const g = (gr0.data || [])[0];
+            if (!g) { netRemoveGroupEverywhere(gm.code, gm.name, 'گروه «' + gm.name + '» حذف شد'); continue; }
             const fresh = netMyGroups().find(function(x) { return x.code === gm.code; });
             if (fresh) { fresh.name = g.name || gm.name; fresh.isOwner = g.created_by === netMyUid(); netGroupsSave(netMyGroups()); }
             const r = await NET_STATE.sb.from('net_tasks').select('*').eq('group_id', g.id).order('created_at', { ascending: true });
@@ -25415,7 +25219,7 @@ async function netVoiceEnter() {
     if (ghEnabled()) return;
     if (NET_STATE.voice.in) return;
     if (!(await netEnsureConnected())) return;
-    if (!NET_STATE.ch) { showToast('⚠️ کانال گفتگوی زندهٔ گروه باز نشده — اتصال شبکه را چک کنید'); return; }
+    if (!NET_STATE.ch) return;
     NET_STATE.voice.in = true;
     NET_STATE.voice.mic = false;
     NET_STATE.voice.pcs = {};
@@ -25459,12 +25263,8 @@ async function netVoiceMicToggle() {
         NET_STATE.voice.mic = true;
         NET_STATE.voice.stream.getAudioTracks().forEach(function(t) { t.enabled = true; });
         // مذاکرهٔ دوباره با هر عضو حاضر — از این لحظه صدای من هم می‌رود
-        // 🔧 v286.6: اگر presence بی‌صدا حذف شده بود، members خالی است —
-        // دیگر دروغ «صدای شما به گروه می‌رسد» نمی‌گوییم
-        let _nm = 0;
-        Object.keys(NET_STATE.voice.members).forEach(function(uid) { netVoiceOfferTo(uid); _nm++; });
-        if (_nm === 0) showToast('⚠️ میک باز شد ولی هیچ حاضری دریافت نشد — کانال زندهٔ گروه خراب است: داشبورد → Realtime → «Private channels» روشن + اجرای فایل سرور v286.6');
-        else showToast('🎙 میکروفون باز شد — صدای شما به گروه می‌رسد');
+        Object.keys(NET_STATE.voice.members).forEach(function(uid) { netVoiceOfferTo(uid); });
+        showToast('🎙 میکروفون باز شد — صدای شما به گروه می‌رسد');
     } else {
         NET_STATE.voice.mic = false;
         if (NET_STATE.voice.stream) NET_STATE.voice.stream.getAudioTracks().forEach(function(t) { t.enabled = false; });
@@ -25631,11 +25431,7 @@ function netSigEnsureMine() {
         const c = NET_STATE.sb.channel(netSigChannelName(netMyUid()), { config: { private: true } });   // 🔧 v286
         c.on('broadcast', { event: 'call-signal' }, function(m) { const p = m && m.payload; if (p) NET_onCallSignal(p); });
         c.on('broadcast', { event: 'pv' }, function(m) { const p = m && m.payload; if (p) NET_onPv(p); });
-        // 🔧 v286.6: شکست کانال تماس/پیام خصوصی بی‌صدا نمی‌ماند
-        c.subscribe(function(status, err) {
-            if (status === 'SUBSCRIBED') { c._sigReady = true; }
-            else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') { netRealtimeFail('کانال تماس/پیام خصوصی', err); }
-        });
+        c.subscribe(function() {});
         NET_STATE.sig.mine = c;
     } catch(e) {}
 }
@@ -25653,11 +25449,10 @@ function netSigSendTo(uid, event, payload) {
         const doSend = function() {
             if (sent) return;
             sent = true; c._sigReady = true;
-            if (c._sigDead) { resolve(false); return; }   // 🔧 v286.6: کانال رد شده — ارسال بی‌فایده
             try { c.send({ type: 'broadcast', event: event, payload: payload }); resolve(true); } catch(e) { resolve(false); }
         };
         const t = setTimeout(doSend, 1500);   // حتی اگر SUBSCRIBED دیر آمد، بفرست
-        try { c.subscribe(function(status, err) { if (status === 'SUBSCRIBED') { clearTimeout(t); doSend(); } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') { c._sigDead = true; netRealtimeFail('ارسال سیگنال تماس', err); } }); }
+        try { c.subscribe(function(status) { if (status === 'SUBSCRIBED') { clearTimeout(t); doSend(); } }); }
         catch(e) { clearTimeout(t); doSend(); }
     });
 }
