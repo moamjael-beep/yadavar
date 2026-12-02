@@ -1,1 +1,1 @@
-v286.0-2026-11-29-secure-net
+v287.5-2026-12-02-pin-row-whitebox

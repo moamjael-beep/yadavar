@@ -620,65 +620,111 @@ body { padding-bottom: 30px; padding-top: 62px; /* 🔧 v151: فضا برای ه
 
 .item-details {
     display: none;
-    padding: 10px 0 30px 0;  /* extra bottom padding for pinned badge */
+    padding: 6px 0 24px 0;  /* extra bottom padding for pinned badge */
     border-top: 1px dashed rgba(255,255,255,0.3);
-    margin-top: 8px;
+    margin-top: 4px;
     font-size: 11.5px;
-    line-height: 1.9;
+    line-height: 1.5;
 }
 .item.expanded .item-details { display: block; }
-.item.expanded .item-text {
-    white-space: normal;
-    overflow: visible;
+/* 🔧 v287.3 (الزام کاربر): نمایش عادی تسک دست‌نخورده — هیچ تغییری در
+   حالت بسته. با باز شدن جزئیات، متن به بلوک مستقل task-text-box
+   (بین row و details) منتقل می‌شود (انتقال DOM در renderOneTask)؛
+   کادر متمایز فقط روی همان بلوک اعمال می‌شود — تمام‌عرض بالای
+   جزییات، حداقل ۵ خط. قوانین قدیمی expanded .item-text حذف شدند. */
+.task-text-box { display: none; }
+.item.expanded .task-text-box { display: block; width: 100%; }
+/* 🔧 v287.3 — ریشهٔ اصلی: .item خودش display:flex است، پس بچه‌هایش
+   (item-row / task-text-box / item-details) به‌صورت پیش‌فرض کنار هم
+   در یک ردیف افقی می‌افتادند (کادر متن سمت چپ، جزئیات سمت راست —
+   همان به‌هم‌ریختگی گزارش‌شده). در حالت expanded خود .item ستونی
+   (column) می‌شود: ردیف نشان‌ها بالا، کادر متن تمام‌عرض، جزئیات زیر آن. */
+.item.expanded {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
 }
-
-/* When expanded: rearrange to show full text with generous space,
-   and put remaining-time badge below text (not beside it) */
 .item.expanded .item-row {
     flex-direction: column;
     align-items: stretch;
     min-height: auto;
     padding: 4px 0 0 0;
 }
-/* When expanded, show the full task text in the item-row at the top
-   (multi-line, full-width). The duplicate `.text-box` inside
-   `.item-details` is REMOVED from the HTML so the text appears only
-   once — here, in the item-row. Re-enable text selection on the
-   expanded text so the user can copy it if needed. */
-.item.expanded .item-text {
+/* 🔧 v287.5 (الزام کاربر): «آیکن پین شدن تسک در سطر گذشت زمان بالا
+   بچسبد» — در حالت expanded، نشان «گذشت زمان» و آیکون پین در یک
+   سطر مشترک افقی بالای کادر متن چیده می‌شوند (راست‌چین): ابتدا به‌صورت
+   ستونی از row جدا می‌شوند و سپس پین به line باقی‌مانده می‌پیوندد. */
+.item.expanded .item-remaining {
+    align-self: flex-start;       /* بعداً با JS جمع می‌شود به line پین */
+}
+/* 🔧 v287.1 → v287.3 (الزام کاربر): کادر متمایز متن تسک در بالای جزئیات —
+   عرض کامل جزییات و ارتفاع حداقل ۵ خط. 🔧 v287.3: کادر فقط روی متنِ
+   منتقل‌شده به .task-text-box (وقتی expanded است) اعمال می‌شود؛ در حالت
+   بسته هیچ اثری ندارد. کلیدها در زیر آن تا پایین صفحه. */
+.item.expanded .task-text-box .item-text {
+    /* 🔧 v287.5 (الزام کاربر): «رنگ پس زمینه آن سفید باشد» — پس‌زمینهٔ
+       کادر متنِ تسک سفید و متن تیره (کنتراست بالا)؛ حاشیه/ accents آبی
+       حفظ شد. «حداقل ۷ سطر … حتی اگر متن یک سطر است» — min-height
+       = ۷×line-height + پدینگ عمودی (box-sizing: border-box است). */
+    background: #ffffff;
+    border: 1.5px solid rgba(10,126,164,0.55);
+    border-right: 4px solid #0a7ea4;
+    border-radius: 10px;
+    padding: 8px 10px;
+    margin: 2px 0 6px 0;
+    min-height: calc(7 * 1.45em + 16px);
+    line-height: 1.45;
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+    font-size: 13px;
+    font-weight: 700;
+    color: #1c2b36;   /* متن تیره روی زمینهٔ سفید */
+    /* 🔧 v287.5: پایهٔ .item-text برای حالتِ بسته nowrap+ellipsis است؛
+       در کادر سفیدِ بلند باید بشکند و چندخطی شود. */
     white-space: normal;
     overflow: visible;
-    text-overflow: clip;
-    line-height: 1.8;
-    padding: 4px 0 12px 0;
-    font-size: 13.5px;  /* 🔧 ریزتر شد (از 14.5px به 13.5px) */
-    font-weight: 600;
-    min-height: 3em;
-    /* Allow text selection on the expanded text (for copy/paste) */
+    box-shadow: 0 2px 6px rgba(0,0,0,0.15);
+    word-wrap: break-word;
+    overflow-wrap: break-word;
     -webkit-user-select: text;
-    -moz-user-select: text;
-    -ms-user-select: text;
     user-select: text;
 }
 .item.expanded .item-remaining {
-    /* Pin to bottom-right corner of the task box, fixed position */
-    position: absolute;
-    bottom: 8px;
-    right: 14px;
+    /* 🔧 v287.3: badge زمان باقی‌مانده در row ستونی (expanded) — زیر
+       نشان‌ها/تگ‌ها، بالای کادر متن؛ با کادر متمایز هماهنگ.
+       🔧 v287.5 (الزام کاربر): «آیکن پین شدن تسک در سطر گذشت زمان
+       بالا بچسبد» — در حالت expanded، پین و این نشان در یک سطر مشترک
+       می‌نشینند: JS (پایین renderOneTask) هر دو را در یک .top-line
+       کنار هم می‌گذارد؛ این استایلِ خودِ badge باقی می‌ماند. */
+    position: static;
+    display: inline-block;
     font-size: 11px;
-    padding: 3px 10px;
+    padding: 4px 12px;
     font-weight: 700;
-    background: rgba(0,0,0,0.25);
+    background: rgba(0,0,0,0.30);
+    border-radius: 8px;
+    margin: 4px 0 0 0;
+    max-width: 100%;
     z-index: 5;
+}
+/* 🔧 v287.5: سطر مشترک «گذشت زمان + پین» بالای کادر متن (RTL). */
+.item.expanded .top-line {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;   /* RTL: از راست شروع می‌شود */
+    gap: 8px;
+    margin: 4px 0 0 0;
+    flex-wrap: wrap;
 }
 
 /* Deadline box: distinct dark blue background with yellow text */
 .deadline-box {
     background: #0D47A1;
     color: #FFC107;
-    padding: 8px 10px;
+    padding: 4px 8px;
     border-radius: 8px;
-    margin: 6px 0;
+    margin: 3px 0;
     border-right: 3px solid #FFC107;
 }
 .deadline-box .detail-label {
@@ -690,9 +736,23 @@ body { padding-bottom: 30px; padding-top: 62px; /* 🔧 v151: فضا برای ه
     font-weight: 600;
 }
 .deadline-box .detail-row {
-    margin: 2px 0;
+    margin: 1px 0;
 }
 
+/* 🔧 v287.4 (الزام کاربر): «ریزتر کن از فضاها استفاده کن … تا همهٔ جزئیات
+   در یک نگاه موبایل بدون اسکرول» — ردیف‌های جزئیات به‌جای هر-ردیف-یک-خط،
+   در گرید دوستونهٔ فشرده چیده می‌شوند (label:value جفتی). ارتفاع نصف می‌شود. */
+.item.expanded .item-details .deadline-box .detail-row,
+.item.expanded .item-details .detail-row { display: block; }
+.item-details .details-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 10px;
+    row-gap: 1px;
+    direction: rtl;
+}
+.item-details .details-grid .detail-row { display: flex; justify-content: space-between; gap: 6px; min-width: 0; }
+.item-details .details-grid .detail-row .detail-value { text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 62%; }
 .detail-row { display: flex; justify-content: space-between; gap: 10px; }
 .detail-label { opacity: 0.85; }
 .detail-value { font-weight: 600; }
@@ -715,29 +775,45 @@ body { padding-bottom: 30px; padding-top: 62px; /* 🔧 v151: فضا برای ه
 }
 
 .item-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    margin-top: 14px;
-    margin-bottom: 10px;
-    justify-content: center;
+    /* 🔧 v287.1 (الزام کاربر): کلیدها به شکل زیبا و مرتب در زیر کادر متن
+       تا پایین صفحهٔ جزییات. گرید ۲ ستونه (در موبایل ۱ ستون) با فاصلهٔ یکنواخت.
+       🔧 v287.4 (الزام کاربر): «کلیدها را هر دو کلید در یک خط مشترک تا همهٔ
+       جزییات در یک نگاه موبایل بدون اسکرول» — همیشه ۲ ستونه (حتی موبایل)،
+       فاصله و ارتفاع کلیدها ریزتر؛ «انصراف» هم در همان گرید می‌ماند (عرض
+       ستون) نه تمام‌عرض. */
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+    margin-top: 8px;
+    margin-bottom: 6px;
+    padding: 0 2px;
+}
+/* 🔧 v287.4: قاعدهٔ تک‌ستونه در موبایل حذف شد — الزام کاربر:
+   «کلیدها هر دو در یک خط مشترک» — گرید ۲ ستونه در همهٔ عرض‌ها. */
+/* 🔧 v287.1: دکمهٔ بستن/انصراف — 🔧 v287.4: دیگر تمام‌عرض نیست؛ همان
+   گرید ۲ ستونه با بقیهٔ کلیدها مشترک است تا همه در یک نگاه جا شوند. */
+.item-actions .action-btn[data-action="close-details"],
+.item-actions .action-btn.secondary {
+    grid-column: auto;
+    background: rgba(255,255,255,0.12);
 }
 .action-btn {
     flex: 1 1 0;  /* buttons share the row equally, wrapping on small screens */
     background: rgba(255,255,255,0.2);
     border: none;
     color: inherit;
-    padding: 14px 6px;
+    /* 🔧 v287.4: padding/font ریزتر — کلید لمس‌پذیر می‌ماند (≥40px ارتفاع) */
+    padding: 10px 4px;
     border-radius: 10px;
-    font-size: 13px;
+    font-size: 12px;
     font-family: inherit;
     font-weight: 700;
     cursor: pointer;
     white-space: nowrap;
     text-align: center;
     overflow: visible;
-    line-height: 1.2;
-    min-height: 48px;
+    line-height: 1.15;
+    min-height: 40px;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -747,14 +823,8 @@ body { padding-bottom: 30px; padding-top: 62px; /* 🔧 v151: فضا برای ه
 .action-btn.secondary { background: rgba(0,0,0,0.18); font-size: 12px; }
 .action-btn:active { transform: scale(0.95); }
 
-/* On very small screens, buttons wrap to 2 per row */
-@media (max-width: 480px) {
-    .action-btn {
-        flex: 0 0 calc(50% - 4px);
-        font-size: 12px;
-        padding: 12px 4px;
-    }
-}
+/* 🔧 v287.4: override قدیمی 480px حذف — همان قواعد پایهٔ فشردهٔ v287.4
+   (grid 2-col + padding 10px + font 12px) در همهٔ عرض‌ها اعمال می‌شود. */
 
 /* Drag-and-drop reordering (SortableJS) - smooth, soap-like sliding */
 .sortable-ghost {
@@ -2138,7 +2208,9 @@ body { padding-bottom: 30px; padding-top: 62px; /* 🔧 v151: فضا برای ه
     .item-remaining { font-size: 12px; padding: 4px 10px; }
     .modal { max-width: 560px; }
     .calendar-modal { max-width: 560px; }
-    .action-btn { font-size: 15px; padding: 16px 12px; }
+    /* 🔧 v287.4: روی دسکتاپ فاصله فقط کمی بزرگ‌تر می‌ماند؛ چیدمان فشردهٔ
+       موبایل (۲ کلید در هر خط) همه‌جا یکسان است. */
+    .action-btn { font-size: 13px; padding: 12px 8px; }
 }
 
 /* large desktops */
@@ -2989,7 +3061,13 @@ body { padding-bottom: 30px; padding-top: 62px; /* 🔧 v151: فضا برای ه
     box-sizing: border-box;
     flex-shrink: 0;
 }
-.group-selector-row { margin-top: 4px; }
+/* 🔧 v287.5: در حالت expanded پین هم در همان سطر «گذشت زمان» می‌نشیند —
+   اندازه‌اش همان ۲۶px می‌ماند (در سطرِ عادیِ بسته تغییری ندارد). */
+.item.expanded .task-pin-btn { margin: 0; align-self: auto; }
+/* 🔧 v287.5: ردیف «گروه + زیرگروه» — دو select در یک سطر؛ wrap مجاز برای
+   صفحه‌های خیلی باریک (هر select flex می‌گیرد و کوچک می‌شود نه بیرون‌زدن). */
+.group-selector-row { margin-top: 4px; flex-wrap: wrap; }
+.group-selector-row .group-selector { flex: 1 1 120px; min-width: 0; max-width: 62%; }
 .group-selector {
     padding: 6px 10px;
     border: 2px solid rgba(255,255,255,0.4);
@@ -8886,7 +8964,7 @@ body.locked .header-actions button {
 //   قانون صفر: جریان WebRTC/سیگنالینگ دست نخورد؛ فقط نمایش، نوتیف و
 //      محل scrim تغییر کرد — پروب ۳۰/۳۰ + رگرسیون کامل سبز.
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v286.0-2026-11-29-secure-net';
+const APP_VERSION = 'v287.5-2026-12-02-pin-row-whitebox';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -15253,6 +15331,12 @@ function renderTasksView(groupId) {
         if (item.cancelled == true) { const m = document.createElement('div'); m.className='item-done-mark'; m.textContent='✕'; m.style.color='#E53935'; row.appendChild(m); }
         if (item.suspended == true) { const m = document.createElement('div'); m.className='item-done-mark'; m.textContent='⏸'; m.style.color='#FFB74D'; row.appendChild(m); }
         const textEl = document.createElement('div'); textEl.className='item-text'; textEl.textContent=item.text; row.appendChild(textEl);
+        // 🔧 v287.3 (الزام کاربر): در حالت عادی (بسته) هیچ تغییری نیست —
+        // textEl داخل row می‌ماند (تک‌خطی + ellipsis، مثل قبل). فقط وقتی
+        // جزئیات باز شود (expanded)، textEl با JS از row برداشته و به
+        // بلوک مستقل task-text-box (بین row و details) منتقل می‌شود تا
+        // کادرش تمام‌عرض بالای جزییات باشد. با بستن، متن به row برمی‌گردد.
+        const textBox = document.createElement('div'); textBox.className='task-text-box';
         // 🔧 BA-236: عناصر شبکه روی تسک‌های همگام‌شده از پنل شبکه
         // 🔧 Q (v264): تگ شبکه بدون آیکون 🛰️ — «👤 نام مسئول» کافی است؛
         // تسک شبکه‌ایِ بدون مسئول فقط «🏷️ شبکه» می‌گیرد.
@@ -15284,11 +15368,14 @@ function renderTasksView(groupId) {
             }
         }
         const remEl = document.createElement('div'); remEl.className='item-remaining'; remEl.textContent=toPersianDigits(formatRemaining(item.deadline, item.done, item.cancelled, item.suspended)); row.appendChild(remEl);
-        // 🔧 آیکون پین — سمت چپ (در RTL، آخرین عنصر در row)
-        // کم‌رنگ وقتی پین نیست، پررنگ (با چرخش) وقتی پین شده
+        // 🔧 آیکون پین — در حالت بسته: آخر ردیف (سمت چپ در RTL)، بعد از
+        // «گذشت زمان». در حالت expanded (v287.5): JS پایین همین تابع هر دو
+        // (remEl و pinBtn) را به یک سطر مشترک .top-line داخل کادر متن
+        // منتقل می‌کند تا «آیکن پین در سطر گذشت زمان بالا» بچسبد.
         // 🔧 v283.0: رویداد سروری — کلید پین ندارد (فقط‌خواندنی)
+        let pinBtn = null;
         if (!isServerEvTask(item)) {
-            const pinBtn = document.createElement('button');
+            pinBtn = document.createElement('button');
             pinBtn.className = 'task-pin-btn' + (item.pinned ? ' pinned' : '') + (item.urgent == true ? ' urgent' : '');
             pinBtn.title = item.pinned ? 'حذف پین' : 'پین کردن';
             pinBtn.textContent = '📌';
@@ -15315,27 +15402,51 @@ function renderTasksView(groupId) {
         // برای رویداد سروری هم رندر می‌شود (فقط ردیف «📡 منبع» بالای آن می‌آید و
         // ردیف «انجام شد» وضعیت خودکار ۱۲ساعته را نشان می‌دهد)؛ قفلِ کنترل‌ها
         // بعد از appendChild انجام می‌شود (پایین) + گاردهای toast در توابع تغییر.
+        // 🔧 v287.4 (الزام کاربر): «ریزتر کن … تا همهٔ جزئیات در یک نگاه
+        // موبایل بدون اسکرول» — ردیف‌های متنی جزئیات در wrapper دوستونهٔ
+        // details-grid چیده می‌شوند (هر سلول یک label:value)؛ ارتفاع نصف.
+        // deadline-box (کادر سررسید) دو ردیفش درون خودش ستونی فشرده می‌ماند.
+        const _dgRows = [];
+        if (_sv) _dgRows.push('<div class="detail-row"><span class="detail-label">📡 منبع:</span><span class="detail-value">رویداد سروری</span></div>');
+        _dgRows.push('<div class="detail-row"><span class="detail-label">ساخته شد:</span><span class="detail-value">' + toPersianDigits(toJalaliFull(item.createdAt)) + '</span></div>');
+        _dgRows.push('<div class="detail-row"><span class="detail-label">انجام شد:</span><span class="detail-value">' + (item.completedAt ? toPersianDigits(toJalaliFull(item.completedAt)) : (_sv && evTaskAutoDone(item) ? 'خودکار' : 'هنوز نه')) + '</span></div>');
+        if (item.completedAt) _dgRows.push('<div class="detail-row"><span class="detail-label">روز انجام:</span><span class="detail-value">' + toJalaliLong(item.completedAt) + '</span></div>');
+        const _dgAssigneeRow = (() => { const _ng = getGroupById(item.groupId || ''); const _code = _ng && _ng.netCode; if (_code && (item.netId || item.netAssigneeId)) { const _members = netAssigneeMembersFor(_code); if (item.netAssignee && !_members.length) { return '<div class="detail-row"><span class="detail-label">📤 مسئول:</span><span class="detail-value">' + escapeHtml(item.netAssignee) + '</span></div>'; } } return ''; })();
+        if (_dgAssigneeRow) _dgRows.push(_dgAssigneeRow);
         details.innerHTML = `
-            ${_sv ? '<div class="detail-row"><span class="detail-label">📡 منبع:</span><span class="detail-value">رویداد سروری — ساختهٔ تابع ev-sync برای همهٔ اعضا</span></div>' : ''}
-            <div class="detail-row"><span class="detail-label">ساخته شد:</span><span class="detail-value">${toPersianDigits(toJalaliFull(item.createdAt))}</span></div>
+            <div class="details-grid">${_dgRows.join('')}</div>
             <div class="deadline-box"><div class="detail-row"><span class="detail-label">سررسید:</span><span class="detail-value">${toPersianDigits(toJalaliFull(item.deadline))}</span></div><div class="detail-row"><span class="detail-label">روز سررسید:</span><span class="detail-value">${toJalaliLong(item.deadline)}</span></div></div>
-            <div class="detail-row"><span class="detail-label">انجام شد:</span><span class="detail-value">${item.completedAt ? toPersianDigits(toJalaliFull(item.completedAt)) : (_sv && evTaskAutoDone(item) ? 'بله — خودکار (۱۲ ساعت بعد از پخش)' : 'هنوز انجام نشده')}</span></div>
-            ${item.completedAt ? `<div class="detail-row"><span class="detail-label">روز انجام:</span><span class="detail-value">${toJalaliLong(item.completedAt)}</span></div>` : ''}
-            <div class="detail-row group-selector-row"><span class="detail-label">گروه:</span><select class="group-selector" onchange="changeTaskGroup('${item.id}', this.value)">${groupOpts}</select></div>
-            ${taskSubgroupSelectorHtml(item)}
+            <div class="detail-row group-selector-row"><span class="detail-label">گروه:</span><select class="group-selector" onchange="changeTaskGroup('${item.id}', this.value)">${groupOpts}</select>${taskSubgroupSelectorHtml(item) ? ' <span class="detail-label">🗂 زیرگروه:</span>' + taskSubgroupSelectorHtml(item) : ''}</div>
             ${(() => { const _ng = getGroupById(item.groupId || ''); const _code = _ng && _ng.netCode; if (_code && (item.netId || item.netAssigneeId)) { const _members = netAssigneeMembersFor(_code); const _isCreator = item.netOwnerId === netMyUid() || item.netOwner === NET_STATE.myName; const _isAssignee = (item.netAssigneeId || '') === netMyUid(); if (_members.length) { /* 🔧 R (v265): ویرایش مسئول برای «تمام» تسک‌های شبکه‌ای — الزام کاربر */ const _cur = item.netAssigneeId || ''; const _inList = _cur && _members.some(m => m.user_id === _cur); const _opts = (!_cur ? '<option value="" selected>— انتخاب عضو —</option>' : '') + _members.map(m => '<option value="' + escA(m.user_id) + '"' + (m.user_id === _cur ? ' selected' : '') + '>' + escapeHtml(m.display_name) + (m.user_id === netMyUid() ? ' (من)' : '') + '</option>').join('') + ((_cur && !_inList) ? '<option value="' + escA(_cur) + '" selected>' + escapeHtml(item.netAssignee || 'عضو') + '</option>' : ''); return '<div class="detail-row"><span class="detail-label">📤 مسئول انجام:</span><select class="group-selector" data-tid="' + escA(item.id) + '" onchange="if(this.value) netChangeAssignee(this.getAttribute(\'data-tid\'), this.value)">' + _opts + '</select></div>'; } if (item.netAssignee) { return '<div class="detail-row"><span class="detail-label">📤 مسئول انجام:</span><span class="detail-value">' + escapeHtml(item.netAssignee) + '</span></div>'; } } return ''; })()}
-            <div class="detail-row urgent-toggle-row"><span class="detail-label">🚨 فوری:</span><label class="urgent-checkbox-label"><input type="checkbox" class="urgent-checkbox" ${item.urgent ? 'checked' : ''} onchange="toggleTaskUrgent('${item.id}')"> <span>این تسک در گروه «کارهای فوری» نمایش داده شود</span></label></div>
+            <div class="detail-row urgent-toggle-row"><span class="detail-label">🚨 فوری:</span><label class="urgent-checkbox-label"><input type="checkbox" class="urgent-checkbox" ${item.urgent ? 'checked' : ''} onchange="toggleTaskUrgent('${item.id}')"> <span>در گروه «فوری» نمایش</span></label></div>
             ${(() => { const tc = item.contactId ? getContactById(item.contactId) : null; return `<div class="detail-row detail-contact-row"><span class="detail-label">👤 شخص:</span><span class="detail-value">${tc ? escapeHtml(tc.name) + (tc.company ? ' — ' + escapeHtml(tc.company) : '') + (tc.primaryPhone ? ' • ' + escapeHtml(tc.primaryPhone) : '') : 'بدون شخص'}</span><button class="detail-contact-edit-btn" onclick="event.stopPropagation(); changeTaskContact('${item.id}')" title="${tc ? 'ویرایش/تغییر شخص' : 'افزودن شخص'}">✏️</button></div>`; })()}
             <div class="item-actions">${
                 // 🔧 v133: دکمه‌ها بسته به حالت تسک متفاوت‌اند
                 item.cancelled == true
-                    ? '<button class="action-btn" data-action="restore-cancelled">↩ بازگردانی به فعال</button><button class="action-btn" data-action="edit">✏️ ویرایش</button><button class="action-btn danger" data-action="delete">🗑 حذف</button><button class="action-btn secondary" data-action="close-details">✕ انصراف</button>'
+                    ? '<button class="action-btn" data-action="restore-cancelled">↩ بازگردانی</button><button class="action-btn" data-action="edit">✏️ ویرایش</button><button class="action-btn danger" data-action="delete">🗑 حذف</button><button class="action-btn secondary" data-action="close-details">✕ انصراف</button>'
                     : item.suspended == true
-                    ? '<button class="action-btn" data-action="restore-suspended">↩ بازگردانی به فعال</button><button class="action-btn" data-action="edit">✏️ ویرایش</button><button class="action-btn" data-action="toggle">✓ انجام شد</button><button class="action-btn danger" data-action="delete">🗑 حذف</button><button class="action-btn secondary" data-action="close-details">✕ انصراف</button>'
-                    : '<button class="action-btn" data-action="edit">✏️ ویرایش</button><button class="action-btn" data-action="suspend">⏸ معلق شد</button><button class="action-btn" data-action="cancel-task">❌ لغو شد</button><button class="action-btn" data-action="toggle">' + (item.done ? '↩ بازگردانی' : '✓ انجام شد') + '</button><button class="action-btn danger" data-action="delete">🗑 حذف</button><button class="action-btn secondary" data-action="close-details">✕ انصراف</button>'
+                    ? '<button class="action-btn" data-action="restore-suspended">↩ بازگردانی</button><button class="action-btn" data-action="edit">✏️ ویرایش</button><button class="action-btn" data-action="toggle">✓ انجام شد</button><button class="action-btn danger" data-action="delete">🗑 حذف</button><button class="action-btn secondary" data-action="close-details">✕ انصراف</button>'
+                    : '<button class="action-btn" data-action="edit">✏️ ویرایش</button><button class="action-btn" data-action="suspend">⏸ معلق</button><button class="action-btn" data-action="cancel-task">❌ لغو</button><button class="action-btn" data-action="toggle">' + (item.done ? '↩ بازگردانی' : '✓ انجام شد') + '</button><button class="action-btn danger" data-action="delete">🗑 حذف</button><button class="action-btn secondary" data-action="close-details">✕ انصراف</button>'
             }</div>
         `;
         div.appendChild(row);
+        // 🔧 v287.3 (الزام کاربر): کادر متن متمایز — «بین row و details»،
+        // یعنی بالای جزئیات. در حالت عادی (بسته) این بلوک display:none
+        // است و متن داخل row می‌ماند (تک‌خطی + ellipsis، مثل همیشه).
+        // اگر همین تسک باز است، متن از row به این کادر منتقل می‌شود.
+        // 🔧 v287.5 (الزام کاربر): «آیکن پین شدن تسک در سطر گذشت زمان
+        // بالا بچسبد» — در حالت expanded، نشان «گذشت زمان» و آیکون پین
+        // از row جدا و در یک سطر مشترک .top-line (داخل task-text-box،
+        // بالای کادر سفید متن) کنار هم قرار می‌گیرند. با بستن، هر دو
+        // به جای خودشان در row برمی‌گردند.
+        if (expandedId === item.id) {
+            const topLine = document.createElement('div'); topLine.className = 'top-line';
+            topLine.appendChild(remEl);
+            if (pinBtn) topLine.appendChild(pinBtn);
+            textBox.appendChild(topLine);
+            textBox.appendChild(textEl);
+        }
+        div.appendChild(textBox);
         div.appendChild(details);
         if (_sv) {
             // 🔧 v283.2: قفل کنترل‌ها — کاربر فقط می‌بیند و فقط می‌تواند ببندد
@@ -15534,6 +15645,9 @@ function closeNetAssigneePick() {
 // 🔧 N-3 (v261): سلکتور زیرگروه در جزئیات تسک — فقط وقتی گروه زیرگروه دارد
 // یا تسک زیرگروهی دارد که الان حذف شده (برای نمایش وضعیت فعلی)
 function taskSubgroupSelectorHtml(item) {
+    // 🔧 v287.5 (الزام کاربر): «زیرگروه در سطر گروه قرار گیرد» — این تابع
+    // دیگر ردیف مستقل برنمی‌گرداند؛ فقط خودِ select زیرگروه را برمی‌گرداند تا
+    // در همان سطرِ «گروه» کنار select گروه قرار بگیرد (بدون سطر خالی اضافی).
     const gid = item.groupId || 'all';
     const subs = groupSubgroups(gid);
     const cur = item.subgroupId || '';
@@ -15541,7 +15655,7 @@ function taskSubgroupSelectorHtml(item) {
     const opts = '<option value=""' + (!cur ? ' selected' : '') + '>— بدون زیرگروه (ریشه) —</option>'
         + subs.map(s => '<option value="' + escA(s.id) + '"' + (s.id === cur ? ' selected' : '') + '>' + escapeHtml(s.name) + '</option>').join('');
     const extra = (cur && !subgroupById(gid, cur)) ? '<option value="' + escA(cur) + '" selected>' + escapeHtml('زیرگروه حذف‌شده') + '</option>' : '';
-    return '<div class="detail-row"><span class="detail-label">🗂 زیرگروه:</span><select class="group-selector" onchange="changeTaskSubgroup(\'' + escA(item.id) + '\', this.value)">' + opts + extra + '</select></div>';
+    return '<select class="group-selector" onchange="changeTaskSubgroup(\'' + escA(item.id) + '\', this.value)">' + opts + extra + '</select>';
 }
 
 function escapeHtml(text) { const d = document.createElement('div'); d.textContent = text; return d.innerHTML; }
@@ -20918,6 +21032,9 @@ function NET_leaveChannel() {
         try { NET_STATE.ch.untrack(); NET_STATE.sb.removeChannel(NET_STATE.ch); } catch(e) {}
     }
     NET_STATE.ch = null;
+    // 🔧 v287: تمیزکردن فوری نقشهٔ حاضرین — تا sync بعدی، کاربر خودش را
+    // در گروه قدیمی «آنلاین» نمی‌بیند و لیست با گروه جدید قاطی نمی‌شود.
+    NET_STATE.online = {};
 }
 function NET_broadcast(event, payload) {
     if (NET_STATE.ch) {
@@ -21080,11 +21197,15 @@ function NET_subscribe() {
     ch.on('broadcast', { event: 'voice-here' }, function(m) {
         const p = m && m.payload;
         if (!p || !p.uid || p.uid === netMyUid()) return;
-        if (!NET_STATE.voice.members[p.uid]) {
-            NET_STATE.voice.members[p.uid] = { name: p.name || 'کاربر', mic: !!p.mic };
-            netRenderChatHeader();
-            if (NET_STATE.voice.in && netMyUid() < p.uid) netVoiceOfferTo(p.uid);
-        }
+        // 🔧 v287.3: قبلاً اگر voice-join/presence عضو را از قبل در members
+        // ثبت کرده بود، این بلوک بی‌اثر می‌شد و مذاکره شروع نمی‌شد. حالا:
+        // عضو همیشه به‌روز می‌شود؛ اگر من در جلسه‌ام و (uid من کوچک‌تر
+        // است یا من میک‌دارم/تازه‌وارد است) offer می‌رود.
+        const _had = !!NET_STATE.voice.members[p.uid];
+        if (!_had) NET_STATE.voice.members[p.uid] = { name: p.name || 'کاربر', mic: !!p.mic };
+        else { NET_STATE.voice.members[p.uid].mic = (p.mic === undefined) ? NET_STATE.voice.members[p.uid].mic : !!p.mic; }
+        netRenderChatHeader();
+        if (NET_STATE.voice.in && (netMyUid() < p.uid || NET_STATE.voice.mic)) netVoiceOfferTo(p.uid);
     });
     ch.on('broadcast', { event: 'voice-leave' }, function(m) {
         const p = m && m.payload;
@@ -21126,6 +21247,20 @@ function NET_subscribe() {
         // 🔧 v283.8: کد گروه هم پاس داده می‌شود (استثنای EVSRV)
         netPresenceDiffs(NET_STATE.online, map, g.code);
         NET_STATE.online = map;
+        // 🔧 v287.3: حضورسمک‌های جلسهٔ صوتی (lis=true) که هنوز PC ندارند →
+        // عضوِ میک‌دار مذاکره را با آنها شروع می‌کند؛ و تازه-واردِ lis هم ثبت
+        // می‌شود (uid کوچک‌تر offer می‌دهد یا من میک‌دارم).
+        if (NET_STATE.voice.in) {
+            Object.keys(map).forEach(function(uid) {
+                if (uid === netMyUid() || !map[uid].lis) return;
+                if (!NET_STATE.voice.members[uid]) {
+                    NET_STATE.voice.members[uid] = { name: map[uid].name || 'کاربر', mic: !!map[uid].mic };
+                    if (netMyUid() < uid || NET_STATE.voice.mic) netVoiceOfferTo(uid);
+                } else if (map[uid].mic && NET_STATE.voice.mic && !NET_STATE.voice.pcs[uid]) {
+                    netVoiceOfferTo(uid);
+                }
+            });
+        }
         if (document.getElementById('netChatHeader')) netRenderChatHeader();
         const ov = document.getElementById('netOverlay');
         if (NET_STATE.tab === 'groups' && ov && ov.classList.contains('active')) netRenderMembersList();
@@ -21190,6 +21325,14 @@ function netEnsureSideChannels() {
             const p = msg && msg.payload;
             if (!p || !p.code) return;
             netAfterGroupRenamed(p.code, p.name || '');
+        });
+        // 🔧 v287: گوش‌دادن به call-signal در کانال‌های جانبی هم — تا تماس ۱:۱
+        // و signaling صدای گروهی وقتی گیرنده در گروه دیگری فعال است هم برسد.
+        // (قبلاً فقط کانال گروه فعال و کانال net-sig- این رویداد را گوش می‌دادند،
+        //  که اگر دو طرف در گروه‌های فعال متفاوت باشند، signaling گم می‌شد.)
+        c.on('broadcast', { event: 'call-signal' }, function(m) {
+            const p = m && m.payload;
+            if (p) NET_onCallSignal(p);
         });
         // 🔧 v283.8 — رفع «یک نفر دیگر آنلاین شد پخش این صدا انجام نشد»:
         // کانال‌های جانبی از قدیم فقط broadcast داشتند — نه presence sync و نه
@@ -23554,7 +23697,9 @@ function netRenderMembersList() {
     if (!NET_STATE.members.length) { el.innerHTML = '<div class="net-empty">هنوز عضوی نیست</div>'; return; }
     const ghMode = ghEnabled();
     el.innerHTML = NET_STATE.members.map(function(m) {
-        const on = !!NET_STATE.online[m.user_id];
+        // 🔧 v287: حضور یکپارچه (فعال + side) تا عضوی که در گروه دیگری
+        // آنلاین است هم درست نشان داده شود.
+        const on = !!netUnifiedPresence()[m.user_id];
         const self = (m.user_id === me);
         const badge = ghMode ? '' : '<span class="' + (on ? 'net-online' : 'net-offline') + '">' + (on ? 'آنلاین' : 'آفلاین') + '</span>';
         const call = (ghMode || self) ? '' : '<button class="net-btn small" onclick="netCallMember(\'' + escA(m.user_id) + '\', \'' + escA(m.display_name) + '\')">📞 تماس</button>';
@@ -25088,11 +25233,40 @@ function netToggleStayChat() {
     netRenderChatHeader();
     showToast(netStayChat() ? '🚪 ترک چت فعال شد — با خروج از چت، صدا و نوتیف ادامه می‌یابد' : '🚪 ترک چت غیرفعال شد — با خروج از چت فقط نوتیف می‌آید و صدا قطع می‌شود');
 }
+// 🔧 v287: نقشهٔ یکپارچهٔ حضور — کانال فعال + همهٔ کانال‌های side را ادغام
+// می‌کند. اگر یک uid در چند کانال حضور داشته باشد، نسخه‌ای که lis=true است
+// اولویت دارد (چون یعنی واقعاً در یک چت صوتی است).
+function netUnifiedPresence() {
+    const out = {};
+    function merge(map) {
+        if (!map) return;
+        Object.keys(map).forEach(function(uid) {
+            const o = map[uid] || {};
+            const cur = out[uid];
+            if (!cur) {
+                out[uid] = { name: o.name || 'کاربر', mic: !!o.mic, lis: !!o.lis };
+            } else {
+                // اولویت lis=true
+                if (o.lis && !cur.lis) { cur.lis = true; cur.mic = cur.mic || !!o.mic; }
+                if (o.mic) cur.mic = true;
+                if (!cur.name || cur.name === 'کاربر') cur.name = o.name || cur.name;
+            }
+        });
+    }
+    merge(NET_STATE.online || {});
+    Object.keys(NET_STATE.sideOnline || {}).forEach(function(code) {
+        merge(NET_STATE.sideOnline[code]);
+    });
+    return out;
+}
+
 // BA-233: نوار حضور بالای چت — اسامی آنلاین‌ها + نشان میکروفون باز
 function netRenderChatHeader() {
     const el = document.getElementById('netChatHeader');
     if (!el) return;
-    const on = NET_STATE.online || {};
+    // 🔧 v287: نقشهٔ یکپارچهٔ حضور — فعال + همهٔ کانال‌های side. این رفعِ
+    // «حاضرین غلط» است: عضوی که در گروه دیگری آنلاین است هم دیده می‌شود.
+    const on = netUnifiedPresence();
     // 🔧 N-4 (v261): فقط حاضران واقعی — عضوی که در چت نیست، با «ترک چت»
     // غیرفعال از جلسه خارج شده، یا صدای صحبت‌کنندگان را نمی‌شنود
     // (voice.in=false → lis=false) از فهرست حذف می‌شود.
@@ -25141,11 +25315,49 @@ function netVoiceNewPC(peerUid) {
     };
     pc.ontrack = function(ev) {
         const a = netVoiceEnsureAudio(peerUid);
-        if (ev.streams && ev.streams[0]) { try { a.srcObject = ev.streams[0]; if (a.play) a.play(); } catch(e) {} }
+        // 🔧 v287.3 — ریشهٔ «صدا شنیده نمی‌شود»: play() در iOS/کروم Promise
+        // برمی‌گرداند که با سیاست autoplay Reject می‌شد → خطای unhandled و
+        // قطع پخش. حالا: srcObject ست، play با catch، و اگر reject شد با
+        // unlock صوتی (سیلانس کوتاه) دوباره تلاش می‌شود.
+        if (ev.streams && ev.streams[0]) {
+            try { a.srcObject = ev.streams[0]; } catch(e) {}
+            try {
+                const p = a.play();
+                if (p && p.catch) p.catch(function() {
+                    // تلاش دوباره پس از unlock: یک element صامت پخش می‌شود تا
+                    // مسیر صدا در این تعامل کاربر باز شود
+                    try {
+                        const u = document.createElement('audio');
+                        u.src = 'data:audio/mp3;base64,//uQxAAAAAAAASAAAAWgAAAACQmFkc2ZvcmQ=?';   // سیلانس
+                        u.muted = false; u.volume = 0.0001;
+                        const up = u.play();
+                        if (up && up.catch) up.catch(function() {});
+                        u.addEventListener('ended', function() { try { u.remove(); } catch(e2) {} }, { once: true });
+                    } catch(e2) {}
+                    setTimeout(function() { try { const p2 = a.play(); if (p2 && p2.catch) p2.catch(function() {}); } catch(e3) {} }, 350);
+                });
+            } catch(e) {}
+        }
         if (NET_STATE.voice.route === 'speaker') netVoiceApplyRoute();   // 🔧 v283.0
     };
     pc.onconnectionstatechange = function() {
+        // 🔧 v287.3 — دو حالت گم‌شده:
+        // ① 'failed': مثل قبل — بستن و مذاکرهٔ دوباره.
+        // ② 'disconnected'/'connecting' معلق (>12s): روی شبکهٔ موبایل ایران،
+        //    TURN فیلتر/غیرقابل‌دسترس است اما ICE به‌جای failed در connecting
+        //    می‌ماند → PC هرگز بازسازی نمی‌شد و صدا نمی‌آمد. حالا تایمر
+        //    نگهبان: اگر ۱۲ ثانیه در connecting/disconnected ماند و هنوز
+        //    خبری نشد، مذاکره از نو (ICE restart) می‌شود.
         if (pc.connectionState === 'failed') { netVoiceClosePeer(peerUid); if (NET_STATE.voice.in && NET_STATE.voice.members[peerUid]) netVoiceOfferTo(peerUid); }   // 🔧 v283.0: تلاش دوباره
+        if (pc.connectionState === 'connected') { clearTimeout(pc._stuckT); pc._stuckT = null; }
+        if ((pc.connectionState === 'connecting' || pc.connectionState === 'disconnected') && !pc._stuckT) {
+            pc._stuckT = setTimeout(function() {
+                pc._stuckT = null;
+                try { if (pc.connectionState === 'connected') return; } catch(e) {}
+                // هنوز معلق — بازسازی مذاکره (ICE restart با offer تازه)
+                if (NET_STATE.voice.in && NET_STATE.voice.members[peerUid] && NET_STATE.voice.pcs[peerUid] === pc) netVoiceOfferTo(peerUid, true);
+            }, 12000);
+        }
     };
     return pc;
 }
@@ -25192,17 +25404,19 @@ function netMsgPushUnique(msg) {
     NET_STATE.msgs.push(msg);
     if (NET_STATE.tab === 'chat') netRenderChatList();
 }
-async function netVoiceOfferTo(peerUid) {
+async function netVoiceOfferTo(peerUid, restart) {
     try {
         // 🔧 v283.0: ضدگلیر/دوبله — PC در حال اتصال/متصل دوباره offer نمی‌شود
+        // 🔧 v287.3: restart=true (از نگهبان ICE معلق) این گارد را می‌شکند —
+        // بازسازی مذاکره لازم است، دوبله نیست.
         const _oldPc = NET_STATE.voice.pcs[peerUid];
-        if (_oldPc && (_oldPc.connectionState === 'connecting' || _oldPc.connectionState === 'connected')) return;
+        if (!restart && _oldPc && (_oldPc.connectionState === 'connecting' || _oldPc.connectionState === 'connected')) return;
         if (_oldPc) netVoiceClosePeer(peerUid);
         const pc = netVoiceNewPC(peerUid);
         NET_STATE.voice.pcs[peerUid] = pc;
         if (NET_STATE.voice.stream) NET_STATE.voice.stream.getAudioTracks().forEach(function(t) { pc.addTrack(t, NET_STATE.voice.stream); });
         else { try { pc.addTransceiver('audio', { direction: 'recvonly' }); } catch(e) {} }   // L-1: شنیداری — فقط دریافت
-        const offer = await pc.createOffer();
+        const offer = await pc.createOffer(restart ? { iceRestart: true } : undefined);
         await pc.setLocalDescription(offer);
         NET_sendSignal({ kind: 'voice-offer', to: peerUid, from: netMyUid(), fromName: NET_STATE.myName, sdp: pc.localDescription });
     } catch(e) {}
@@ -25225,9 +25439,18 @@ async function netVoiceEnter() {
     NET_STATE.voice.pcs = {};
     // 🔧 N-4 (v261): فلگ شنیداری در presence — چیپ «حاضر در چت» فقط
     // اعضایی را نشان می‌دهد که واقعاً صدای چت را می‌شنوند (voice.in=true)
-    try { NET_STATE.ch.track({ uid: netMyUid(), name: NET_STATE.myName, mic: false, lis: true }); } catch(e) {}
+    netVoiceTrackAll();   // 🔧 v287: track در همهٔ کانال‌ها (فعال + side)
     NET_broadcast('voice-join', { uid: netMyUid(), name: NET_STATE.myName });
     netRenderChatHeader();
+}
+// 🔧 v287: track در همهٔ کانال‌ها (فعال + همهٔ side) تا حضور در گروه‌های
+// غیرفعال هم به‌روز باشد. این رفعِ «حاضرین غلط» است.
+function netVoiceTrackAll() {
+    const payload = { uid: netMyUid(), name: NET_STATE.myName, mic: NET_STATE.voice.in ? NET_STATE.voice.mic : false, lis: !!NET_STATE.voice.in };
+    try { if (NET_STATE.ch) NET_STATE.ch.track(payload); } catch(e) {}
+    Object.keys(NET_STATE.sideChs || {}).forEach(function(code) {
+        try { NET_STATE.sideChs[code].track(payload); } catch(e) {}
+    });
 }
 function netVoiceLeave(silent) {
     if (!NET_STATE.voice.in) return;
@@ -25245,6 +25468,7 @@ function netVoiceLeave(silent) {
     NET_STATE.voice.audioCtx = null;
     NET_STATE.voice.route = 'ear';
     try { if (NET_STATE.ch) NET_STATE.ch.track({ uid: netMyUid(), name: NET_STATE.myName, mic: false, lis: false }); } catch(e) {}   // 🔧 N-4: از فهرست حاضران خارج شو
+    netVoiceTrackAll();   // 🔧 v287: track در همهٔ کانال‌ها
     netRenderChatHeader();
     if (!silent) showToast('از گفتگوی صوتی خارج شدید');
 }
@@ -25263,7 +25487,10 @@ async function netVoiceMicToggle() {
         NET_STATE.voice.mic = true;
         NET_STATE.voice.stream.getAudioTracks().forEach(function(t) { t.enabled = true; });
         // مذاکرهٔ دوباره با هر عضو حاضر — از این لحظه صدای من هم می‌رود
+        // 🔧 v287.3: همهٔ حاضران (چه PC داشته باشیم چه نه) + اعلام voice-here
+        // با mic:true تا حضورسمک‌ها مذاکره بگیرند.
         Object.keys(NET_STATE.voice.members).forEach(function(uid) { netVoiceOfferTo(uid); });
+        NET_broadcast('voice-here', { uid: netMyUid(), name: NET_STATE.myName, mic: true });
         showToast('🎙 میکروفون باز شد — صدای شما به گروه می‌رسد');
     } else {
         NET_STATE.voice.mic = false;
@@ -25272,14 +25499,19 @@ async function netVoiceMicToggle() {
     }
     NET_broadcast('voice-mic', { uid: netMyUid(), on: NET_STATE.voice.mic });
     try { if (NET_STATE.ch) NET_STATE.ch.track({ uid: netMyUid(), name: NET_STATE.myName, mic: NET_STATE.voice.mic }); } catch(e) {}
+    netVoiceTrackAll();   // 🔧 v287: track در همهٔ کانال‌ها
     netRenderChatHeader();
 }
 // BA-232: مذاکرهٔ بدون‌برخورد — فقط عضوِ uid کوچک‌تر به بزرگ‌تر offer می‌دهد
 function netVoiceOnPeerJoined(uid, name) {
-    NET_STATE.voice.members[uid] = { name: name || 'کاربر', mic: true };
+    // 🔧 v287.3: mic واقعی از payload — قبلاً همیشه true ثبت می‌شد؛
+    // و مذاکره: هر دو طرفِ حاضر باید PC بگیرند — شنیداریِ بزرگ‌تر هم
+    // وقتی میک‌دارِ کوچک‌تر voice-here می‌فرستد offer می‌گیرد.
+    const _old = NET_STATE.voice.members[uid];
+    NET_STATE.voice.members[uid] = { name: name || 'کاربر', mic: _old ? _old.mic : false };
     if (NET_STATE.voice.in) NET_broadcast('voice-here', { uid: netMyUid(), name: NET_STATE.myName, mic: NET_STATE.voice.mic });
     netRenderChatHeader();
-    if (NET_STATE.voice.in && netMyUid() < uid) netVoiceOfferTo(uid);
+    if (NET_STATE.voice.in && (netMyUid() < uid || NET_STATE.voice.mic)) netVoiceOfferTo(uid);
 }
 function netVoiceOnPeerLeft(uid) {
     delete NET_STATE.voice.members[uid];
@@ -25318,9 +25550,14 @@ async function netSendImage(file) {
     if (!file) return;
     if (file.size > 8 * 1024 * 1024) { showToast('⚠️ عکس خیلی بزرگ است (حداکثر ۸ مگابایت)'); return; }
     try {
+        // 🔧 v287: عکس را فشرده کنیم، سپس به‌عنوان Blob در Storage آپلود
+        // (نه به‌صورت data URL در ستون img). این مسیر با بک‌اند v287 (باکت
+        // خصوصی + signed URL) سازگار است و عکس در گیرنده واقعاً نمایش می‌یابد.
         const dataUrl = await netCompressImage(file);
-        const msg = await netSendText('📷 عکس', dataUrl);
-        if (msg) showToast('✅ عکس ارسال شد');
+        // تبدیل data URL → Blob
+        const resp = await fetch(dataUrl);
+        const blob = await resp.blob();
+        await netSendAttachment(blob, 'image', 0, 'jpg');
     } catch(e) { showToast('⚠️ ارسال عکس ناموفق: ' + ((e && e.message) || e)); }
 }
 function netOpenLightbox(src) {
@@ -25404,7 +25641,17 @@ function NET_iceServers() {
     const TURN_DEF = [
         { urls: 'turn:openrelay.metered.ca:80', username: 'openrelayproject', credential: 'openrelayproject' },
         { urls: 'turn:openrelay.metered.ca:443', username: 'openrelayproject', credential: 'openrelayproject' },
-        { urls: 'turn:openrelay.metered.ca:443?transport=tcp', username: 'openrelayproject', credential: 'openrelayproject' }
+        { urls: 'turn:openrelay.metered.ca:443?transport=tcp', username: 'openrelayproject', credential: 'openrelayproject' },
+        // 🔧 v287.3 — ریشهٔ «صدای میک‌دار شنیده نمی‌شود» روی شبکه‌های سخت‌گیر:
+        // مسیر staticauth رسمیِ خود OpenRelay (صفحهٔ رسمی ۲۰۲۶): همان سرویس با
+        // احراز static — روی شبکه‌هایی که مسیر user-credential را می‌بندند ولی
+        // staticauth را رد می‌کنند، پشتوانهٔ دومی است. TCP/443 هم هست.
+        { urls: 'turn:staticauth.openrelay.metered.ca:80', username: 'openrelayproject', credential: 'openrelayprojectsecret' },
+        { urls: 'turn:staticauth.openrelay.metered.ca:443', username: 'openrelayproject', credential: 'openrelayprojectsecret' },
+        { urls: 'turn:staticauth.openrelay.metered.ca:443?transport=tcp', username: 'openrelayproject', credential: 'openrelayprojectsecret' },
+        // 🔧 v287.3: STUN کلادفلر — آنیکست نزدیک (شامل خاورمیانه) و پاسخ‌گوی
+        // سریع؛ به‌عنوان STUN دوم در کنار گوگل.
+        { urls: 'stun:stun.cloudflare.com:3478' }
     ];
     TURN_DEF.forEach(function(t) { ice.push(t); });
     const st = netSettings() || {};
@@ -25443,17 +25690,52 @@ function netSigSendTo(uid, event, payload) {
             try { existing.send({ type: 'broadcast', event: event, payload: payload }); resolve(true); } catch(e) { resolve(false); }
             return;
         }
+        // 🔧 v287: اگر کانال در حال subscribe است، پیام را در صف بگذار تا بعد از
+        // SUBSCRIBED واقعی ارسال شود (نه بعد از timeout سرسری). این از گم‌شدن
+        // پیام‌های حیاتی ICE در تماس جلوگیری می‌کند.
+        if (existing && existing._sigPending) {
+            existing._sigPending.push({ event: event, payload: payload, resolve: resolve });
+            return;
+        }
         const c = NET_STATE.sb.channel(netSigChannelName(uid), { config: { private: true } });   // 🔧 v286
         NET_STATE.sig.chs[uid] = c;
-        let sent = false;
-        const doSend = function() {
-            if (sent) return;
-            sent = true; c._sigReady = true;
-            try { c.send({ type: 'broadcast', event: event, payload: payload }); resolve(true); } catch(e) { resolve(false); }
+        c._sigPending = [{ event: event, payload: payload, resolve: resolve }];
+        c._sigReady = false;
+        const flushQueue = function() {
+            if (c._sigReady) return;
+            c._sigReady = true;
+            const q = c._sigPending || [];
+            c._sigPending = [];
+            q.forEach(function(item) {
+                try { c.send({ type: 'broadcast', event: item.event, payload: item.payload }); item.resolve(true); }
+                catch(e) { item.resolve(false); }
+            });
         };
-        const t = setTimeout(doSend, 1500);   // حتی اگر SUBSCRIBED دیر آمد، بفرست
-        try { c.subscribe(function(status) { if (status === 'SUBSCRIBED') { clearTimeout(t); doSend(); } }); }
-        catch(e) { clearTimeout(t); doSend(); }
+        // timeout محافظ: اگر پس از ۵ ثانیه SUBSCRIBED نیامد، صف را هم بفرست
+        // (بهتر از گم‌شدن کامل) و کانال را علامت‌گذاری کن
+        const guard = setTimeout(function() {
+            if (!c._sigReady) {
+                console.log('[netSigSendTo] guard timeout — flushing queue for ' + uid);
+                flushQueue();
+            }
+        }, 5000);
+        try {
+            c.subscribe(function(status) {
+                if (status === 'SUBSCRIBED') { clearTimeout(guard); flushQueue(); }
+                else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+                    clearTimeout(guard);
+                    // کانال خراب — صف را resolve-false کن و حذف کن
+                    (c._sigPending || []).forEach(function(item) { item.resolve(false); });
+                    c._sigPending = [];
+                    try { delete NET_STATE.sig.chs[uid]; } catch(e) {}
+                }
+            });
+        }
+        catch(e) {
+            clearTimeout(guard);
+            (c._sigPending || []).forEach(function(item) { item.resolve(false); });
+            c._sigPending = [];
+        }
     });
 }
 
