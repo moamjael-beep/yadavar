@@ -1,1 +1,1 @@
-v287.5-2026-12-02-pin-row-whitebox
+v287.6-2026-12-02-compact-rows

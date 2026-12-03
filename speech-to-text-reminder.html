@@ -744,6 +744,12 @@ body { padding-bottom: 30px; padding-top: 62px; /* 🔧 v151: فضا برای ه
    در گرید دوستونهٔ فشرده چیده می‌شوند (label:value جفتی). ارتفاع نصف می‌شود. */
 .item.expanded .item-details .deadline-box .detail-row,
 .item.expanded .item-details .detail-row { display: block; }
+/* 🔧 v287.6: urgent-toggle-row و group-selector-row باید flex (nowrap)
+   بمانند تا آیکن + تیک در یک خط و گروه + زیرگروه در یک خط جا شوند.
+   قانون بالا با specificity بالاتر display:block را تحمیل می‌کرد؛ این
+   override با همان specificity و ترتیبِ بعدی، آن را خنثی می‌کند. */
+.item.expanded .item-details .detail-row.urgent-toggle-row,
+.item.expanded .item-details .detail-row.group-selector-row { display: flex; }
 .item-details .details-grid {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -3064,10 +3070,29 @@ body { padding-bottom: 30px; padding-top: 62px; /* 🔧 v151: فضا برای ه
 /* 🔧 v287.5: در حالت expanded پین هم در همان سطر «گذشت زمان» می‌نشیند —
    اندازه‌اش همان ۲۶px می‌ماند (در سطرِ عادیِ بسته تغییری ندارد). */
 .item.expanded .task-pin-btn { margin: 0; align-self: auto; }
-/* 🔧 v287.5: ردیف «گروه + زیرگروه» — دو select در یک سطر؛ wrap مجاز برای
-   صفحه‌های خیلی باریک (هر select flex می‌گیرد و کوچک می‌شود نه بیرون‌زدن). */
-.group-selector-row { margin-top: 4px; flex-wrap: wrap; }
-.group-selector-row .group-selector { flex: 1 1 120px; min-width: 0; max-width: 62%; }
+/* 🔧 v287.6 (الزام کاربر): «تیتر زیرگروه در خط گروه آمده و باکس اطلاعات
+   آن بزرگ است و رفته خط بعد — کوچکترش کن تا در همان خط جا بشود» —
+   ردیف گروه+زیرگروه nowrap شد (دیگر به خط بعد نمی‌رود)؛ تیترها فشرده
+   («گروه:»/«زیرگروه:» بدون آیون اضافی)، فونت select ۱۱px، پدینگ ریزتر،
+   و هر select با flex:min-content کوچک می‌شود نه اینکه عرض ثابت بگیرد. */
+.group-selector-row {
+    margin-top: 4px;
+    flex-wrap: nowrap;
+    gap: 6px;
+    align-items: center;
+    min-width: 0;
+}
+.group-selector-row .detail-label {
+    flex-shrink: 0;
+    white-space: nowrap;
+    font-size: 11px;
+}
+.group-selector-row .group-selector {
+    flex: 1 1 0;
+    min-width: 0;
+    font-size: 11px;
+    padding: 4px 6px;
+}
 .group-selector {
     padding: 6px 10px;
     border: 2px solid rgba(255,255,255,0.4);
@@ -3715,30 +3740,46 @@ body.locked .header-actions button {
 }
 /* 🔧 تیک «فوری» در جزئیات تسک */
 .urgent-toggle-row {
+    /* 🔧 v287.6 (الزام کاربر): «تیک فوری جلوی آیکن آن در یک خط باشد» —
+       ریشهٔ باگ: این ردیف display:block بود و labelِ flex به خط بعد
+       می‌افتاد. حالا flex با nowrap → آیکن 🚨، تیتر «فوری:»، تیک و
+       متن همه در یک خط افقی می‌نشینند. متن برچسب کوتاه شد. */
     display: flex;
     align-items: center;
-    gap: 8px;
-    padding: 8px 0;
+    flex-wrap: nowrap;
+    gap: 6px;
+    padding: 6px 0;
     margin-top: 4px;
+    min-width: 0;
 }
+.urgent-toggle-row .detail-label { flex-shrink: 0; white-space: nowrap; }
 .urgent-checkbox-label {
     display: flex;
     align-items: center;
-    gap: 8px;
+    flex-wrap: nowrap;
+    gap: 6px;
     cursor: pointer;
     font-size: 12px;
     color: inherit;
     user-select: none;
     -webkit-user-select: none;
+    min-width: 0;
+    flex: 1 1 auto;
 }
 .urgent-checkbox-label input[type="checkbox"] {
     width: 20px;
     height: 20px;
     cursor: pointer;
+    flex-shrink: 0;
     accent-color: #FFC107;  /* رنگ زرد برای تیک فوری */
 }
 .urgent-checkbox-label span {
     line-height: 1.4;
+    /* 🔧 v287.6: متن برچسب اگر بلند است ellipsis شود تا ردیف یک‌خط بماند */
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
 }
 /* 🔧 وقتی تسک فوری است — نوار زرد حذف شد (درخواست کاربر)
    فقط دایره پس‌زمینه آیکون پین زرد می‌شود (در CSS پایین‌تر) */
@@ -8964,7 +9005,7 @@ body.locked .header-actions button {
 //   قانون صفر: جریان WebRTC/سیگنالینگ دست نخورد؛ فقط نمایش، نوتیف و
 //      محل scrim تغییر کرد — پروب ۳۰/۳۰ + رگرسیون کامل سبز.
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v287.5-2026-12-02-pin-row-whitebox';
+const APP_VERSION = 'v287.6-2026-12-02-compact-rows';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -15416,9 +15457,9 @@ function renderTasksView(groupId) {
         details.innerHTML = `
             <div class="details-grid">${_dgRows.join('')}</div>
             <div class="deadline-box"><div class="detail-row"><span class="detail-label">سررسید:</span><span class="detail-value">${toPersianDigits(toJalaliFull(item.deadline))}</span></div><div class="detail-row"><span class="detail-label">روز سررسید:</span><span class="detail-value">${toJalaliLong(item.deadline)}</span></div></div>
-            <div class="detail-row group-selector-row"><span class="detail-label">گروه:</span><select class="group-selector" onchange="changeTaskGroup('${item.id}', this.value)">${groupOpts}</select>${taskSubgroupSelectorHtml(item) ? ' <span class="detail-label">🗂 زیرگروه:</span>' + taskSubgroupSelectorHtml(item) : ''}</div>
+            <div class="detail-row group-selector-row"><span class="detail-label">گروه:</span><select class="group-selector" onchange="changeTaskGroup('${item.id}', this.value)">${groupOpts}</select>${taskSubgroupSelectorHtml(item) ? ' <span class="detail-label">زیرگروه:</span>' + taskSubgroupSelectorHtml(item) : ''}</div>
             ${(() => { const _ng = getGroupById(item.groupId || ''); const _code = _ng && _ng.netCode; if (_code && (item.netId || item.netAssigneeId)) { const _members = netAssigneeMembersFor(_code); const _isCreator = item.netOwnerId === netMyUid() || item.netOwner === NET_STATE.myName; const _isAssignee = (item.netAssigneeId || '') === netMyUid(); if (_members.length) { /* 🔧 R (v265): ویرایش مسئول برای «تمام» تسک‌های شبکه‌ای — الزام کاربر */ const _cur = item.netAssigneeId || ''; const _inList = _cur && _members.some(m => m.user_id === _cur); const _opts = (!_cur ? '<option value="" selected>— انتخاب عضو —</option>' : '') + _members.map(m => '<option value="' + escA(m.user_id) + '"' + (m.user_id === _cur ? ' selected' : '') + '>' + escapeHtml(m.display_name) + (m.user_id === netMyUid() ? ' (من)' : '') + '</option>').join('') + ((_cur && !_inList) ? '<option value="' + escA(_cur) + '" selected>' + escapeHtml(item.netAssignee || 'عضو') + '</option>' : ''); return '<div class="detail-row"><span class="detail-label">📤 مسئول انجام:</span><select class="group-selector" data-tid="' + escA(item.id) + '" onchange="if(this.value) netChangeAssignee(this.getAttribute(\'data-tid\'), this.value)">' + _opts + '</select></div>'; } if (item.netAssignee) { return '<div class="detail-row"><span class="detail-label">📤 مسئول انجام:</span><span class="detail-value">' + escapeHtml(item.netAssignee) + '</span></div>'; } } return ''; })()}
-            <div class="detail-row urgent-toggle-row"><span class="detail-label">🚨 فوری:</span><label class="urgent-checkbox-label"><input type="checkbox" class="urgent-checkbox" ${item.urgent ? 'checked' : ''} onchange="toggleTaskUrgent('${item.id}')"> <span>در گروه «فوری» نمایش</span></label></div>
+            <div class="detail-row urgent-toggle-row"><span class="detail-label">🚨 فوری:</span><label class="urgent-checkbox-label"><input type="checkbox" class="urgent-checkbox" ${item.urgent ? 'checked' : ''} onchange="toggleTaskUrgent('${item.id}')"> <span>نمایش در گروه فوری</span></label></div>
             ${(() => { const tc = item.contactId ? getContactById(item.contactId) : null; return `<div class="detail-row detail-contact-row"><span class="detail-label">👤 شخص:</span><span class="detail-value">${tc ? escapeHtml(tc.name) + (tc.company ? ' — ' + escapeHtml(tc.company) : '') + (tc.primaryPhone ? ' • ' + escapeHtml(tc.primaryPhone) : '') : 'بدون شخص'}</span><button class="detail-contact-edit-btn" onclick="event.stopPropagation(); changeTaskContact('${item.id}')" title="${tc ? 'ویرایش/تغییر شخص' : 'افزودن شخص'}">✏️</button></div>`; })()}
             <div class="item-actions">${
                 // 🔧 v133: دکمه‌ها بسته به حالت تسک متفاوت‌اند
