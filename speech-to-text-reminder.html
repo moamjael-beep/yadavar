@@ -69,6 +69,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <!-- رنگ نوار وضعیت گوشی (در حالت نصب‌شده) -->
 <meta name="theme-color" content="#1976D2">
+<!-- 🔧 v287.7 ج: Leaflet (نقشه OpenStreetMap) برای انتخاب لوکیشن هواشناسی -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+      integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+        integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 <!-- متا تگ‌های زیر برای حالت «افزودن به صفحهٔ اصلی» در iOS و Android
      هستند تا برنامه مثل یک اپلیکیشن واقعی رفتار کند. -->
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -199,13 +204,106 @@ body { padding-bottom: 30px; padding-top: 62px; /* 🔧 v151: فضا برای ه
         background: linear-gradient(135deg, #FBC02D, #F57F17);
     }
 }
+
+/* ════════════════════════════════════════════════════════════════
+   🔧 v288.0-۴: گیف‌های متحرک وضعیت هوا در پس‌زمینه هدر.
+   هر وضعیت یک انیمیشن CSS-only با تم رنگ کاربر (var(--primary)) است.
+   لایهٔ .header-weather-gif با position:absolute کل هدر را می‌پوشاند.
+   ════════════════════════════════════════════════════════════════ */
+.header-weather-gif { position: absolute; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; }
+.header > .header-info, .header > .header-actions { position: relative; z-index: 2; }
+
+/* ☀️ آفتاب: پرتوهای چرخان طلایی + گرمای متغیر */
+.gif-clear { background: radial-gradient(circle at 75% 50%, rgba(255,235,150,0.45), transparent 55%); animation: gifClearPulse 4s ease-in-out infinite; }
+@keyframes gifClearPulse {
+    0%,100% { background: radial-gradient(circle at 75% 50%, rgba(255,235,150,0.30), transparent 50%); }
+    50%     { background: radial-gradient(circle at 75% 50%, rgba(255,220,100,0.55), transparent 60%); }
+}
+.gif-clear::before {
+    content: '☀'; position: absolute; right: 4%; top: 50%; transform: translateY(-50%);
+    font-size: 70px; opacity: 0.55; animation: gifClearSpin 18s linear infinite;
+    filter: drop-shadow(0 0 8px rgba(255,200,50,0.6));
+}
+@keyframes gifClearSpin { from { transform: translateY(-50%) rotate(0deg); } to { transform: translateY(-50%) rotate(360deg); } }
+
+/* 🌤️ نیمه‌آفتابی: آفتاب کوچک + ابر متحرک */
+.gif-partly { animation: gifPartlyShift 8s ease-in-out infinite; }
+@keyframes gifPartlyShift {
+    0%,100% { background: linear-gradient(90deg, rgba(255,235,150,0.30) 0%, rgba(200,210,220,0.25) 70%); }
+    50%     { background: linear-gradient(90deg, rgba(255,235,150,0.40) 0%, rgba(200,210,220,0.35) 70%); }
+}
+.gif-partly::before { content: '🌤'; position: absolute; right: 6%; top: 50%; transform: translateY(-50%); font-size: 56px; opacity: 0.5; animation: gifFloatX 9s ease-in-out infinite; }
+.gif-partly::after  { content: '☁'; position: absolute; left: 12%; top: 30%; font-size: 44px; opacity: 0.4; animation: gifFloatX 11s ease-in-out infinite reverse; }
+
+/* ☁️ ابری: ابرهای شناور */
+.gif-cloudy { background: linear-gradient(120deg, rgba(180,190,200,0.30), rgba(150,160,175,0.30)); }
+.gif-cloudy::before { content: '☁'; position: absolute; left: 8%; top: 35%; font-size: 60px; opacity: 0.45; animation: gifFloatX 10s ease-in-out infinite; }
+.gif-cloudy::after  { content: '☁'; position: absolute; right: 20%; top: 55%; font-size: 44px; opacity: 0.35; animation: gifFloatX 13s ease-in-out infinite reverse; }
+
+/* 🌫️ مه: لایه‌های متحرک محو */
+.gif-fog { background: linear-gradient(90deg, rgba(200,200,200,0.20), rgba(220,220,220,0.35), rgba(200,200,200,0.20)); background-size: 200% 100%; animation: gifFogDrift 7s linear infinite; }
+@keyframes gifFogDrift { from { background-position: 0% 0; } to { background-position: 200% 0; } }
+
+/* 🌧️ باران: قطرات دایره‌ای واقعی (نه خط‌خطی) + ابر (v288.1-۲) */
+.gif-rain { background: linear-gradient(180deg, rgba(120,140,160,0.40), rgba(80,100,130,0.35)); }
+.gif-rain::before { content: '🌧'; position: absolute; right: 8%; top: 45%; transform: translateY(-50%); font-size: 60px; opacity: 0.6; animation: gifFloatY 3s ease-in-out infinite; }
+.gif-rain::after {
+    /* قطرات دایره‌ای (radial-gradient) در یک الگوی تکرارشونده.
+       هر قطره ضخیم و کوتاه، با فاصلهٔ زیاد — شبیه باران واقعی نه خط‌خطی. */
+    content: ''; position: absolute; inset: -10px 0 0 0;
+    background-image:
+        radial-gradient(circle at 8% 20%, rgba(210,225,245,0.85) 0 2.5px, transparent 3px),
+        radial-gradient(circle at 24% 45%, rgba(195,215,240,0.75) 0 2px, transparent 2.5px),
+        radial-gradient(circle at 42% 15%, rgba(210,225,245,0.80) 0 2.5px, transparent 3px),
+        radial-gradient(circle at 58% 55%, rgba(195,215,240,0.70) 0 2px, transparent 2.5px),
+        radial-gradient(circle at 74% 25%, rgba(210,225,245,0.85) 0 2.5px, transparent 3px),
+        radial-gradient(circle at 88% 50%, rgba(195,215,240,0.75) 0 2px, transparent 2.5px),
+        radial-gradient(circle at 16% 75%, rgba(210,225,245,0.80) 0 2px, transparent 2.5px),
+        radial-gradient(circle at 50% 80%, rgba(195,215,240,0.70) 0 2px, transparent 2.5px);
+    background-size: 100% 60px;
+    animation: gifRainFall 0.8s linear infinite; opacity: 0.9;
+}
+@keyframes gifRainFall { from { background-position: 0 -60px, 0 -60px, 0 -60px, 0 -60px, 0 -60px, 0 -60px, 0 -60px, 0 -60px; } to { background-position: 0 0, 0 0, 0 0, 0 0, 0 0, 0 0, 0 0, 0 0; } }
+
+/* ❄️ برف: دانه‌های برف پراکنده در چند ردیف + سقوط پیوسته (v288.1-۲) */
+.gif-snow { background: linear-gradient(180deg, rgba(200,215,235,0.35), rgba(170,190,220,0.30)); }
+.gif-snow::before { content: '❄'; position: absolute; right: 8%; top: 45%; transform: translateY(-50%); font-size: 56px; opacity: 0.55; animation: gifFloatY 3.5s ease-in-out infinite; }
+.gif-snow::after {
+    /* چند ردیف دانهٔ برف با فاصلهٔ افقی/عمودی متفاوت برای پوشش کل هدر */
+    content: '❅  ❆  ❅  ❆  ❅  ❆  ❅  ❆\A❆  ❅  ❆  ❅  ❆  ❅  ❆  ❅'; white-space: pre;
+    position: absolute; inset: 0; padding-top: 6px;
+    color: rgba(255,255,255,0.8); font-size: 13px; letter-spacing: 4px; line-height: 2.2;
+    animation: gifSnowFall 5s linear infinite;
+}
+@keyframes gifSnowFall { from { transform: translateY(-22px); } to { transform: translateY(22px); } }
+
+/* ⛈️ رعدوبرق: پس‌زمینه تاریک + فلش */
+.gif-storm { background: linear-gradient(180deg, rgba(60,70,90,0.45), rgba(40,50,70,0.40)); }
+.gif-storm::before { content: '⛈'; position: absolute; right: 8%; top: 45%; transform: translateY(-50%); font-size: 60px; opacity: 0.6; }
+.gif-storm::after {
+    content: ''; position: absolute; inset: 0;
+    background: rgba(255,255,200,0); animation: gifStormFlash 3s ease-in-out infinite;
+}
+@keyframes gifStormFlash {
+    0%, 92%, 100% { background: rgba(255,255,200,0); }
+    93%, 95%      { background: rgba(255,255,180,0.50); }
+    96%, 98%      { background: rgba(255,255,200,0); }
+    97%           { background: rgba(255,255,180,0.35); }
+}
+
+/* انیمیشن‌های کمکی شناور */
+@keyframes gifFloatX { 0%,100% { transform: translateX(0); } 50% { transform: translateX(14px); } }
+@keyframes gifFloatY { 0%,100% { transform: translateY(-50%); } 50% { transform: translateY(calc(-50% + 8px)); } }
+
 .header-info {
     display: flex;
     flex-direction: column;
     gap: 2px;
 }
 .header h1 { font-size: 17px; font-weight: 700; }
-.header-date { font-size: 15px; opacity: 0.95; font-weight: 600; }
+/* 🔧 v287.7 الف: هدر سه‌خطی — روز هفته (خط ۲) و تاریخ بدون ساعت (خط ۳) */
+.header-weekday { font-size: 13px; opacity: 0.92; font-weight: 600; line-height: 1.2; }
+.header-date { font-size: 13px; opacity: 0.85; font-weight: 500; line-height: 1.2; }
 
 .header-actions {
     display: flex;
@@ -738,6 +836,9 @@ body { padding-bottom: 30px; padding-top: 62px; /* 🔧 v151: فضا برای ه
 .deadline-box .detail-row {
     margin: 1px 0;
 }
+/* 🔧 v287.8-۴: سررسید یک‌خطی طولانی‌ست — برای جا شدن در موبایل،
+   wrap مجاز و فاصلهٔ مناسب. فونت همان detail-value (زرد #FFEB3B). */
+.deadline-box .detail-value { word-break: keep-all; overflow-wrap: anywhere; }
 
 /* 🔧 v287.4 (الزام کاربر): «ریزتر کن از فضاها استفاده کن … تا همهٔ جزئیات
    در یک نگاه موبایل بدون اسکرول» — ردیف‌های جزئیات به‌جای هر-ردیف-یک-خط،
@@ -1352,6 +1453,51 @@ body { padding-bottom: 30px; padding-top: 62px; /* 🔧 v151: فضا برای ه
     display: flex;
     gap: 8px;
     margin-top: 8px;
+}
+/* ════════════════════════════════════════════════════════════════════
+   🔧 v287.7 ج: استایل پنل هواشناسی
+   ════════════════════════════════════════════════════════════════════ */
+#weatherMap { width: 100%; height: 260px; border-radius: 10px; border: 1px solid #ddd; margin: 6px 0; z-index: 0; }
+.weather-loc-info { background: #f0f4f8; border-radius: 8px; padding: 8px 10px; margin: 6px 0; font-size: 12px; }
+.weather-temps { display: flex; gap: 8px; margin: 6px 0; }
+.weather-temp-card { flex: 1; border-radius: 8px; padding: 8px; text-align: center; color: #fff; font-weight: 700; }
+.weather-temp-card .t-icon { font-size: 30px; line-height: 1; margin-bottom: 2px; }
+.weather-temp-card .t-label { font-size: 11px; opacity: 0.9; font-weight: 500; }
+.weather-temp-card .t-val { font-size: 18px; }
+.weather-temp-card .t-cond { font-size: 11px; opacity: 0.95; font-weight: 500; margin-top: 2px; }
+.weather-table { width: 100%; border-collapse: collapse; margin: 6px 0; font-size: 12px; }
+.weather-table th, .weather-table td { border: 1px solid #ddd; padding: 5px 6px; text-align: center; }
+.weather-table th { background: #f0f4f8; font-weight: 600; }
+.weather-table .swatch { display: inline-block; width: 14px; height: 14px; border-radius: 3px; vertical-align: middle; margin-left: 4px; }
+.weather-table input[type="number"] { width: 60px; padding: 3px 4px; border: 1px solid #bbb; border-radius: 4px; font-size: 12px; text-align: center; }
+.weather-section-title { font-weight: 700; margin: 10px 0 4px; font-size: 13px; color: #1976D2; }
+.weather-hint { font-size: 11px; color: #666; margin: 4px 0; line-height: 1.5; }
+
+/* ════════════════════════════════════════════════════════════════
+   🔧 v287.9-۲: استایل منوی «بازار جهانی»
+   ════════════════════════════════════════════════════════════════ */
+.gm-card { background: #fff; border: 1px solid #e0e0e0; border-radius: 10px; padding: 10px; margin: 6px 0; box-shadow: 0 1px 3px rgba(0,0,0,0.06); }
+.gm-card-row { display: flex; align-items: flex-start; gap: 10px; flex-wrap: wrap; }
+.gm-info { flex: 1; min-width: 120px; }
+.gm-name { font-weight: 700; font-size: 14px; color: #1a237e; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.gm-price { font-size: 18px; font-weight: 700; margin-top: 2px; direction: ltr; text-align: right; }
+.gm-chg { font-size: 12px; font-weight: 700; padding: 2px 7px; border-radius: 10px; display: inline-block; margin-top: 2px; direction: ltr; }
+.gm-chg.up { background: #e8f5e9; color: #2e7d32; }
+.gm-chg.down { background: #ffebee; color: #c62828; }
+.gm-chg.flat { background: #f5f5f5; color: #666; }
+.gm-chart-box { width: 160px; height: 80px; background: #fafafa; border: 1px solid #eee; border-radius: 6px; position: relative; flex-shrink: 0; }
+.gm-chart-box canvas { width: 100%; height: 100%; display: block; }
+.gm-chart-loading { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 10px; color: #999; }
+.gm-time { font-size: 10px; color: #999; margin-top: 4px; }
+.gm-section-title { font-weight: 700; margin: 10px 0 4px; font-size: 13px; color: #1976D2; }
+.gm-symbols-grid { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.gm-sym-chip { padding: 5px 10px; border: 1px solid #1976D2; border-radius: 16px; font-size: 12px; cursor: pointer; background: #fff; color: #1976D2; user-select: none; }
+.gm-sym-chip.active { background: #1976D2; color: #fff; }
+.gm-add-row { display: flex; gap: 6px; margin: 6px 0; flex-wrap: wrap; align-items: center; }
+.gm-add-row select, .gm-add-row input { padding: 4px 8px; border: 1px solid #bbb; border-radius: 4px; font-size: 12px; }
+.gm-add-row input { width: 110px; direction: ltr; }
+@media (max-width: 420px) {
+    .gm-chart-box { width: 100%; height: 70px; }
 }
 .btn {
     flex: 1;
@@ -5165,6 +5311,11 @@ body.locked .header-actions button {
 <div class="header">
     <div class="header-info">
         <h1 id="headerTitle">یادآور صوتی</h1>
+        <!-- 🔧 v287.7 الف (الزام کاربر): هدر سه‌خطی —
+             خط ۱: «یادآور صوتی» (h1)
+             خط ۲: روز هفته
+             خط ۳: تاریخ شمسی بدون ساعت -->
+        <div class="header-weekday" id="headerWeekday"></div>
         <div class="header-date" id="headerDate"></div>
     </div>
     <div class="header-actions">
@@ -6317,6 +6468,16 @@ body.locked .header-actions button {
         <div class="hamburger-item" onclick="closeHamburgerMenuSilent(); openTvfPanel(null);">
             <span class="h-ico">🔎</span><span>نمایش کارها (سراسری)</span>
         </div>
+        <!-- 🔧 v287.7 ج (الزام کاربر): منوی «هواشناسی» — انتخاب لوکیشن از
+             نقشه + ذخیره + رنگ‌بندی هدر بر اساس دمای ۶صبح (یک‌سوم راست) و
+             ۳بعدازظهر (دو‌سوم چپ) با جدول‌های قابل تنظیم -->
+        <div class="hamburger-item" onclick="closeHamburgerMenuSilent(); openWeatherPanel();">
+            <span class="h-ico">🌡️</span><span>هواشناسی</span>
+        </div>
+        <!-- 🔧 v287.9-۲: منوی «بازار جهانی» — چندنمادی + قیمت/درصد ۲۴h + کندل ۳ماه روزانه -->
+        <div class="hamburger-item" onclick="closeHamburgerMenuSilent(); openGlobalMarketPanel();">
+            <span class="h-ico">🌍</span><span>بازار جهانی</span>
+        </div>
     </div>
 </div>
 
@@ -6331,6 +6492,36 @@ body.locked .header-actions button {
 <div class="hamburger-overlay" id="netAssigneePickOverlay" onclick="cancelNetAssigneePick()">
     <div class="hamburger-card" onclick="event.stopPropagation()" style="min-width:250px; max-width:88vw;">
         <div id="netAssigneePickBody"></div>
+    </div>
+</div>
+
+<!-- ════════════════════════════════════════════════════════════════════
+     🔧 v287.7 ج (الزام کاربر): پنل «هواشناسی»
+     - انتخاب لوکیشن از نقشه (OpenStreetMap + Leaflet) و ذخیره
+     - واکشی دمای ۶صبح و ۳بعدازظهر (محلی) از Open-Meteo (بدون کلید، CORS)
+     - یک‌سوم سمت راست هدر = دمای ۶صبح، دو‌سوم سمت چپ = دمای ۳بعدازظهر
+     - رنگ: آبی (<۰)، زرد (۰–۱۰)، نارنجی (۱۰–۲۰)، قرمز (>۲۰) — قابل تنظیم
+     ════════════════════════════════════════════════════════════════════ -->
+<div class="modal-overlay" id="weatherSettingsOverlay" onclick="if(event.target.id==='weatherSettingsOverlay') closeWeatherPanel()">
+    <div class="modal" style="max-width:480px;">
+        <h2 style="margin:0 0 8px;">🌡️ هواشناسی</h2>
+        <div id="weatherPanelBody" style="font-size:13px; line-height:1.6;"></div>
+        <div class="modal-buttons">
+            <button class="btn btn-secondary" onclick="closeWeatherPanel()">انصراف</button>
+        </div>
+    </div>
+</div>
+
+<!-- 🔧 v287.9-۲ (الزام کاربر): منوی «بازار جهانی» — چندنمادی قابل‌انتخاب،
+     قیمت + درصد تغییر ۲۴h با رنگ مناسب، و باکس کندل ۳ماه روزانه.
+     آپدیت اتوماتیک هنگام ورود کاربر به منو. -->
+<div class="modal-overlay" id="globalMarketOverlay" onclick="if(event.target.id==='globalMarketOverlay') closeGlobalMarketPanel()">
+    <div class="modal" style="max-width:560px;">
+        <h2 style="margin:0 0 8px;">🌍 بازار جهانی</h2>
+        <div id="globalMarketBody" style="font-size:13px; line-height:1.6;"></div>
+        <div class="modal-buttons">
+            <button class="btn btn-secondary" onclick="closeGlobalMarketPanel()">انصراف</button>
+        </div>
     </div>
 </div>
 
@@ -9005,7 +9196,7 @@ body.locked .header-actions button {
 //   قانون صفر: جریان WebRTC/سیگنالینگ دست نخورد؛ فقط نمایش، نوتیف و
 //      محل scrim تغییر کرد — پروب ۳۰/۳۰ + رگرسیون کامل سبز.
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v287.6-2026-12-02-compact-rows';
+const APP_VERSION = 'v288.2-2026-12-03-gm-cache-autorefresh-6mo-axislabels';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -9129,10 +9320,42 @@ function toJalaliDateOnly(date) {
     return `${wd} ${jd} ${jalaliMonths[jm-1]} ${toPersianNumber(jy)}`;
 }
 
+// 🔧 v287.7 الف: فقط تاریخ شمسی (بدون روز هفته و بدون ساعت) —
+// برای خط ۳ هدر. مثال: «۱۲ آبان ۱۴۰۵»
+function toJalaliDateOnlyNoWeekday(date) {
+    const [jy, jm, jd] = toJalaliParts(date);
+    return `${jd} ${jalaliMonths[jm-1]} ${toPersianNumber(jy)}`;
+}
+
 function toJalaliFull(date) {
     const d = new Date(date);
     const [jy, jm, jd] = toJalaliParts(date);
     return `${toPersianNumber(jy)}/${pad2(jm)}/${pad2(jd)} - ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+}
+
+// 🔧 v287.8-۴ (الزام کاربر): ساعت ۱۲ساعته فارسی با صبح/بعدازظهر.
+// مثال: 06:39 → «۰۶:۳۹ صبح»، 15:30 → «۰۳:۳۰ بعدازظهر».
+// اعداد فارسی. ۱۲ظهر → «۱۲:۰۰ بعدازظهر»، ۰۰:xx → «۱۲:xx صبح».
+function toPersianTime12h(date) {
+    const d = new Date(date);
+    let h = d.getHours();
+    const m = d.getMinutes();
+    const ampm = h < 12 ? 'صبح' : 'بعدازظهر';
+    let h12 = h % 12;
+    if (h12 === 0) h12 = 12;
+    return toPersianDigits(pad2(h12) + ':' + pad2(m)) + ' ' + ampm;
+}
+
+// 🔧 v287.8-۴: قالب یک‌خط سررسید جزئیات تسک.
+// خروجی: «۱۴۰۵/۰۹/۰۷  شنبه ۷ آذر ۱۴۰۵ - ساعت ۰۶:۳۹ صبح»
+// (تاریخ YYYY/MM/DD شمسی + روز هفته + تاریخ شمسی به حروف + ساعت ۱۲ساعته فارسی)
+function toJalaliDeadlineOneLine(date) {
+    const d = new Date(date);
+    const [jy, jm, jd] = toJalaliParts(date);
+    const wd = jalaliWeekdays[d.getDay()];
+    const slashDate = toPersianDigits(toPersianNumber(jy) + '/' + pad2(jm) + '/' + pad2(jd));
+    const wordDate = toPersianDigits(jd + ' ' + jalaliMonths[jm-1] + ' ' + toPersianNumber(jy));
+    return slashDate + ' &nbsp; ' + wd + ' ' + wordDate + ' - ساعت ' + toPersianTime12h(date);
 }
 
 function toPersianDigits(str) {
@@ -14458,6 +14681,8 @@ function closeModalByType(type) {
         'taskReportResults': 'taskReportResultsOverlay',
         'reportFormat': 'reportFormatOverlay',
         'groupSettings': 'groupSettingsOverlay',
+        'weatherSettings': 'weatherSettingsOverlay',
+        'globalMarket': 'globalMarketOverlay',
         'notes': 'notesOverlay',
         'contactPicker': 'contactPickerOverlay',
         'contactActionMenu': 'contactActionMenuOverlay',
@@ -15142,7 +15367,17 @@ function renderTasksView(groupId) {
         // نمایش داده می‌شوند — فارغ از اینکه گروهشان در «همه کارها» مخفی
         // است یا نه. این گروه یک نمای ویژه است که همهٔ فوری‌ها را نشان می‌دهد.
         // 🔧 بررسی با == true برای پذیرش مقادیر قدیمی (مثل "true" یا 1)
-        items = items.filter(i => i.urgent == true);
+        // 🔧 v287.9-۱ (الزام کاربر): «تسک‌های شبکه‌ای فقط زمانی در فوری
+        //   نمایش داده می‌شوند که مسئول انجام (netAssigneeId) خود من
+        //   باشم؛ اگر سازنده/مالک (netOwnerId) من بودم هم نمایش داده
+        //   نشود». پس شرط netOwnerId حذف شد. تسک‌های محلی (بدون netId)
+        //   و رویدادهای سروری همیشه می‌مانند.
+        const _myUid = netMyUid();
+        items = items.filter(i => i.urgent == true && (
+            !i.netId ||
+            isServerEvTask(i) ||
+            (i.netAssigneeId || '') === _myUid
+        ));
     } else {
         // گروه‌های سفارشی — فقط تسک‌های همین گروه
         items = items.filter(i => i.groupId === groupId);
@@ -15456,7 +15691,7 @@ function renderTasksView(groupId) {
         if (_dgAssigneeRow) _dgRows.push(_dgAssigneeRow);
         details.innerHTML = `
             <div class="details-grid">${_dgRows.join('')}</div>
-            <div class="deadline-box"><div class="detail-row"><span class="detail-label">سررسید:</span><span class="detail-value">${toPersianDigits(toJalaliFull(item.deadline))}</span></div><div class="detail-row"><span class="detail-label">روز سررسید:</span><span class="detail-value">${toJalaliLong(item.deadline)}</span></div></div>
+            <div class="deadline-box"><div class="detail-row"><span class="detail-label">روز سررسید:</span><span class="detail-value">${toJalaliDeadlineOneLine(item.deadline)}</span></div></div>
             <div class="detail-row group-selector-row"><span class="detail-label">گروه:</span><select class="group-selector" onchange="changeTaskGroup('${item.id}', this.value)">${groupOpts}</select>${taskSubgroupSelectorHtml(item) ? ' <span class="detail-label">زیرگروه:</span>' + taskSubgroupSelectorHtml(item) : ''}</div>
             ${(() => { const _ng = getGroupById(item.groupId || ''); const _code = _ng && _ng.netCode; if (_code && (item.netId || item.netAssigneeId)) { const _members = netAssigneeMembersFor(_code); const _isCreator = item.netOwnerId === netMyUid() || item.netOwner === NET_STATE.myName; const _isAssignee = (item.netAssigneeId || '') === netMyUid(); if (_members.length) { /* 🔧 R (v265): ویرایش مسئول برای «تمام» تسک‌های شبکه‌ای — الزام کاربر */ const _cur = item.netAssigneeId || ''; const _inList = _cur && _members.some(m => m.user_id === _cur); const _opts = (!_cur ? '<option value="" selected>— انتخاب عضو —</option>' : '') + _members.map(m => '<option value="' + escA(m.user_id) + '"' + (m.user_id === _cur ? ' selected' : '') + '>' + escapeHtml(m.display_name) + (m.user_id === netMyUid() ? ' (من)' : '') + '</option>').join('') + ((_cur && !_inList) ? '<option value="' + escA(_cur) + '" selected>' + escapeHtml(item.netAssignee || 'عضو') + '</option>' : ''); return '<div class="detail-row"><span class="detail-label">📤 مسئول انجام:</span><select class="group-selector" data-tid="' + escA(item.id) + '" onchange="if(this.value) netChangeAssignee(this.getAttribute(\'data-tid\'), this.value)">' + _opts + '</select></div>'; } if (item.netAssignee) { return '<div class="detail-row"><span class="detail-label">📤 مسئول انجام:</span><span class="detail-value">' + escapeHtml(item.netAssignee) + '</span></div>'; } } return ''; })()}
             <div class="detail-row urgent-toggle-row"><span class="detail-label">🚨 فوری:</span><label class="urgent-checkbox-label"><input type="checkbox" class="urgent-checkbox" ${item.urgent ? 'checked' : ''} onchange="toggleTaskUrgent('${item.id}')"> <span>نمایش در گروه فوری</span></label></div>
@@ -29541,6 +29776,966 @@ function closeHamburgerMenuSilent() {
 
 
 // ════════════════════════════════════════════════════════════════════
+// 🌡️ v287.7 ج (الزام کاربر): هواشناسی
+//   - منوی همبرگری → «هواشناسی» → پنل انتخاب لوکیشن از نقشه (Leaflet/OSM)
+//   - ذخیرهٔ لوکیشن؛ واکشی دمای ۶صبح و ۳بعدازظهر (محلی) از Open-Meteo
+//   - پس‌زمینهٔ هدر: یک‌سوم سمت راست = دمای ۶صبح، دو‌سوم سمت چپ = دمای
+//     ۳بعدازظهر. رنگ بر اساس جدول دما (پیش‌فرض: <۰ آبی، ۰–۱۰ زرد،
+//     ۱۰–۲۰ نارنجی، >۲۰ قرمز) — جدول‌ها در منو قابل تنظیم‌اند.
+//   - بدون کلید API؛ Open-Meteo رایگان و CORS-enabled است.
+// ════════════════════════════════════════════════════════════════════
+
+const WEATHER_KEY = 'yadavar_weather_v1';
+// 🔧 v287.8-۱ (الزام کاربر): جدول دما → رنگ. هر ردیف {min,max,color,label}.
+//   min = کف دمای این باند، max = سقف. دما در اولین باندی می‌نشیند که
+//   min <= temp < max. هر دو کف و سقف در پنل قابل ویرایش‌اند.
+//   مهاجرت: ردیف‌های قدیمیِ بدون min در getWeatherState پر می‌شوند.
+const WEATHER_DEFAULT_TABLE = [
+    { min: -100, max: 5,  color: '#1976D2', label: 'آبی (زیر ۵)' },     // زیر ۵
+    { min: 5,    max: 15, color: '#FBC02D', label: 'زرد (۵ تا ۱۵)' },    // ۵–۱۵
+    { min: 15,   max: 25, color: '#FB8C00', label: 'نارنجی (۱۵ تا ۲۵)' },// ۱۵–۲۵
+    { min: 25,   max: 999, color: '#E53935', label: 'قرمز (بالای ۲۵)' }  // بالای ۲۵
+];
+
+function getWeatherState() {
+    let s;
+    try { s = JSON.parse(localStorage.getItem(WEATHER_KEY) || '{}'); }
+    catch (e) { s = {}; }
+    if (!s.table) s.table = JSON.parse(JSON.stringify(WEATHER_DEFAULT_TABLE));
+    // 🔧 v288.0-۲: مهاجرت پیش‌فرض‌های قدیمی (۰/۱۰/۲۰) به پیش‌فرض‌های جدید
+    //   (۵/۱۵/۲۵). اگر جدول کاربر دقیقاً همان ۴ باند قدیمی باشد، با
+    //   پیش‌فرض جدید جایگزین می‌شود. در غیر این صورت جدول سفارشی کاربر
+    //   دست‌نخورده می‌ماند.
+    const isOldDefault = s.table.length === 4 &&
+        s.table[0].min === -100 && s.table[0].max === 0 &&
+        s.table[1].min === 0 && s.table[1].max === 10 &&
+        s.table[2].min === 10 && s.table[2].max === 20 &&
+        s.table[3].min === 20 && s.table[3].max === 999;
+    if (isOldDefault) {
+        s.table = JSON.parse(JSON.stringify(WEATHER_DEFAULT_TABLE));
+        saveWeatherState(s);
+    }
+    // 🔧 v288.0-۴: حالت نمایش هدر هوا (آیکن کمرنگ / گیف متحرک / هیچ).
+    if (!s.headerMode) s.headerMode = 'icon';
+    // 🔧 v287.8-۱: مهاجرت ردیف‌های قدیمی (بدون min) به مدل min/max.
+    // کف هر باند = سقف باند قبلی (یا -۱۰۰ برای اولین).
+    let prevMax = -100;
+    let migrated = false;
+    for (let i = 0; i < s.table.length; i++) {
+        const row = s.table[i];
+        if (row.min == null) { row.min = prevMax; migrated = true; }
+        prevMax = row.max;
+    }
+    // مرتب‌سازی بر اساس min برای اطمینان
+    s.table.sort((a,b) => (a.min||0) - (a.min||0));
+    if (migrated && !isOldDefault) saveWeatherState(s);
+    return s;
+}
+function saveWeatherState(s) { localStorage.setItem(WEATHER_KEY, JSON.stringify(s)); }
+
+// رنگ متناسب با دما بر اساس جدول (همان جدول برای هر دو بازه).
+// 🔧 v287.8-۱: تطبیق با min <= temp < max.
+function weatherColorFor(temp, table) {
+    if (temp == null || isNaN(temp)) return null;
+    const t = table || WEATHER_DEFAULT_TABLE;
+    for (const row of t) {
+        const lo = row.min != null ? row.min : -Infinity;
+        const hi = row.max != null ? row.max : Infinity;
+        if (temp >= lo && temp < hi) return row.color;
+    }
+    // دما بالاتر از همهٔ سقف‌ها یا پایین‌تر از همهٔ کف‌ها → نزدیک‌ترین باند
+    if (t.length) return temp < (t[0].min != null ? t[0].min : -Infinity) ? t[0].color : t[t.length-1].color;
+    return null;
+}
+
+// 🔧 v287.8-۲ (الزام کاربر): نگاشت کد وضعیت هوا (WMO) به آیکون/برچسب فارسی.
+//   کدهای Open-Meteo از WMO weather interpretation. دسته‌بندی:
+//   - آفتابی (Clear): 0
+//   - نیمه‌ابری (Partly cloudy): 1,2
+//   - ابری (Overcast): 3,45,48
+//   - مه (Fog): 45,48 (با ابری ادغام)
+//   - باران (Rain, drizzle): 51,53,55,56,57,61,63,65,66,67,80,81,82
+//   - برف (Snow): 71,73,75,77,85,86
+//   - تگرگ / رعدوبرق (Thunder): 95,96,99
+const WEATHER_CODE_MAP = {
+    0:  { icon: '☀️', label: 'آفتابی' },
+    1:  { icon: '🌤️', label: 'نیمه‌ابری' },
+    2:  { icon: '⛅', label: 'نیمه‌ابری' },
+    3:  { icon: '☁️', label: 'ابری' },
+    45: { icon: '🌫️', label: 'مه‌آلود' },
+    48: { icon: '🌫️', label: 'مه‌آلود یخ‌زده' },
+    51: { icon: '🌦️', label: 'نم‌نم باران' },
+    53: { icon: '🌦️', label: 'نم‌نم باران' },
+    55: { icon: '🌧️', label: 'باران' },
+    56: { icon: '🌧️', label: 'باران یخ‌زده' },
+    57: { icon: '🌧️', label: 'باران یخ‌زده' },
+    61: { icon: '🌧️', label: 'باران' },
+    63: { icon: '🌧️', label: 'باران' },
+    65: { icon: '🌧️', label: 'باران شدید' },
+    66: { icon: '🌧️', label: 'باران یخ‌زده' },
+    67: { icon: '🌧️', label: 'باران یخ‌زده شدید' },
+    71: { icon: '🌨️', label: 'برف' },
+    73: { icon: '🌨️', label: 'برف' },
+    75: { icon: '❄️', label: 'برف شدید' },
+    77: { icon: '🌨️', label: 'دانه‌های برف' },
+    80: { icon: '🌦️', label: 'رگبار باران' },
+    81: { icon: '🌧️', label: 'باران' },
+    82: { icon: '⛈️', label: 'رگبار شدید' },
+    85: { icon: '🌨️', label: 'رگبار برف' },
+    86: { icon: '❄️', label: 'رگبار برف شدید' },
+    95: { icon: '⛈️', label: 'رعدوبرق' },
+    96: { icon: '⛈️', label: 'رعدوبرق با تگرگ' },
+    99: { icon: '⛈️', label: 'رعدوبرق شدید با تگرگ' }
+};
+function weatherCodeInfo(code) {
+    if (code == null) return null;
+    return WEATHER_CODE_MAP[code] || { icon: '🌡️', label: 'نامشخص' };
+}
+
+// واکشی دمای ۶صبح و ۳بعدازظهر (محلی) از Open-Meteo.
+// 🔧 v288.1-۱: بعد از ساعت ۱۸:۰۰ (محلی)، چون ۶صبح و ۳بعدازظهرِ امروز
+//   گذشته است، دماهای فردا نشان داده می‌شود. دادهٔ فردا به‌علت forecast_days=2
+//   در همان پاسخ موجود است؛ فقط تاریخ مرجع را جابه‌جا می‌کنیم.
+// بازگشت: { temp06, temp15, today, isTomorrow, error }
+async function fetchWeatherTemps(lat, lon) {
+    const url = 'https://api.open-meteo.com/v1/forecast?latitude=' + encodeURIComponent(lat)
+        + '&longitude=' + encodeURIComponent(lon)
+        + '&hourly=temperature_2m,weather_code&timezone=auto&forecast_days=2';
+    const res = await fetch(url);
+    if (!res.ok) throw new Error('خطای Open-Meteo: ' + res.status);
+    const data = await res.json();
+    const times = data.hourly && data.hourly.time;
+    const temps = data.hourly && data.hourly.temperature_2m;
+    const codes = data.hourly && data.hourly.weather_code;
+    if (!times || !temps) throw new Error('پاسخ نامعتبر Open-Meteo');
+    // تاریخ مرجع: امروز یا فردا (اکنون ≥ ۱۸:۰۰ محلی → فردا).
+    const now = new Date();
+    const isTomorrow = now.getHours() >= 18;
+    const refDate = isTomorrow
+        ? new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).toISOString().slice(0, 10)
+        : times[0].slice(0, 10);
+    const i06 = times.indexOf(refDate + 'T06:00');
+    const i15 = times.indexOf(refDate + 'T15:00');
+    return {
+        temp06: i06 >= 0 ? temps[i06] : null,
+        temp15: i15 >= 0 ? temps[i15] : null,
+        // 🔧 v287.8-۲: کد وضعیت هوا (WMO) برای آیکون باران/برف/تگرگ/ابر/آفتاب
+        code06: (i06 >= 0 && codes) ? codes[i06] : null,
+        code15: (i15 >= 0 && codes) ? codes[i15] : null,
+        today: refDate,
+        isTomorrow: isTomorrow
+    };
+}
+
+// اعمال رنگ‌بندی هدر: یک‌سوم سمت راست (RTL) = دمای ۶صبح، دو‌سوم چپ = ۳بعدازظهر.
+// در RTL، «راست» = انتهای گرادیان (to left: ۰٪ سمت چپ، ۱۰۰٪ سمت راست).
+// پس: دو‌سوم چپ (۰–۶۶.۶۶٪) = رنگ ۳بعدازظهر؛ یک‌سوم راست (۶۶.۶۶–۱۰۰٪) = رنگ ۶صبح.
+function applyWeatherHeader(temp06, temp15) {
+    const header = document.querySelector('.header');
+    if (!header) return;
+    const s = getWeatherState();
+    const c06 = weatherColorFor(temp06, s.table);
+    const c15 = weatherColorFor(temp15, s.table);
+    const ct = s.cachedTemps || {};
+    const w06 = weatherCodeInfo(ct.code06);
+    const w15 = weatherCodeInfo(ct.code15);
+    const mode = s.headerMode || 'icon'; // 'icon' | 'gif' | 'none'
+    let layer = document.getElementById('headerWeatherIcons');
+    // اگر هیچ دمایی نیست → گرادیان پیش‌فرض + پاک‌کردن لایه
+    if (!c06 && !c15) {
+        header.style.background = '';
+        if (layer) { layer.className = ''; layer.innerHTML = ''; }
+        return;
+    }
+    const rightColor = c06 || 'var(--primary-dark)';
+    const leftColor  = c15 || 'var(--primary)';
+    header.style.background = 'linear-gradient(to left, ' + rightColor + ' 0 33.33%, ' + leftColor + ' 33.33% 100%)';
+    // 🔧 v288.0-۱: حذف position:relative روی هدر — هدر باید fixed بماند تا
+    //   فضای سفید بالای صفحه (بدنه body padding-top:62px) ظاهر نشود. لایهٔ
+    //   پس‌زمینه با position:absolute در داخل هدر fixed هم درست کار می‌کند.
+    if (!layer) {
+        layer = document.createElement('div');
+        layer.id = 'headerWeatherIcons';
+        layer.style.cssText = 'position:absolute;inset:0;pointer-events:none;z-index:0;overflow:hidden;';
+        header.insertBefore(layer, header.firstChild);
+    }
+    // پاک‌کردن کلاس‌های گیف قبلی
+    layer.className = '';
+    layer.innerHTML = '';
+    if (mode === 'none') return;
+    if (mode === 'gif') {
+        // 🔧 v288.0-۴: گیف متحرک با تم رنگ کاربر. کد ۳بعدازظهر (دو‌سوم چپ)
+        //   غالب است؛ اگر null بود از کد ۶صبح استفاده می‌کنیم.
+        const code = ct.code15 != null ? ct.code15 : ct.code06;
+        const cond = weatherCondition(code);
+        layer.className = 'header-weather-gif gif-' + cond;
+        // آیکون وضعیت ۶صبح هم در سمت راست (کوچک) برای تمایز دو بخش
+        const icon06 = w06 ? w06.icon : '';
+        if (icon06) {
+            const span = document.createElement('span');
+            span.style.cssText = 'position:absolute;right:5%;top:50%;transform:translateY(-50%);font-size:54px;opacity:0.5;filter:drop-shadow(0 2px 6px rgba(0,0,0,0.25));z-index:1;';
+            span.textContent = icon06;
+            layer.appendChild(span);
+        }
+        return;
+    }
+    // حالت 'icon' (پیش‌فرض): آیکون‌های کمرنگ (رفتار v287.9-۳)
+    const icon06 = w06 ? w06.icon : '';
+    const icon15 = w15 ? w15.icon : '';
+    layer.innerHTML =
+        (icon15 ? '<span style="position:absolute;left:6%;top:50%;transform:translateY(-50%) rotate(-8deg);font-size:100px;opacity:0.32;filter:drop-shadow(0 2px 6px rgba(0,0,0,0.25));">' + icon15 + '</span>' : '') +
+        (icon06 ? '<span style="position:absolute;right:4%;top:50%;transform:translateY(-50%) rotate(8deg);font-size:72px;opacity:0.34;filter:drop-shadow(0 2px 6px rgba(0,0,0,0.25));">' + icon06 + '</span>' : '');
+}
+
+// 🔧 v288.0-۴: نگاشت کد WMO → دستهٔ وضعیت هوا (برای انتخاب گیف).
+function weatherCondition(code) {
+    if (code == null) return 'clear';
+    if (code === 0) return 'clear';
+    if (code === 1 || code === 2) return 'partly';
+    if (code === 3) return 'cloudy';
+    if (code === 45 || code === 48) return 'fog';
+    if ([51,53,55,56,57,61,63,65,66,67,80,81,82].includes(code)) return 'rain';
+    if ([71,73,75,77,85,86].includes(code)) return 'snow';
+    if ([95,96,99].includes(code)) return 'storm';
+    return 'cloudy';
+}
+
+// بازخوانی هدر از state ذخیره‌شده (در startup و هر بار رفرش).
+function refreshWeatherHeader() {
+    const s = getWeatherState();
+    if (s.lat != null && s.lon != null && s.cachedTemps) {
+        applyWeatherHeader(s.cachedTemps.temp06, s.cachedTemps.temp15);
+    } else {
+        applyWeatherHeader(null, null);
+    }
+}
+
+// 🔧 v288.0-۴: تنظیم حالت نمایش هدر هوا (icon | gif | none) + بازنقاش.
+function setWeatherHeaderMode(mode) {
+    const s = getWeatherState();
+    s.headerMode = mode;
+    saveWeatherState(s);
+    refreshWeatherHeader();
+    renderWeatherPanel(); // آپدیت chip‌های فعال
+}
+
+// ── نقشه و پنل ──
+let _weatherMap = null;
+let _weatherMarker = null;
+
+function openWeatherPanel() {
+    document.getElementById('weatherSettingsOverlay').classList.add('active');
+    navPush({ view: 'modal', type: 'weatherSettings' });
+    trackModalOpen('weatherSettings');
+    renderWeatherPanel();
+    // نقشه را بعد از نمایش modal بساز (display:block لازم است).
+    // 🔧 retry: اگر Leaflet هنوز لود نشده یا عنصر هنوز اندازه ندارد،
+    // کمی صبر کن و دوباره تلاش کن (تا ۱۰ بار).
+    initWeatherMapRetry();
+}
+
+// تلاشِ مقاوم برای ساخت نقشه (Leaflet ممکن است دیر لود شود).
+let _weatherMapInitTries = 0;
+function initWeatherMapRetry() {
+    _weatherMapInitTries++;
+    if (_weatherMap) { _weatherMap.invalidateSize(); return; }
+    if (_weatherMapInitTries > 15) return; // ~۳ ثانیه
+    const mapEl = document.getElementById('weatherMap');
+    if (typeof L === 'undefined' || !mapEl || mapEl.offsetHeight < 50) {
+        setTimeout(initWeatherMapRetry, 200); return;
+    }
+    initWeatherMap();
+}
+
+function closeWeatherPanel(_silentNavClose) {
+    document.getElementById('weatherSettingsOverlay').classList.remove('active');
+    closeModalByType('weatherSettings');
+    if (!_silentNavClose) navBack();
+    _weatherMap = null; _weatherMarker = null;
+    _weatherMapInitTries = 0;
+}
+
+function renderWeatherPanel() {
+    const s = getWeatherState();
+    const body = document.getElementById('weatherPanelBody');
+    const hasLoc = (s.lat != null && s.lon != null);
+    let html = '';
+    html += '<div class="weather-hint">روی نقشه ضربه بزنید تا لوکیشن انتخاب شود، بعد «ذخیرهٔ لوکیشن» را بزنید. سپس دمای ۶ صبح و ۳ بعدازظهر این مکان گرفته می‌شود و پس‌زمینهٔ هدر بر اساس آن رنگ می‌گیرد.</div>';
+    html += '<div id="weatherMap"></div>';
+    html += '<div class="weather-loc-info" id="weatherLocInfo">' + (hasLoc
+        ? '📍 موقعیت انتخابی: ' + toPersianDigits(s.lat.toFixed(4)) + '، ' + toPersianDigits(s.lon.toFixed(4))
+            + (s.name ? ' — ' + escapeHtml(s.name) : '')
+        : '📍 هنوز موقعیتی انتخاب نشده است.') + '</div>';
+    // دماهای کش‌شده + آیکون وضعیت هوا (v287.8-۲)
+    if (s.cachedTemps) {
+        const c06 = weatherColorFor(s.cachedTemps.temp06, s.table);
+        const c15 = weatherColorFor(s.cachedTemps.temp15, s.table);
+        const w06 = weatherCodeInfo(s.cachedTemps.code06);
+        const w15 = weatherCodeInfo(s.cachedTemps.code15);
+        // 🔧 v288.1-۱: برچسب فردا وقتی داده‌ها برای روز بعد است.
+        const tmr = s.cachedTemps.isTomorrow ? '<span style="font-size:11px;background:rgba(255,255,255,0.25);padding:1px 6px;border-radius:8px;margin-right:4px;">فردا</span>' : '';
+        html += '<div class="weather-temps">';
+        html += '<div class="weather-temp-card" style="background:' + (c06||'#888') + '">' +
+            '<div class="t-icon">' + (w06 ? w06.icon : '') + '</div>' +
+            '<div class="t-label">' + tmr + 'دمای ۶ صبح</div>' +
+            '<div class="t-val">' + (s.cachedTemps.temp06!=null ? toPersianDigits(s.cachedTemps.temp06.toFixed(1))+'°' : '—') + '</div>' +
+            (w06 ? '<div class="t-cond">' + escapeHtml(w06.label) + '</div>' : '') +
+            '</div>';
+        html += '<div class="weather-temp-card" style="background:' + (c15||'#888') + '">' +
+            '<div class="t-icon">' + (w15 ? w15.icon : '') + '</div>' +
+            '<div class="t-label">' + tmr + 'دمای ۳ بعدازظهر</div>' +
+            '<div class="t-val">' + (s.cachedTemps.temp15!=null ? toPersianDigits(s.cachedTemps.temp15.toFixed(1))+'°' : '—') + '</div>' +
+            (w15 ? '<div class="t-cond">' + escapeHtml(w15.label) + '</div>' : '') +
+            '</div>';
+        html += '</div>';
+    }
+    html += '<button class="btn btn-primary" style="margin:4px 0;" onclick="saveWeatherLocation()">💾 ذخیرهٔ لوکیشن و گرفتن دما</button>';
+    if (hasLoc) {
+        html += ' <button class="btn btn-secondary" style="margin:4px 0;" onclick="clearWeatherLocation()">🗑 حذف لوکیشن</button>';
+        // 🔧 v287.8-۳: دکمهٔ آپدیت دستی + زمان آخرین آپدیت
+        const lastTxt = s.fetchedAt ? toPersianDigits(new Date(s.fetchedAt).toLocaleString('fa-IR')) : '—';
+        html += ' <button class="btn btn-secondary" style="margin:4px 0;" onclick="refreshWeatherData(true)">🔄 آپدیت</button>';
+        html += '<div class="weather-hint" style="margin-top:2px;">آخرین آپدیت: ' + lastTxt + '</div>';
+    }
+    // 🔧 v288.0-۴: انتخاب حالت نمایش هدر هوا (آیکن کمرنگ / گیف متحرک / هیچ)
+    html += '<div class="weather-section-title">🎨 حالت نمایش هدر هوا</div>';
+    html += '<div class="weather-hint">نمایش وضعیت هوا در پس‌زمینه هدر را انتخاب کنید:</div>';
+    html += '<div class="gm-symbols-grid">';
+    const modes = [
+        { v: 'icon', label: 'آیکن کمرنگ', icon: '🌤️' },
+        { v: 'gif',  label: 'گیف متحرک',  icon: '🎬' },
+        { v: 'none', label: 'بدون نمایش', icon: '🚫' }
+    ];
+    for (const m of modes) {
+        const active = (s.headerMode || 'icon') === m.v;
+        html += '<span class="gm-sym-chip' + (active ? ' active' : '') + '" onclick="setWeatherHeaderMode(\'' + m.v + '\')">' + m.icon + ' ' + escapeHtml(m.label) + '</span>';
+    }
+    html += '</div>';
+    html += '<div class="weather-hint">حالت «گیف متحرک» برای هر وضعیت (آفتاب/ابر/باران/برف/رعدوبرق/مه) انیمیشن رنگی با تم کاربر نمایش می‌دهد. آیکون ۶ صبح در سمت راست برای تمایز دو بخش باقی می‌ماند.</div>';
+    // جدول‌های قابل تنظیم
+    html += '<div class="weather-section-title">🎛️ تنظیم جدول دما → رنگ</div>';
+    html += '<div class="weather-hint">کف و سقف دمای هر باند را تغییر دهید. تغییرها بلافاصله ذخیره و روی هدر اعمال می‌شوند. این جدول هم برای ۶ صبح و هم ۳ بعدازظهر اعمال می‌شود.</div>';
+    html += '<table class="weather-table"><thead><tr><th>رنگ</th><th>کف دما (°س)</th><th>سقف دما (°س)</th></tr></thead><tbody id="weatherTableBody"></tbody></table>';
+    body.innerHTML = html;
+    renderWeatherTable();
+}
+
+function renderWeatherTable() {
+    const s = getWeatherState();
+    const tbody = document.getElementById('weatherTableBody');
+    if (!tbody) return;
+    let html = '';
+    for (let i = 0; i < s.table.length; i++) {
+        const row = s.table[i];
+        html += '<tr>';
+        html += '<td><span class="swatch" style="background:' + row.color + '"></span>' + escapeHtml(row.label||'') + '</td>';
+        // 🔧 v287.8-۱: کف دما هم قابل ویرایش (input)
+        html += '<td><input type="number" value="' + row.min + '" onchange="updateWeatherTableRow(' + i + ', this.value, \'min\')"></td>';
+        html += '<td><input type="number" value="' + row.max + '" onchange="updateWeatherTableRow(' + i + ', this.value, \'max\')"></td>';
+        html += '</tr>';
+    }
+    tbody.innerHTML = html;
+}
+
+// 🔧 v287.8-۱: field = 'min' | 'max' (پیش‌فرض max برای سازگاری)
+function updateWeatherTableRow(i, valStr, field) {
+    const s = getWeatherState();
+    const v = parseFloat(valStr);
+    if (isNaN(v)) { renderWeatherTable(); return; }
+    const fld = field || 'max';
+    s.table[i][fld] = v;
+    // 🔧 v287.8-۱: مرتب‌سازی بر اساس min (کف) و ذخیره
+    s.table.sort((a,b) => (a.min||0) - (b.min||0));
+    saveWeatherState(s);
+    renderWeatherTable();
+    renderWeatherPanel();
+    refreshWeatherHeader();
+}
+
+function initWeatherMap() {
+    if (_weatherMap) { _weatherMap.invalidateSize(); return; }
+    if (typeof L === 'undefined') return; // Leaflet هنوز لود نشده
+    const el = document.getElementById('weatherMap');
+    if (!el) return;
+    // اگر عنصر قبلاً توسط Leaflet init شده (مثلاً بعد از re-render)،
+    // آن را پاک کن تا «Map container is already initialized» نگیرد.
+    if (el._leaflet_id) {
+        try { el.innerHTML = ''; el._leaflet_id = null; } catch (e) {}
+    }
+    const s = getWeatherState();
+    const lat = s.lat != null ? s.lat : 35.6892;
+    const lon = s.lon != null ? s.lon : 51.3890;
+    try {
+        _weatherMap = L.map(el, { zoomControl: true });
+        _weatherMap.setView([lat, lon], 10);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            maxZoom: 19, attribution: '© OpenStreetMap'
+        }).addTo(_weatherMap);
+        if (s.lat != null) {
+            _weatherMarker = L.marker([lat, lon]).addTo(_weatherMap);
+            _weatherMap._pendingLat = lat; _weatherMap._pendingLon = lon;
+        }
+        _weatherMap.on('click', function(e) {
+            if (_weatherMarker) _weatherMap.removeLayer(_weatherMarker);
+            _weatherMarker = L.marker(e.latlng).addTo(_weatherMap);
+            _weatherMap._pendingLat = e.latlng.lat;
+            _weatherMap._pendingLon = e.latlng.lng;
+            const info = document.getElementById('weatherLocInfo');
+            if (info) info.textContent = '📍 موقعیت انتخابی: ' + toPersianDigits(e.latlng.lat.toFixed(4)) + '، ' + toPersianDigits(e.latlng.lng.toFixed(4)) + ' (هنوز ذخیره نشده)';
+        });
+        setTimeout(() => { if (_weatherMap) _weatherMap.invalidateSize(); }, 150);
+    } catch (e) {
+        console.error('[Weather] خطا در ساخت نقشه:', e.message);
+        _weatherMap = null;
+    }
+    setTimeout(() => _weatherMap.invalidateSize(), 100);
+}
+
+async function saveWeatherLocation() {
+    if (!_weatherMap || _weatherMap._pendingLat == null) {
+        showToast('ابتدا روی نقشه ضربه بزنید تا موقعیت انتخاب شود'); return;
+    }
+    const lat = _weatherMap._pendingLat, lon = _weatherMap._pendingLon;
+    showToast('⏳ گرفتن دما...');
+    try {
+        const temps = await fetchWeatherTemps(lat, lon);
+        const s = getWeatherState();
+        s.lat = lat; s.lon = lon; s.cachedTemps = temps; s.fetchedAt = Date.now();
+        saveWeatherState(s);
+        applyWeatherHeader(temps.temp06, temps.temp15);
+        renderWeatherPanel();
+        showToast('✅ لوکیشن و دما ذخیره شد');
+    } catch (e) {
+        showToast('❌ خطا در گرفتن دما: ' + e.message);
+    }
+}
+
+function clearWeatherLocation() {
+    const s = getWeatherState();
+    delete s.lat; delete s.lon; delete s.cachedTemps; delete s.fetchedAt;
+    saveWeatherState(s);
+    applyWeatherHeader(null, null);
+    renderWeatherPanel();
+    if (_weatherMarker && _weatherMap) { _weatherMap.removeLayer(_weatherMarker); _weatherMarker = null; _weatherMap._pendingLat = null; _weatherMap._pendingLon = null; }
+    showToast('لوکیشن پاک شد');
+}
+
+// 🔧 v287.8-۳ (الزام کاربر): «هنگام ورود مجدد کاربر به برنامه یا اگر در
+//   حافظه بوده ولی دوباره برنامه را مشاهده کرد، هواشناسی اتوماتیک
+//   آپدیت شود». بازآوریِ دما از Open-Meteo با لوکیشن ذخیره‌شده.
+//   - manual=true → toast نمایش می‌دهد (دکمهٔ 🔄).
+//   - throttle: نهایتاً هر ۱۰ دقیقه یک‌بار (auto-refresh بی‌شمار جلوگیری).
+//   - اگر لوکیشن نیست یا آفلاین، بی‌سر‌وصدا برمی‌گردد.
+let _weatherLastAutoFetch = 0;
+const WEATHER_AUTO_REFRESH_MS = 10 * 60 * 1000; // ۱۰ دقیقه
+async function refreshWeatherData(manual) {
+    const s = getWeatherState();
+    if (s.lat == null || s.lon == null) return;
+    const now = Date.now();
+    // 🔧 v288.1-۱: اگر تاریخ مرجع ذخیره‌شده با تاریخ مرجع فعلی متفاوت است
+    //   (مثلاً ساعت از ۱۸ گذشته و باید از فردا نشان داد)، throttle را
+    //   نادیده می‌گیریم و بلافاصله دوباره fetch می‌کنیم.
+    const wantTomorrow = new Date().getHours() >= 18;
+    const haveTomorrow = !!(s.cachedTemps && s.cachedTemps.isTomorrow);
+    const dateRolled = wantTomorrow !== haveTomorrow;
+    if (!manual && !dateRolled && (now - _weatherLastAutoFetch) < WEATHER_AUTO_REFRESH_MS) return; // throttle
+    _weatherLastAutoFetch = now;
+    if (manual) showToast('⏳ آپدیت دما...');
+    try {
+        const temps = await fetchWeatherTemps(s.lat, s.lon);
+        const s2 = getWeatherState();
+        s2.cachedTemps = temps; s2.fetchedAt = now;
+        saveWeatherState(s2);
+        applyWeatherHeader(temps.temp06, temps.temp15);
+        // اگر پنل باز است، رندر را به‌روز کن
+        if (document.getElementById('weatherSettingsOverlay').classList.contains('active')) {
+            renderWeatherPanel();
+        }
+        if (manual) showToast('✅ دما آپدیت شد' + (temps.isTomorrow ? ' (فردا)' : ''));
+    } catch (e) {
+        // آفلاین/خطا → بی‌سر‌وصدا در حالت اتوماتیک؛ toast در حالت دستی
+        if (manual) showToast('❌ خطا در آپدیت: ' + e.message);
+    }
+}
+
+// 🔧 v287.8-۳: listeners برای آپدیت اتوماتیک هنگام بازگشت به برنامه.
+//   visibilitychange (تب مرورگر دوباره فعال شد) و focus (پنجره فوکوس گرفت).
+let _weatherAutoBound = false;
+function bindWeatherAutoRefresh() {
+    if (_weatherAutoBound) return;
+    _weatherAutoBound = true;
+    document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') refreshWeatherData(false);
+    });
+    window.addEventListener('focus', () => refreshWeatherData(false));
+    // pageshow برای بازگشت از bfcache (موبایل: برگشت از بک‌گراند)
+    window.addEventListener('pageshow', (e) => { if (e.persisted) refreshWeatherData(false); });
+}
+
+// ════════════════════════════════════════════════════════════════
+// 🔧 v287.9-۲ (الزام کاربر): منوی «بازار جهانی»
+//   - چندنمادی قابل‌انتخاب (پیش‌فرض: بیت‌کوین، اتریوم، طلا، دلار/تتر)
+//   - قیمت لحظه‌ای + درصد تغییر ۲۴h با رنگ (سبز رشد / قرمز ریزش)
+//   - باکس کندل ۳ماه روزانه (۹۰ کندل) برای هر نماد
+//   - آپدیت اتوماتیک هنگام ورود کاربر به منو
+//   منبع: Binance公共 API (CORS آزاد، بدون کلید، پایدار).
+//   نمادها به‌صورت BINANCE symbol تعریف می‌شوند (مثلا BTCUSDT).
+//   توجه: «تتر در ایران» (نرخ تومانی آزاد) به‌دلیل بسته‌بودن CORS منابع
+//   ایرانی (Nobitex/Wallex) از داخل مرورگر قابل‌دسترسی نیست؛ به‌جایش
+//   USDCUSDT (≈۱ دلار جهانی) با برچسب «دلار/تتر (جهانی)» نمایش داده
+//   می‌شود. کاربر می‌تواند هر نماد جهانی دلاری دلخواه اضافه کند.
+// ════════════════════════════════════════════════════════════════
+const GM_KEY = 'yadavar_global_market_v1';
+// کاتالوگ نمادهای پیشنهادی (نماد Binance + نام فارسی + یونیت)
+// کاتالوگ نمادهای پیشنهادی. نمادهای جهانی (بایننس) و نمادهای ایرانی
+// (Wallex تومانی) با پیشوند «IR_» متمایز می‌شوند تا fetch مناسب فراخوانی شود.
+// نماد ایرانی = نماد Wallex واقعی (مثلا USDTTMN) که توسط Edge Function
+// market-proxy-v2880 پروکسی می‌شود (CORS منابع ایرانی بسته است).
+const GM_CATALOG = [
+    { sym: 'BTCUSDT',  name: 'بیت‌کوین',          icon: '₿',  unit: '$',  src: 'binance' },
+    { sym: 'ETHUSDT',  name: 'اتریوم',            icon: 'Ξ',  unit: '$',  src: 'binance' },
+    { sym: 'BNBUSDT',  name: 'بایننس‌کوین',        icon: '🟡', unit: '$',  src: 'binance' },
+    { sym: 'PAXGUSDT', name: 'طلای جهانی (اونس)',  icon: '🥇', unit: '$',  src: 'binance' },
+    { sym: 'SOLUSDT',  name: 'سولانا',             icon: '◎',  unit: '$',  src: 'binance' },
+    { sym: 'XRPUSDT',  name: 'ریپل',               icon: '✕',  unit: '$',  src: 'binance' },
+    { sym: 'DOGEUSDT', name: 'دوج‌کوین',           icon: '🐕', unit: '$',  src: 'binance' },
+    // 🔧 v288.0-۳: نمادهای ایرانی (تومانی) از طریق Edge Function پروکسی.
+    { sym: 'USDTTMN',  name: 'تتر ایران (تومان)',  icon: '💵', unit: 'ت',  src: 'ir' },
+    { sym: 'BTCTMN',   name: 'بیت‌کوین (تومان)',    icon: '₿',  unit: 'ت',  src: 'ir' },
+    { sym: 'ETHTMN',   name: 'اتریوم (تومان)',      icon: 'Ξ',  unit: 'ت',  src: 'ir' }
+];
+function gmGetState() {
+    let s;
+    try { s = JSON.parse(localStorage.getItem(GM_KEY) || '{}'); } catch (e) { s = {}; }
+    if (!Array.isArray(s.symbols) || s.symbols.length === 0) {
+        s.symbols = ['BTCUSDT', 'PAXGUSDT', 'USDTTMN']; // پیش‌فرض: بیت‌کوین، طلا، تتر ایران
+    }
+    // 🔧 v288.0-۳: مهاجرت قدیمی‌ها — USDCUSDT قدیمی → USDTTMN واقعی ایران.
+    if (Array.isArray(s.symbols) && s.symbols.includes('USDCUSDT') && !s.symbols.includes('USDTTMN')) {
+        s.symbols = s.symbols.map(x => x === 'USDCUSDT' ? 'USDTTMN' : x);
+        gmSaveState(s);
+    }
+    return s;
+}
+function gmSaveState(s) { localStorage.setItem(GM_KEY, JSON.stringify(s)); }
+
+// باز کردن/بستن پنل
+function openGlobalMarketPanel() {
+    document.getElementById('globalMarketOverlay').classList.add('active');
+    navPush({ view: 'modal', type: 'globalMarket' });
+    trackModalOpen('globalMarket');
+    renderGlobalMarketPanel();
+    // 🔧 v288.2-۱: هنگام ورود به منو، فوراً فقط اطلاعات آمادهٔ کش‌شده نمایش
+    //   داده می‌شود (بدون جستجوی شبکه). رفرش شبکه در پس‌زمینه هر ۵ دقیقه
+    //   توسط startGmAutoRefresh انجام می‌شود. کاربر با کلید «آپدیت» دستی
+    //   می‌تواند بلافاصله رفرش کند.
+    renderGmFromCache();
+    startGmAutoRefresh();
+}
+function closeGlobalMarketPanel() {
+    closeModalByType('globalMarket');
+}
+
+// رندر پنل: کارت‌ها + ابزار انتخاب نمادها
+function renderGlobalMarketPanel() {
+    const s = gmGetState();
+    const body = document.getElementById('globalMarketBody');
+    let html = '';
+    // 🔧 v288.2-۱: نوار ابزار با دکمهٔ آپدیت دستی + سن آپدیت
+    const cache = s.cache || {};
+    let oldest = Infinity;
+    for (const sym of s.symbols) { const e = cache[sym]; if (e && e.ts < oldest) oldest = e.ts; }
+    const ageTxt = !isFinite(oldest) ? 'هنوز آپدیت نشده' : (() => {
+        const m = Math.round((Date.now() - oldest) / 60000);
+        return m < 1 ? 'هم‌اکنون' : m + ' دقیقه پیش';
+    })();
+    html += '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;gap:8px;flex-wrap:wrap;">';
+    html += '<span style="font-size:11px;color:#888;">آخرین آپدیت: ' + toPersianDigits(ageTxt) + ' · رفرش خودکار هر ۵ دقیقه</span>';
+    html += '<button class="btn btn-primary" style="padding:4px 12px;font-size:12px;" onclick="refreshGlobalMarket(true)">🔄 آپدیت دستی</button>';
+    html += '</div>';
+    html += '<div class="gm-section-title">📊 نمادهای انتخاب‌شده</div>';
+    // کارت هر نماد
+    html += '<div id="gmCards"></div>';
+    // ابزار انتخاب نمادها
+    html += '<div class="gm-section-title">➕ انتخاب نمادها</div>';
+    html += '<div class="gm-symbols-grid">';
+    for (const c of GM_CATALOG) {
+        const active = s.symbols.includes(c.sym);
+        html += '<span class="gm-sym-chip' + (active ? ' active' : '') + '" onclick="toggleGmSymbol(\'' + c.sym + '\')">' + c.icon + ' ' + escapeHtml(c.name) + '</span>';
+    }
+    html += '</div>';
+    // افزودن نماد دلخواه (Binance symbol)
+    html += '<div class="gm-add-row">';
+    html += '<span style="font-size:11px;color:#666;">افزودن نماد دلخواه (نماد بایننس):</span>';
+    html += '<input id="gmCustomSym" placeholder="مثال: ADAUSDT" onkeydown="if(event.key===\'Enter\')addGmCustom()">';
+    html += '<button class="btn btn-secondary" style="padding:4px 10px;font-size:12px;" onclick="addGmCustom()">افزودن</button>';
+    html += '</div>';
+    html += '<div class="weather-hint" style="margin-top:6px;">نمادهای جهانی (بیت‌کوین، طلا و...) ابتدا مستقیم از Binance خوانده می‌شوند؛ اگر ایران گئوبلاک شد (خطا)، خودکار از طریق Edge Function <b>market-proxy-v2880</b> (پروکسی Binance/CoinGecko) خوانده می‌شوند. نمادهای تومانی هم از همان پروکسی (Wallex). برای فعال‌شدن پروکسی، پروژهٔ Supabase خود را در «شبکه» پیکربندی و تابع را مستقر کنید.</div>';
+    body.innerHTML = html;
+    renderGmCards(); // کارت‌های خالی اولیه
+}
+
+function toggleGmSymbol(sym) {
+    const s = gmGetState();
+    const i = s.symbols.indexOf(sym);
+    if (i >= 0) s.symbols.splice(i, 1);
+    else s.symbols.push(sym);
+    gmSaveState(s);
+    renderGlobalMarketPanel();
+    // 🔧 v288.2-۱: فقط از کش نمایش بده؛ رفرش در پس‌زمینه.
+    renderGmFromCache();
+}
+
+function addGmCustom() {
+    const inp = document.getElementById('gmCustomSym');
+    let sym = (inp.value || '').trim().toUpperCase();
+    if (!sym) return;
+    if (!/^[A-Z0-9]{4,20}$/.test(sym)) { showToast('نماد نامعتبر (فقط حروف انگلیسی و عدد)'); return; }
+    const s = gmGetState();
+    if (!s.symbols.includes(sym)) s.symbols.push(sym);
+    gmSaveState(s);
+    inp.value = '';
+    renderGlobalMarketPanel();
+    // 🔧 v288.2-۱: نماد جدید هنوز کش ندارد؛ یک رفرش پس‌زمینهٔ فوری بزن.
+    renderGmFromCache();
+    refreshGlobalMarket(false, true);
+}
+
+function gmCatalogEntry(sym) {
+    return GM_CATALOG.find(c => c.sym === sym) || { sym, name: sym, icon: '📈', unit: '$', src: 'binance' };
+}
+
+// 🔧 v288.0-۳: آدرس Edge Function پروکسی بازار ایران.
+//   از تنظیمات شبکه (همان پروژهٔ Supabase کاربر) ساخته می‌شود.
+//   اگر تنظیمات شبکه نباشد، رشتهٔ خالی برمی‌گردد → fetch ایرانی شکست
+//   می‌خورد و کارت پیام خطا نشان می‌دهد.
+const GM_IR_FN = 'market-proxy-v2880';
+function gmIrProxyUrl() {
+    const st = (typeof netSettings === 'function' && netSettings()) || null;
+    const url = (st && st.url) || ((typeof NET_DEFAULTS !== 'undefined') ? NET_DEFAULTS.url : '');
+    if (!url) return '';
+    return url.replace(/\/$/, '') + '/functions/v1/' + GM_IR_FN;
+}
+
+// رندر کارت‌های خالی (placeholder)
+function renderGmCards() {
+    const s = gmGetState();
+    const cont = document.getElementById('gmCards');
+    if (!cont) return;
+    if (s.symbols.length === 0) {
+        cont.innerHTML = '<div class="weather-hint">هیچ نمادی انتخاب نشده. از پایین انتخاب کنید.</div>';
+        return;
+    }
+    let html = '';
+    for (const sym of s.symbols) {
+        const c = gmCatalogEntry(sym);
+        html += '<div class="gm-card" id="gmcard-' + sym + '">';
+        html += '<div class="gm-card-row">';
+        html += '<div class="gm-info"><div class="gm-name">' + c.icon + ' ' + escapeHtml(c.name) + ' <span style="font-size:10px;color:#999;font-weight:400;">(' + sym + ')</span></div>';
+        html += '<div class="gm-price" id="gmprice-' + sym + '">—</div>';
+        html += '<div><span class="gm-chg flat" id="gmchg-' + sym + '">—</span></div>';
+        html += '<div class="gm-time" id="gmtime-' + sym + '"></div>';
+        html += '</div>';
+        html += '<div class="gm-chart-box"><canvas id="gmchart-' + sym + '" width="320" height="160"></canvas><div class="gm-chart-loading" id="gmload-' + sym + '">در حال بارگذاری…</div></div>';
+        html += '</div>';
+        html += '</div>';
+    }
+    cont.innerHTML = html;
+}
+
+// آپدیت قیمت‌ها + درصد ۲۴h + کندل‌ها برای همهٔ نمادهای انتخابی
+// 🔧 v288.2-۱: پارامتر silent — وقتی true، فقط کش را به‌روزرسانی می‌کند و
+//   toast و رندر فوری نمی‌زند (برای رفرش اتوماتیک پس‌زمینه). وقتی پنل باز
+//   است، بعد از موفقیت رندر را هم به‌روز می‌کند تا دادهٔ تازه دیده شود.
+//   limit = 180 (۶ ماه کندل روزانه).
+async function refreshGlobalMarket(manual, silent) {
+    const s = gmGetState();
+    if (!s.symbols.length) return;
+    const lastKey = '_gmLastFetch';
+    const now = Date.now();
+    // throttle برای حالت اتوماتیک (غیر manual): نهایتاً هر ۵ دقیقه.
+    // manual همیشه فوراً اجرا می‌شود.
+    const GM_AUTO_MS = 5 * 60 * 1000;
+    if (!manual && !silent && (now - (window[lastKey] || 0)) < 120000) return;
+    if (!manual && silent && (now - (window[lastKey] || 0)) < GM_AUTO_MS) return;
+    window[lastKey] = now;
+    if (manual) showToast('⏳ آپدیت بازار...');
+    // 🔧 v288.0-۳: نمادها بر اساس منبع (binance | ir) تفکیک می‌شوند.
+    //   - binance: مستقیم از api.binance.com (CORS آزاد)
+    //   - ir: از Edge Function market-proxy-v2880 (CORS منابع ایرانی بسته)
+    const irProxy = gmIrProxyUrl();
+    const KL_LIMIT = 180; // 🔧 v288.2-۲: ۶ ماه کندل روزانه
+    const results = await Promise.allSettled(s.symbols.map(async sym => {
+        const c = gmCatalogEntry(sym);
+        if (c.src === 'ir') {
+            // نماد ایرانی: ticker + klines از Edge Function
+            if (!irProxy) throw new Error('تنظیمات شبکه (Supabase URL) موجود نیست — برای نماد تومانی، ابتدا شبکه را پیکربندی کنید');
+            const [tickRes, klRes] = await Promise.all([
+                fetch(irProxy + '?ticker=' + encodeURIComponent(sym)),
+                fetch(irProxy + '?klines=' + encodeURIComponent(sym) + '&limit=' + KL_LIMIT)
+            ]);
+            if (!tickRes.ok) throw new Error('ir ticker ' + tickRes.status);
+            const tick = await tickRes.json();
+            if (!tick.ok) throw new Error('ir ticker: ' + (tick.error || 'unknown'));
+            let klines = [];
+            if (klRes.ok) {
+                const kl = await klRes.json();
+                if (kl.ok && Array.isArray(kl.klines)) klines = kl.klines;
+            }
+            // نرمال‌سازی به فرمت بایننس برای کد پایین
+            return {
+                sym,
+                tick: { lastPrice: String(tick.last), priceChangePercent: String(tick.ch24) },
+                klines,
+                irSource: tick.source
+            };
+        }
+        // نماد جهانی: ابتدا مستقیم از بایننس (سریع، برای کاربران غیرایرانی)؛
+        // اگر خطا داد (گئوبلاک ایران 451/CORS)، از Edge Function پروکسی.
+        async function fetchGlobalBinance(sym) {
+            const [tickRes, klRes] = await Promise.all([
+                fetch('https://api.binance.com/api/v3/ticker/24hr?symbol=' + encodeURIComponent(sym)),
+                fetch('https://api.binance.com/api/v3/klines?symbol=' + encodeURIComponent(sym) + '&interval=1d&limit=' + KL_LIMIT)
+            ]);
+            if (!tickRes.ok) throw new Error('ticker ' + tickRes.status);
+            const tick = await tickRes.json();
+            let klines = [];
+            if (klRes.ok) { try { klines = await klRes.json(); } catch (e) {} }
+            return { sym, tick, klines, glSource: 'binance' };
+        }
+        async function fetchGlobalProxy(sym, irProxy) {
+            if (!irProxy) throw new Error('گئوبلاک بایننس و پروکسی تنظیم نیست — شبکه را پیکربندی کنید');
+            const [tickRes, klRes] = await Promise.all([
+                fetch(irProxy + '?global=' + encodeURIComponent(sym)),
+                fetch(irProxy + '?gklines=' + encodeURIComponent(sym) + '&limit=' + KL_LIMIT)
+            ]);
+            if (!tickRes.ok) throw new Error('proxy ticker ' + tickRes.status);
+            const tick = await tickRes.json();
+            if (!tick.ok) throw new Error('proxy: ' + (tick.error || 'unknown'));
+            let klines = [];
+            if (klRes.ok) { const kl = await klRes.json(); if (kl.ok && Array.isArray(kl.klines)) klines = kl.klines; }
+            return {
+                sym,
+                tick: { lastPrice: String(tick.last), priceChangePercent: String(tick.ch24) },
+                klines,
+                glSource: tick.source
+            };
+        }
+        // نماد جهانی: مسیر ۱ بایننس مستقیم، مسیر ۲ پروکسی Edge Function
+        try {
+            return await fetchGlobalBinance(sym);
+        } catch (e) {
+            return await fetchGlobalProxy(sym, irProxy);
+        }
+    }));
+    let okCount = 0;
+    // 🔧 v288.2-۱: کش نمادها در state ذخیره می‌شود تا ورود بعدی سریع نمایش دهد.
+    const s2 = gmGetState();
+    if (!s2.cache || typeof s2.cache !== 'object') s2.cache = {};
+    const panelOpen = document.getElementById('globalMarketOverlay').classList.contains('active');
+    for (let idx = 0; idx < results.length; idx++) {
+        const r = results[idx];
+        const sym = s.symbols[idx];
+        if (r.status === 'fulfilled') {
+            // نوشتن در کش (همیشه، حتی اگر پنل بسته باشد)
+            const v = r.value;
+            s2.cache[sym] = {
+                last: v.tick.lastPrice,
+                pct: v.tick.priceChangePercent,
+                klines: v.klines || [],
+                source: v.irSource || v.glSource || '',
+                ts: now
+            };
+            okCount++;
+        } else {
+            // خطا: کش قبلی را نگه می‌داریم (اگر هست)، فقط خطای موقت است.
+            if (manual) {
+                // در حالت دستی، خطا را روی کارت نشان بده
+                const chgEl = document.getElementById('gmchg-' + sym);
+                const loadEl = document.getElementById('gmload-' + sym);
+                if (chgEl) { chgEl.className = 'gm-chg flat'; chgEl.textContent = '⚠️ خطا'; }
+                if (loadEl) loadEl.textContent = 'خطا در دریافت';
+            }
+        }
+    }
+    gmSaveState(s2);
+    // اگر پنل باز است، رندر را از کش به‌روز کن (حتی در حالت silent).
+    if (panelOpen) renderGmFromCache();
+    if (manual) showToast(okCount > 0 ? '✅ بازار آپدیت شد' : '❌ خطا در آپدیت');
+}
+
+// 🔧 v288.2-۱: نمایش داده‌ها فقط از کش (بدون شبکه). ورود به منو این را صدا می‌زند.
+function renderGmFromCache() {
+    const s = gmGetState();
+    const cache = s.cache || {};
+    for (const sym of s.symbols) {
+        const c = gmCatalogEntry(sym);
+        const entry = cache[sym];
+        const priceEl = document.getElementById('gmprice-' + sym);
+        const chgEl = document.getElementById('gmchg-' + sym);
+        const timeEl = document.getElementById('gmtime-' + sym);
+        const loadEl = document.getElementById('gmload-' + sym);
+        const canvas = document.getElementById('gmchart-' + sym);
+        if (!entry) {
+            // هنوز داده‌ای نیست — نشانگر «در انتظار آپدیت»
+            if (priceEl) priceEl.textContent = '—';
+            if (chgEl) { chgEl.className = 'gm-chg flat'; chgEl.textContent = '⏳ در انتظار'; }
+            if (timeEl) timeEl.textContent = 'هنوز آپدیت نشده';
+            if (loadEl) { loadEl.style.display = 'block'; loadEl.textContent = 'در انتظار آپدیت پس‌زمینه…'; }
+            continue;
+        }
+        const price = parseFloat(entry.last);
+        const pct = parseFloat(entry.pct);
+        if (priceEl) {
+            priceEl.textContent = c.unit + ' ' + toPersianDigits(price.toLocaleString('en-US', { maximumFractionDigits: price < 1 ? 6 : 2 }));
+        }
+        if (chgEl) {
+            const cls = pct > 0.01 ? 'up' : (pct < -0.01 ? 'down' : 'flat');
+            const sign = pct > 0 ? '▲' : (pct < 0 ? '▼' : '●');
+            chgEl.className = 'gm-chg ' + cls;
+            chgEl.textContent = sign + ' ' + toPersianDigits(Math.abs(pct).toFixed(2)) + '٪ (۲۴ساعت)';
+        }
+        if (timeEl) {
+            const src = entry.source || '';
+            // زمان آپدیت واقعی (ts کش)، نه زمان نمایش
+            const ageMin = Math.round((Date.now() - entry.ts) / 60000);
+            const ageTxt = ageMin < 1 ? 'هم‌اکنون' : (ageMin + ' دقیقه پیش');
+            timeEl.textContent = 'آپدیت: ' + ageTxt + (src ? ' · منبع: ' + src : '');
+        }
+        if (canvas && Array.isArray(entry.klines) && entry.klines.length) {
+            if (loadEl) loadEl.style.display = 'none';
+            drawGmCandles(canvas, entry.klines);
+        } else if (loadEl) {
+            loadEl.textContent = 'بدون دادهٔ کندل';
+        }
+    }
+}
+
+// 🔧 v288.2-۱: رفرش اتوماتیک پس‌زمینه هر ۵ دقیقه. فقط وقتی پنل باز است
+//   بعد از موفقیت رندر را به‌روز می‌کند (تا دادهٔ تازه دیده شود). وقتی
+//   پنل بسته است فقط کش را ساکت به‌روز می‌کند تا ورود بعدی سریع باشد.
+let _gmAutoTimer = null;
+const GM_AUTO_REFRESH_MS = 5 * 60 * 1000;
+function startGmAutoRefresh() {
+    // اگر تایمر هست، چیز جدیدی نکن (به‌جز ممکن است همین حالا یک رفرش اولیه بزنیم).
+    if (_gmAutoTimer) return;
+    // رفرش اولیهٔ ساکت: اگر کش قدیمی است (بیش از ۵ دقیقه)، همین حالا بزن.
+    const s = gmGetState();
+    const cache = s.cache || {};
+    let oldest = Infinity;
+    for (const sym of s.symbols) { const e = cache[sym]; if (e && e.ts < oldest) oldest = e.ts; }
+    if (!isFinite(oldest) || (Date.now() - oldest) >= GM_AUTO_REFRESH_MS) {
+        refreshGlobalMarket(false, true);
+    }
+    _gmAutoTimer = setInterval(() => {
+        // فقط اگر نمادی در کش هست؛ وگرنه صبر کن تا کاربر وارد شود.
+        const st = gmGetState();
+        if (!st.symbols.length) return;
+        refreshGlobalMarket(false, true);
+    }, GM_AUTO_REFRESH_MS);
+    // وقتی پنل بسته شد، تایمر را متوقف کن (منابع را آزاد کن).
+    const overlay = document.getElementById('globalMarketOverlay');
+    if (overlay && !overlay._gmAutoBound) {
+        overlay._gmAutoBound = true;
+        const obs = new MutationObserver(() => {
+            if (!overlay.classList.contains('active') && _gmAutoTimer) {
+                clearInterval(_gmAutoTimer); _gmAutoTimer = null;
+            }
+        });
+        obs.observe(overlay, { attributes: true, attributeFilter: ['class'] });
+    }
+}
+
+// رسم کندل‌های روزانه روی canvas (مینی‌چارت)
+// 🔧 v288.2-۳: قیمت (min/max) در سمت چپ و تاریخ شروع/پایان در سمت راست
+//   نمودار نمایش داده می‌شود. کندل‌ها در ناحیهٔ داخلی با padding چپ/راست
+//   رسم می‌شوند تا متن روی نمودار نیفتد.
+function drawGmCandles(canvas, klines) {
+    const ctx = canvas.getContext('2d');
+    const W = canvas.width, H = canvas.height;
+    ctx.clearRect(0, 0, W, H);
+    // هر کندل: [openTime, open, high, low, close, volume, ...]
+    const candles = klines.map(k => ({
+        t: parseInt(k[0]),
+        o: parseFloat(k[1]), h: parseFloat(k[2]), l: parseFloat(k[3]), c: parseFloat(k[4])
+    }));
+    if (!candles.length) return;
+    let minP = Infinity, maxP = -Infinity;
+    for (const cnd of candles) { if (cnd.l < minP) minP = cnd.l; if (cnd.h > maxP) maxP = cnd.h; }
+    const range = (maxP - minP) || 1;
+    // padding: چپ و راست برای متن قیمت/تاریخ، بالا و پایین کمی فاصله.
+    const padL = 52, padR = 58, padT = 6, padB = 6;
+    const innerW = W - padL - padR;
+    const innerH = H - padT - padB;
+    const cw = innerW / candles.length;
+    const bodyW = Math.max(1, cw * 0.6);
+    // ── کندل‌ها ──
+    for (let i = 0; i < candles.length; i++) {
+        const cnd = candles[i];
+        const x = padL + i * cw + cw / 2;
+        const yH = padT + (1 - (cnd.h - minP) / range) * innerH;
+        const yL = padT + (1 - (cnd.l - minP) / range) * innerH;
+        const yO = padT + (1 - (cnd.o - minP) / range) * innerH;
+        const yC = padT + (1 - (cnd.c - minP) / range) * innerH;
+        const up = cnd.c >= cnd.o;
+        ctx.strokeStyle = up ? '#2e7d32' : '#c62828';
+        ctx.fillStyle = up ? '#66bb6a' : '#ef5350';
+        // سایه (ویک)
+        ctx.beginPath(); ctx.moveTo(x, yH); ctx.lineTo(x, yL); ctx.stroke();
+        // بدنه
+        const top = Math.min(yO, yC), bh = Math.max(1, Math.abs(yO - yC));
+        ctx.fillRect(x - bodyW / 2, top, bodyW, bh);
+    }
+    // ── قیمت در سمت چپ: max در بالا، min در پایین ──
+    ctx.fillStyle = '#666';
+    ctx.font = '9px sans-serif';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+    ctx.fillText(fmtPrice(maxP), 2, padT);
+    ctx.textBaseline = 'bottom';
+    ctx.fillText(fmtPrice(minP), 2, H - padB);
+    // خطوط راهنمای افقی نازک برای max/min
+    ctx.strokeStyle = 'rgba(150,150,150,0.25)';
+    ctx.lineWidth = 1;
+    ctx.setLineDash([2, 3]);
+    ctx.beginPath(); ctx.moveTo(padL, padT); ctx.lineTo(W - padR, padT); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(padL, H - padB); ctx.lineTo(W - padR, H - padB); ctx.stroke();
+    ctx.setLineDash([]);
+    // ── تاریخ در سمت راست: اولین و آخرین کندل (بازهٔ ۶ ماه) ──
+    const firstT = candles[0].t, lastT = candles[candles.length - 1].t;
+    const fmtDate = (ts) => {
+        const d = new Date(ts);
+        // نمایش ماه/سال شمسی خلاصه (مثلاً ۳/۰۶ و ۹/۱۲)
+        try {
+            return new Intl.DateTimeFormat('fa-IR', { month: 'short', day: 'numeric' }).format(d);
+        } catch (e) {
+            return (d.getMonth() + 1) + '/' + d.getDate();
+        }
+    };
+    ctx.fillStyle = '#666';
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'top';
+    ctx.fillText(fmtDate(firstT), W - 2, padT);
+    ctx.textBaseline = 'bottom';
+    ctx.fillText(fmtDate(lastT), W - 2, H - padB);
+    // برچسب «۶ ماه» در وسط سمت راست
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#888';
+    ctx.fillText('۶ماه', W - 2, H / 2);
+}
+
+// قالب‌بندی قیمت فشرده برای برچسب نمودار (مثلاً 56k, 2.6k, 299k)
+function fmtPrice(p) {
+    if (!isFinite(p)) return '—';
+    if (p >= 1000) {
+        const k = p / 1000;
+        return (k >= 100 ? k.toFixed(0) : k.toFixed(1)) + 'k';
+    }
+    return p.toFixed(p < 1 ? 4 : 2);
+}
+
+
+// ════════════════════════════════════════════════════════════════════
 // فرم جستجو با فیلترهای:
 //   - متن تسک (جستجو)
 //   - شرکت / سمت / درصد کارپردازی شخص (۳ حالت: =۰، ≠۰، عدد مشخص)
@@ -31225,8 +32420,14 @@ function showToast(msg) {
 // ────────────────────────────────────────────────────────────────────
 // ============ Header date ============
 function updateHeaderDate() {
-    const el = document.getElementById('headerDate');
-    if (el) el.textContent = toPersianDigits(toJalaliLong(new Date()));
+    // 🔧 v287.7 الف (الزام کاربر): هدر سه‌خطی —
+    //   خط ۲ = روز هفته، خط ۳ = تاریخ شمسی بدون ساعت.
+    //   (خط ۱ = «یادآور صوتی» در h1 ثابت است.)
+    const now = new Date();
+    const wdEl = document.getElementById('headerWeekday');
+    if (wdEl) wdEl.textContent = toPersianDigits(jalaliWeekdays[now.getDay()]);
+    const dtEl = document.getElementById('headerDate');
+    if (dtEl) dtEl.textContent = toPersianDigits(toJalaliDateOnlyNoWeekday(now));
 }
 
 // ════════════════════════════════════════════════════════════════════
@@ -32331,6 +33532,11 @@ document.addEventListener('DOMContentLoaded', async () => {
     // 🔧 v242: initRecognition حذف شد — ضبط تسک عین حسابداری است و هر بار
     // شروع، خودش یک new SR() تازه می‌سازد (بدون شیء سراسری از قبل ساخته)
     updateHeaderDate();
+    // 🔧 v287.7 ج: اعمال رنگ‌بندی هواشناسی هدر در بارگذاری اولیه
+    refreshWeatherHeader();
+    // 🔧 v287.8-۳: آپدیت اتوماتیک دما هنگام ورود مجدد + listenerهای visibility/focus
+    bindWeatherAutoRefresh();
+    refreshWeatherData(false);
     // 🔧 v156: همگام‌سازی ارتفاع هدر در بارگذاری اولیه
     syncHeaderHeight();
     // و بعد از رندر اولیه
@@ -32549,6 +33755,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     setInterval(() => {
         render();
         updateHeaderDate();
+        // 🔧 v287.7 ج: رنگ‌بندی هدر را هم در رفرش دوره‌ای نگه‌دار
+        refreshWeatherHeader();
         checkNotifications();
     }, 30000);
 

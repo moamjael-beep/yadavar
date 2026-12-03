@@ -1,1 +1,1 @@
-v287.6-2026-12-02-compact-rows
+v288.2-2026-12-03-gm-cache-autorefresh-6mo-axislabels
