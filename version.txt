@@ -1,1 +1,1 @@
-v289.50-2026-12-10-simple-fn-names
+v289.52-2026-12-10-fn-name-resolver

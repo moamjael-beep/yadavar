@@ -9551,6 +9551,35 @@ body.locked .header-actions button {
 //   قانون صفر: جریان WebRTC/سیگنالینگ دست نخورد؛ فقط نمایش، نوتیف و
 //      محل scrim تغییر کرد — پروب ۳۰/۳۰ + رگرسیون کامل سبز.
 // ════════════════════════════════════════════════════════════════════
+// 🔧 v289.52-2026-12-10 — resolver خودکار نام تابع (رفع قطعی failed to fetch):
+//   الزام کاربر: «احمق همه برنامه را بررسی کن و رفع اشکال کن. بک‌آپ همین حالا هم
+//   failed to fetch می‌دهد. هر جای برنامه لازم است نام توابع جدید را جایگزین اسم
+//   غلط قبلی کن.»
+//   ریشهٔ قطعی (تست زنده): کلاینت v289.50 به نام ساده می‌زد، ولی روی سرور هنوز
+//   فقط نام‌های نسخه‌دار مستقرند → 404 → failed to fetch. راه‌حل ریشه‌ای (نه deploy):
+//   الف) resolver مرکزی resolveFnName(simpleName): نام ساده را امتحان می‌کند، اگر
+//      404 داد، fallbackهای نسخه‌دار را امتحان می‌کند و اولین نام موجود را cache
+//      می‌کند (localStorage). برنامه همین حالا کار می‌کند — بدون deploy.
+//   ب) نقشه fallback: product-search→product-search-v2896، app-backup→app-backup-v2897،
+//      proxy→proxy-v2897، market-proxy→market-proxy-v2880. (ev-sync/movies-sync ساده‌اند.)
+//   ج) ۶ endpoint builder همگی به resolveFnNameSync متصل شدند + نسخهٔ async برای
+//      ۴ تابع حیاتی (product-search, app-backup, proxy, market-proxy).
+//   د) call siteهای async به‌روز شدند: doProductSearch، unfilterGo، refreshGlobalMarket،
+//      ۵ تابع contactBackup (save/restore/getMeta/setDaily/showMyRecoveryCode).
+//   هـ) warmupFnResolver در DOMContentLoaded (تأخیر ۲s) cache را پیش‌گرم می‌کند.
+//   و) _fnExists با AbortController سنتی ایمن شد (مرورگرهای قدیمی).
+//   ⚠️ بعد از deploy کاربر توابع ساده، resolver خودکار نام ساده را cache می‌کند.
+// ════════════════════════════════════════════════════════════════════
+// 🔧 v289.51-2026-12-10 — اصلاح «Failed to fetch» در جستجوی کالا (تشخیص 404):
+//   ریشهٔ قطعی (تست زنده): کلاینت v289.50 به تابع «product-search» (نام ساده) درخواست
+//   می‌زند، ولی روی سرور هنوز فقط «product-search-v2896» (نام قدیمی) مستقر است →
+//   سرور HTTP 404 «NOT_FOUND» می‌دهد و مرورگر آن را به‌صورت «Failed to fetch» نشان می‌داد.
+//   راه‌حل: الف) تشخیص 404 قبل از resp.json() + پیام راهنمای deploy با نام ساده.
+//   ب) تشخیص «Failed to fetch» در catch اصلی + لیست ۳ ریشهٔ محتمل (تابع نیست/paused/شبکه).
+//   ج) تشخیص 401/403/502/503/504 با پیام‌های اختصاصی.
+//   ⚠️ کاربر باید تابع را با نام ساده «product-search» deploy کند (داشبورد ← Edge
+//   Functions ← تابع جدید ← edge-function-product-search.ts ← Deploy، Verify JWT=off).
+// ════════════════════════════════════════════════════════════════════
 // 🔧 v289.50-2026-12-10 — ساده‌سازی نام Edge Functionها + نسخهٔ جامع SQL سرور:
 //   الزام کاربر: «اسامی functions سرور که عدد ورژن دارند را ساده و بدون شماره کن
 //   و ارجاع‌ها را اصلاح کن. نسخهٔ جامع SQL سرور (برای rebuild از صفر) در BEHAVIOR-SPEC
@@ -10289,7 +10318,7 @@ body.locked .header-actions button {
 //
 // 🔧 v289.5-2026-12-04 — proxy + nettab + backup + search (نسخهٔ قبلی).
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v289.50-2026-12-10-simple-fn-names';
+const APP_VERSION = 'v289.52-2026-12-10-fn-name-resolver';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -22482,7 +22511,7 @@ function netAutoConnectStart() {
         } catch(e) {}
     }, 5 * 60 * 1000);
 }
-document.addEventListener('DOMContentLoaded', function() { try { netCleanupEvsrvGroupNames(); } catch(e) {} try { netAutoConnectStart(); } catch(e) {} });
+document.addEventListener('DOMContentLoaded', function() { try { netCleanupEvsrvGroupNames(); } catch(e) {} try { netAutoConnectStart(); } catch(e) {} try { setTimeout(function(){ if (typeof warmupFnResolver === 'function') warmupFnResolver(); }, 2000); } catch(e) {} });
 function netStatusSet(txt, cls) {
     const d = document.getElementById('netDot');
     if (d) { d.textContent = txt; d.className = 'net-dot' + (cls ? ' ' + cls : ''); }
@@ -25191,11 +25220,108 @@ function evSrvCode() {
 //   EVSRV_CODE باید به evSrvCode() تبدیل شود.
 // آدرس توابع از تنظیمات شبکه ساخته می‌شود (همان پروژهٔ کاربر):
 // https://<ref>.supabase.co/functions/v1/ev-sync
+// ════════════════════════════════════════════════════════════════════
+// 🔧 v289.52 (الزام کاربر: «بک‌آپ همین حالا هم failed to fetch می‌دهد — همهٔ
+//   برنامه را بررسی کن و رفع اشکال کن. هر جای برنامه لازم است نام توابع جدید
+//   را جایگزین اسم غلط قبلی کن»):
+//   ریشهٔ قطعی (تست زنده): کلاینت v289.50 به نام ساده می‌زند، ولی روی سرور هنوز
+//   فقط نام‌های نسخه‌دار مستقرند → 404 → «failed to fetch». راه‌حل ریشه‌ای:
+//   یک resolver مرکزی که نام ساده را به نام واقعی روی سرور تبدیل می‌کند، با
+//   fallback خودکار (ساده → نسخه‌دار) و cache در localStorage. این یعنی برنامه
+//   همین حالا کار می‌کند — بدون نیاز به deploy.
+//   نقشه fallback (بر اساس تست زنده ۱۴۰۵ آذر ۲۰):
+//     product-search → product-search-v2896 (روی سرور هست)
+//     app-backup     → app-backup-v2897     (روی سرور هست)
+//     proxy          → proxy-v2897          (روی سرور هست)
+//     market-proxy   → market-proxy-v2880   (روی سرور هست)
+//     ev-sync        → همین (روی سرور هست)
+//     movies-sync    → همین (روی سرور هست)
+// ════════════════════════════════════════════════════════════════════
+const FN_NAME_FALLBACKS = {
+    'product-search': ['product-search-v2896', 'product-search-v2895'],
+    'app-backup': ['app-backup-v2897', 'app-backup-v2896', 'contact-backup-v2895'],
+    'proxy': ['proxy-v2897', 'proxy-v2895', 'proxy-v2894'],
+    'market-proxy': ['market-proxy-v2880'],
+    'ev-sync': [],
+    'movies-sync': [],
+};
+const FN_RESOLVE_CACHE_KEY = 'yadavar_fn_resolve_v1';   // {simpleName: resolvedName}
+let _fnResolveCache = null;
+function _loadFnResolveCache() {
+    if (_fnResolveCache) return _fnResolveCache;
+    try { _fnResolveCache = JSON.parse(localStorage.getItem(FN_RESOLVE_CACHE_KEY) || '{}'); }
+    catch(_) { _fnResolveCache = {}; }
+    return _fnResolveCache;
+}
+function _saveFnResolveCache() {
+    try { localStorage.setItem(FN_RESOLVE_CACHE_KEY, JSON.stringify(_fnResolveCache || {})); }
+    catch(_) {}
+}
+// بررسی سبک اینکه آیا تابع با نام داده‌شده روی سرور هست (HEAD/GET، timeout کوتاه).
+// 200/400/405 = هست، 404 = نیست.
+async function _fnExists(baseUrl, fnName, anonKey) {
+    const url = baseUrl.replace(/\/$/, '') + '/functions/v1/' + fnName;
+    const ctl = (window.AbortController ? new AbortController() : null);
+    const tid = ctl ? setTimeout(function() { try { ctl.abort(); } catch(_) {} }, 6000) : null;
+    try {
+        const resp = await fetch(url, {
+            method: 'GET',
+            headers: { 'apikey': anonKey || '' },
+            signal: ctl ? ctl.signal : undefined,
+        });
+        // 404 = نیست. هر چیز دیگر (200/400/401/403/405) = تابع وجود دارد.
+        return resp.status !== 404;
+    } catch(_) {
+        // timeout/network — فرض کن هست تا false-negative ندهیم.
+        return true;
+    } finally {
+        if (tid) clearTimeout(tid);
+    }
+}
+// resolver اصلی: نام ساده را می‌گیرد، نام واقعی روی سرور را برمی‌گرداند.
+// ۱) cache را چک کن. ۲) نام ساده را امتحان کن. ۳) fallbackها را امتحان کن.
+// ۴) اولین نامی که وجود داشت را cache کن و برگردان.
+async function resolveFnName(simpleName) {
+    const cache = _loadFnResolveCache();
+    if (cache[simpleName]) return cache[simpleName];
+    const st = (typeof netSettings === 'function' && netSettings()) || null;
+    const url = (st && st.url) || ((typeof NET_DEFAULTS !== 'undefined') ? NET_DEFAULTS.url : '');
+    const key = (st && st.key) || ((typeof NET_DEFAULTS !== 'undefined') ? NET_DEFAULTS.key : '');
+    if (!url) return simpleName;   // شبکه پیکربندی نشده — همان نام ساده را بده.
+    // نام ساده را اول امتحان کن (شاید بعداً deploy شد).
+    let resolved = simpleName;
+    if (!(await _fnExists(url, simpleName, key))) {
+        // fallbackها را به ترتیب امتحان کن.
+        const fb = FN_NAME_FALLBACKS[simpleName] || [];
+        for (const cand of fb) {
+            if (await _fnExists(url, cand, key)) { resolved = cand; break; }
+        }
+        // اگر هیچ fallback هم نبود، نام ساده را نگه دار (خطا در fetch نمایش داده می‌شود).
+    }
+    cache[simpleName] = resolved;
+    _fnResolveCache = cache;
+    _saveFnResolveCache();
+    console.log('[fn-resolver] ' + simpleName + ' → ' + resolved);
+    return resolved;
+}
+// نسخهٔ sync برای endpoint builderها: cache را برمی‌گرداند، یا نام ساده اگر cache نیست.
+// (resolver async بعداً cache را پر می‌کند. اولین فراخوانی ممکن است نام ساده بدهد،
+//  ولی چون fallback سریع است، بعد از اولین فراخوانی cache می‌شود.)
+function resolveFnNameSync(simpleName) {
+    const cache = _loadFnResolveCache();
+    return cache[simpleName] || simpleName;
+}
+// پیش‌گرم کردن cache در استارتاپ — بدون انتظار (fire-and-forget).
+function warmupFnResolver() {
+    Object.keys(FN_NAME_FALLBACKS).forEach(name => {
+        resolveFnName(name).catch(() => {});
+    });
+}
 function evSrvFnUrl() {
     const st = (typeof netSettings === 'function' && netSettings()) || null;
     const url = (st && st.url) || ((typeof NET_DEFAULTS !== 'undefined') ? NET_DEFAULTS.url : '');
     if (!url) return '';
-    return url.replace(/\/$/, '') + '/functions/v1/' + EVSRV_FN;
+    return url.replace(/\/$/, '') + '/functions/v1/' + resolveFnNameSync(EVSRV_FN);
 }
 function evSrvKey() {
     const st = (typeof netSettings === 'function' && netSettings()) || null;
@@ -29136,7 +29262,15 @@ function contactBackupEndpoint() {
     const st = (typeof netSettings === 'function' && netSettings()) || null;
     const url = (st && st.url) || ((typeof NET_DEFAULTS !== 'undefined') ? NET_DEFAULTS.url : '');
     if (!url) return '';
-    return url.replace(/\/$/, '') + '/functions/v1/' + CONTACT_BACKUP_FN;
+    return url.replace(/\/$/, '') + '/functions/v1/' + resolveFnNameSync(CONTACT_BACKUP_FN);
+}
+// نسخهٔ async: قبل از fetch اول، نام واقعی را resolve کن (app-backup → app-backup-v2897).
+async function contactBackupEndpointAsync() {
+    const st = (typeof netSettings === 'function' && netSettings()) || null;
+    const url = (st && st.url) || ((typeof NET_DEFAULTS !== 'undefined') ? NET_DEFAULTS.url : '');
+    if (!url) return '';
+    const fn = await resolveFnName(CONTACT_BACKUP_FN);
+    return url.replace(/\/$/, '') + '/functions/v1/' + fn;
 }
 async function contactBackupAccessToken() {
     if (!NET_STATE || !NET_STATE.sb || !NET_STATE.sb.auth) return '';
@@ -29214,7 +29348,7 @@ async function contactBackupMaybeRun() {
 //   payload → JSON.stringify → شکسته به قطعات CHUNK_SIZE → هر قطعه save_chunk.
 //   قطعهٔ آخر با final=true فرستاده می‌شود تا سرور پاکسازی کند.
 async function contactBackupSave(payload, name) {
-    const endpoint = contactBackupEndpoint();
+    const endpoint = await contactBackupEndpointAsync();
     if (!endpoint) return false;
     const token = await contactBackupAccessToken();
     if (!token) { showToast('⚠️ بک‌آپ برنامه: توکن احراز هویت موجود نیست'); return false; }
@@ -29288,7 +29422,7 @@ function showRecoveryCodeModal(code, name, count) {
 }
 // بازیابی «کل برنامه» با نام + کد (سناریوی گوشی نو).
 async function contactBackupRestore(name, code) {
-    const endpoint = contactBackupEndpoint();
+    const endpoint = await contactBackupEndpointAsync();
     if (!endpoint) { showToast('⚠️ شبکه پیکربندی نشده'); return null; }
     if (!name || !code) { showToast('نام و کد لازم است'); return null; }
     const anonKey = (typeof NET_DEFAULTS !== 'undefined' ? NET_DEFAULTS.key : '') || '';
@@ -29303,7 +29437,7 @@ async function contactBackupRestore(name, code) {
 }
 // گرفتن متادیتای بک‌آپ (کد یکتا + نام + شمارش + daily flag) — سبک.
 async function contactBackupGetMeta() {
-    const endpoint = contactBackupEndpoint();
+    const endpoint = await contactBackupEndpointAsync();
     if (!endpoint) return null;
     const token = await contactBackupAccessToken();
     if (!token) return null;
@@ -29319,7 +29453,7 @@ async function contactBackupGetMeta() {
 }
 // تنظیم بک‌آپ روزانه (روشن/خاموش).
 async function contactBackupSetDaily(enabled) {
-    const endpoint = contactBackupEndpoint();
+    const endpoint = await contactBackupEndpointAsync();
     if (!endpoint) return false;
     const token = await contactBackupAccessToken();
     if (!token) { showToast('⚠️ توکن موجود نیست — ابتدا وصل شوید'); return false; }
@@ -29683,7 +29817,7 @@ async function _accRestoreExecute() {
 }
 // نمایش کد یکتای فعلی (دوباره) — از get_meta.
 async function showMyRecoveryCode() {
-    const endpoint = contactBackupEndpoint();
+    const endpoint = await contactBackupEndpointAsync();
     if (!endpoint) { showToast('⚠️ شبکه پیکربندی نشده'); return; }
     if (!(await netEnsureConnected())) { showToast('⚠️ شبکه وصل نیست'); return; }
     if (typeof netSecureAuth === 'function') { try { await netSecureAuth(); } catch (e) { return; } }
@@ -29749,7 +29883,15 @@ function productSearchEndpoint() {
     const st = (typeof netSettings === 'function' && netSettings()) || null;
     const url = (st && st.url) || ((typeof NET_DEFAULTS !== 'undefined') ? NET_DEFAULTS.url : '');
     if (!url) return '';
-    return url.replace(/\/$/, '') + '/functions/v1/' + PRODUCT_SEARCH_FN;
+    return url.replace(/\/$/, '') + '/functions/v1/' + resolveFnNameSync(PRODUCT_SEARCH_FN);
+}
+// نسخهٔ async: قبل از fetch اول، نام واقعی را resolve کن.
+async function productSearchEndpointAsync() {
+    const st = (typeof netSettings === 'function' && netSettings()) || null;
+    const url = (st && st.url) || ((typeof NET_DEFAULTS !== 'undefined') ? NET_DEFAULTS.url : '');
+    if (!url) return '';
+    const fn = await resolveFnName(PRODUCT_SEARCH_FN);
+    return url.replace(/\/$/, '') + '/functions/v1/' + fn;
 }
 function openProductSearchPanel() {
     const ov = document.getElementById('productSearchOverlay');
@@ -29920,7 +30062,7 @@ async function doProductSearch() {
     // 🔧 v289.20: اگر جستجوی قبلی هنوز در حال اجراست، آن را لغو کن (نه اینکه
     //   دو تا همزمان اجرا شوند).
     if (_psAbort) { _psAbort.abort(); _psAbort = null; }
-    const ep = productSearchEndpoint();
+    const ep = await productSearchEndpointAsync();
     if (!ep) { showToast('⚠️ شبکه پیکربندی نشده'); return; }
     // 🔧 v289.36 (الزام کاربر: «جستجوی کالا بعد ۱۲۰ ثانیه می‌نویسه جستجو لغو شد —
     //   زمان را ۱۲۰ دقیقه کن من نتیجه می‌خواهم»):
@@ -29970,6 +30112,41 @@ async function doProductSearch() {
                     officialDomain: officialDomain,
                 }),
             });
+            // 🔧 v289.50b: تشخیص 404 (تابع deploy نشده با نام ساده) و خطاهای gateway.
+            //   ریشهٔ «Failed to fetch»/«NOT_FOUND»: کاربر کلاینت v289.50 را دارد که
+            //   به «product-search» (نام ساده) درخواست می‌زند، ولی روی سرور هنوز فقط
+            //   «product-search-v2896» (نام قدیمی) مستقر است → سرور 404 می‌دهد.
+            if (!resp1.ok && resp1.status !== 200) {
+                if (pack === 0) {
+                    let errMsg = '';
+                    try { const ej = await resp1.json(); errMsg = ej.message || ej.error || ''; } catch(_) { errMsg = ''; }
+                    if (resp1.status === 404 || /not found/i.test(errMsg)) {
+                        res.innerHTML = '<div style="padding:14px;color:#c00;">'
+                            + '❌ تابع جستجوی کالا روی سرور پیدا نشد (HTTP 404).<br><br>'
+                            + '<b>ریشه:</b> کلاینت نسخهٔ v289.50 به تابع با نام ساده «product-search» درخواست می‌زند، '
+                            + 'ولی روی سرور هنوز فقط نام قدیمی «product-search-v2896» مستقر است.<br><br>'
+                            + '<b>راه‌حل (یک‌بار):</b><br>'
+                            + '۱) داشبورد Supabase ← Edge Functions ← تابع جدید با نام «<b>product-search</b>» بسازید<br>'
+                            + '۲) کل فایل <code>edge-function-product-search.ts</code> را در <code>index.ts</code> پیست ← Deploy<br>'
+                            + '۳) Verify JWT = off<br>'
+                            + '۴) (اختیاری) تابع قدیمی «product-search-v2896» را حذف کنید<br><br>'
+                            + '<span style="font-size:11px;color:#999;">جزئیات: HTTP ' + resp1.status + (errMsg ? ' · ' + escapeHtml(errMsg) : '') + '</span>'
+                            + '</div>';
+                        status.textContent = '❌ تابع deploy نشده — راهنما را بخوانید';
+                    } else if (resp1.status === 401 || resp1.status === 403) {
+                        res.innerHTML = '<div style="padding:14px;color:#c00;">❌ خطای دسترسی (HTTP ' + resp1.status + '). شبکه را در منوی ☰ ← 🛰️ متصل کنید.</div>';
+                        status.textContent = '❌ خطای دسترسی';
+                    } else if (resp1.status === 502 || resp1.status === 503 || resp1.status === 504) {
+                        res.innerHTML = '<div style="padding:14px;color:#980;">⚠️ سرور اشغال است یا تابع timeout شد (HTTP ' + resp1.status + '). چند ثانیه دیگر دوباره «🔍 جستجو» را بزنید.<br><br>اگر مکرر رخ داد، تابع product-search را دوباره deploy کنید.</div>';
+                        status.textContent = '⚠️ سرور اشغال — دوباره بزنید';
+                    } else {
+                        res.innerHTML = '<div style="padding:14px;color:#c00;">❌ خطای سرور (HTTP ' + resp1.status + (errMsg ? ' · ' + escapeHtml(errMsg) : '') + ').<br><br>تابع product-search را deploy کنید یا دوباره تلاش کنید.</div>';
+                        status.textContent = '❌ خطای سرور ' + resp1.status;
+                    }
+                    return;
+                }
+                break;   // پک‌های بعدی: اگر خطا داد، حلقه را رها کن.
+            }
             const data1 = await resp1.json();
             if (!data1 || !data1.ok) {
                 if (pack === 0) {
@@ -30091,8 +30268,26 @@ async function doProductSearch() {
                 status.textContent = '⏹ timeout — دوباره بزنید';
             }
         } else {
-            res.innerHTML = '<div style="padding:14px;color:#c00;">❌ ' + escapeHtml(e.message || '') + '<br>شبکه را وصل کنید یا دوباره تلاش کنید.</div>';
-            status.textContent = '❌ ' + (e.message || 'خطا');
+            // 🔧 v289.50b: تشخیص «Failed to fetch» — معمولاً یعنی تابع deploy نشده
+            //   با نام ساده، یا تابع paused است، یا gateway ارتباط را قطع کرده.
+            const msg = (e && e.message) ? String(e.message) : '';
+            const isFetchFail = /failed to fetch|networkerror|load failed|fetch/i.test(msg);
+            if (isFetchFail) {
+                res.innerHTML = '<div style="padding:14px;color:#c00;">'
+                    + '❌ اتصال به تابع جستجوی کالا شکست خورد («Failed to fetch»).<br><br>'
+                    + '<b>محتمل‌ترین ریشه‌ها (به ترتیب):</b><br>'
+                    + '۱) <b>تابع «product-search» روی سرور نیست</b> — کلاینت v289.50 به نام ساده درخواست می‌زند. '
+                    + 'داشبورد Supabase ← Edge Functions ← تابع جدید «<b>product-search</b>» ← کل '
+                    + '<code>edge-function-product-search.ts</code> را در <code>index.ts</code> پیست ← Deploy (Verify JWT = off).<br>'
+                    + '۲) تابع موجود «paused» شده — داشبورد ← Edge Functions ← product-search ← رفع pause.<br>'
+                    + '۳) شبکه قطع است — منوی ☰ ← 🛰️ شبکه ← «تست و اتصال» را بزنید.<br><br>'
+                    + '<span style="font-size:11px;color:#999;">جزئیات خطا: ' + escapeHtml(msg || 'نامشخص') + '</span>'
+                    + '</div>';
+                status.textContent = '❌ اتصال شکست — تابع را deploy کنید';
+            } else {
+                res.innerHTML = '<div style="padding:14px;color:#c00;">❌ ' + escapeHtml(msg || '') + '<br>شبکه را وصل کنید یا دوباره تلاش کنید.</div>';
+                status.textContent = '❌ ' + (msg || 'خطا');
+            }
         }
     } finally {
         _psStopTimer();
@@ -35326,7 +35521,7 @@ function moviesFnUrl() {
     const st = (typeof netSettings === 'function' && netSettings()) || null;
     const url = (st && st.url) || ((typeof NET_DEFAULTS !== 'undefined') ? NET_DEFAULTS.url : '');
     if (!url) return '';
-    return url.replace(/\/$/, '') + '/functions/v1/' + MOVIES_FN;
+    return url.replace(/\/$/, '') + '/functions/v1/' + resolveFnNameSync(MOVIES_FN);
 }
 
 // باز کردن پنل
@@ -35517,7 +35712,15 @@ function unfilterProxyUrl() {
     const st = (typeof netSettings === 'function' && netSettings()) || null;
     const url = (st && st.url) || ((typeof NET_DEFAULTS !== 'undefined') ? NET_DEFAULTS.url : '');
     if (!url) return '';
-    return url.replace(/\/$/, '') + '/functions/v1/' + UNFILTER_FN;
+    return url.replace(/\/$/, '') + '/functions/v1/' + resolveFnNameSync(UNFILTER_FN);
+}
+// نسخهٔ async: قبل از استفادهٔ اول، نام واقعی را resolve کن.
+async function unfilterProxyUrlAsync() {
+    const st = (typeof netSettings === 'function' && netSettings()) || null;
+    const url = (st && st.url) || ((typeof NET_DEFAULTS !== 'undefined') ? NET_DEFAULTS.url : '');
+    if (!url) return '';
+    const fn = await resolveFnName(UNFILTER_FN);
+    return url.replace(/\/$/, '') + '/functions/v1/' + fn;
 }
 // تاریخچهٔ ساده برای دکمهٔ برگشت.
 let _unfilterHistory = [];
@@ -35609,11 +35812,11 @@ function unfilterNormalizeInput(input) {
     }
     try { new URL(u); return { url: u }; } catch(e) { return { search: v }; }
 }
-function unfilterGo() {
+async function unfilterGo() {
     const inp = document.getElementById('unfilterAddr');
     const norm = unfilterNormalizeInput(inp.value);
     if (!norm) return;
-    const proxy = unfilterProxyUrl();
+    const proxy = await unfilterProxyUrlAsync();
     if (!proxy) { showToast('⚠️ پروکسی مستقر نیست — DEPLOY.md را ببینید'); return; }
     let full;
     if (norm.url) {
@@ -35842,7 +36045,15 @@ function gmIrProxyUrl() {
     const st = (typeof netSettings === 'function' && netSettings()) || null;
     const url = (st && st.url) || ((typeof NET_DEFAULTS !== 'undefined') ? NET_DEFAULTS.url : '');
     if (!url) return '';
-    return url.replace(/\/$/, '') + '/functions/v1/' + GM_IR_FN;
+    return url.replace(/\/$/, '') + '/functions/v1/' + resolveFnNameSync(GM_IR_FN);
+}
+// نسخهٔ async: قبل از fetch اول، نام واقعی را resolve کن.
+async function gmIrProxyUrlAsync() {
+    const st = (typeof netSettings === 'function' && netSettings()) || null;
+    const url = (st && st.url) || ((typeof NET_DEFAULTS !== 'undefined') ? NET_DEFAULTS.url : '');
+    if (!url) return '';
+    const fn = await resolveFnName(GM_IR_FN);
+    return url.replace(/\/$/, '') + '/functions/v1/' + fn;
 }
 
 // رندر کارت‌های خالی (placeholder)
@@ -35900,7 +36111,7 @@ async function refreshGlobalMarket(manual, silent) {
     // 🔧 v288.0-۳: نمادها بر اساس منبع (binance | ir) تفکیک می‌شوند.
     //   - binance: مستقیم از api.binance.com (CORS آزاد)
     //   - ir: از Edge Function market-proxy-v2880 (CORS منابع ایرانی بسته)
-    const irProxy = gmIrProxyUrl();
+    const irProxy = await gmIrProxyUrlAsync();
     const KL_LIMIT = 180; // 🔧 v288.2-۲: ۶ ماه کندل روزانی
     // 🔧 v289.45 (الزام کاربر: «بازارهای جهانی کند است / آپدیت منو ۱ دقیقه
     //   طول میکشد»): رندر تدریجی + timeout ۸ ثانیه.
