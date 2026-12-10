@@ -1635,6 +1635,15 @@ body { padding-bottom: 30px; padding-top: 62px; /* 🔧 v151: فضا برای ه
 .gm-sym-custom { border-style: dashed; }
 .gm-card-del { flex-shrink: 0; width: 24px; height: 24px; border: none; border-radius: 50%; background: rgba(229,57,53,0.12); color: #c62828; font-size: 18px; font-weight: 700; line-height: 1; cursor: pointer; padding: 0; display: flex; align-items: center; justify-content: center; }
 .gm-card-del:hover { background: #c62828; color: #fff; }
+/* 🔧 v289.48: استایل کارت فیلم/سریال */
+.mv-card { background:#fff; border:1px solid #e0e0e0; border-radius:12px; padding:10px 12px; margin:6px 0; box-shadow:0 2px 6px rgba(0,0,0,0.07); transition:opacity 0.2s; }
+.mv-card-head { display:flex; align-items:flex-start; gap:10px; }
+.mv-icon { font-size:20px; flex-shrink:0; line-height:1.4; }
+.mv-titles { flex:1; min-width:0; }
+.mv-title-en { font-weight:700; font-size:13px; color:#1a237e; word-wrap:break-word; }
+.mv-title-fa { font-size:12px; color:#333; margin-top:2px; word-wrap:break-word; }
+.mv-meta { font-size:10.5px; color:#888; margin-top:3px; }
+.mv-actions { flex-shrink:0; }
 .gm-add-row { display: flex; gap: 6px; margin: 6px 0; flex-wrap: wrap; align-items: center; }
 .gm-add-row select, .gm-add-row input { padding: 4px 8px; border: 1px solid #bbb; border-radius: 4px; font-size: 12px; }
 .gm-add-row input { width: 110px; direction: ltr; }
@@ -6693,6 +6702,12 @@ body.locked .header-actions button {
         <div class="hamburger-item" onclick="closeHamburgerMenuSilent(); openGlobalMarketPanel();">
             <span class="h-ico">🌍</span><span>بازار جهانی</span>
         </div>
+        <!-- 🔧 v289.48 (الزام کاربر): منوی «فیلم و سریال» — هر روز یکبار فیلم/سریال
+             باکیفیت (۱ هفته پیش + امتیاز ≥۷ فیلم / ≥۸ سریال) از YTS.mx + EZTV.re
+             با ترجمه فارسی MyMemory. تسک با persist=true (هرگز پاک نمی‌شود). -->
+        <div class="hamburger-item" onclick="closeHamburgerMenuSilent(); openMoviesPanel();">
+            <span class="h-ico">🎬</span><span>فیلم و سریال</span>
+        </div>
         <!-- 🔧 v289.4-۴ (الزام کاربر): «مرور بدون فیلتر» — صفحهٔ وب بدون فیلتر که
              تمام جستجو و بازدید از سرور ما عبور می‌کند (Edge Function پروکسی). -->
         <div class="hamburger-item" onclick="closeHamburgerMenuSilent(); openUnfilterBrowser();">
@@ -6748,6 +6763,28 @@ body.locked .header-actions button {
         <div id="globalMarketBody" style="font-size:13px; line-height:1.6;"></div>
         <div class="modal-buttons">
             <button class="btn btn-secondary" onclick="closeGlobalMarketPanel()">انصراف</button>
+        </div>
+    </div>
+</div>
+
+<!-- 🔧 v289.48 (الزام کاربر): پنل «فیلم و سریال» — نمایش فیلم/سریال‌های تازه
+     باکیفیت از YTS.mx + EZTV.re با ترجمه فارسی. هر آیتم یک تسک در گروه
+     «فیلم و سریال (شبکه‌ای)» با persist=true (هرگز پاک نمی‌شود). کاربر می‌تواند
+     «انجام شد» و «بازگردانی» بزند. -->
+<div class="modal-overlay" id="moviesOverlay" onclick="if(event.target.id==='moviesOverlay') closeMoviesPanel()">
+    <div class="modal" style="max-width:680px;">
+        <h2 style="margin:0 0 8px;">🎬 فیلم و سریال</h2>
+        <div style="font-size:11.5px;color:#555;margin-bottom:8px;line-height:1.6;">
+            فیلم‌ها و سریال‌هایی که یک هفته پیش نسخه باکیفیت (1080p) آن‌ها ارائه شده و امتیاز ≥۷ (فیلم) دارند. عنوان فارسی با MyMemory ترجمه می‌شود. هر روز یکبار به‌روز می‌شود. تسک‌ها هرگز توسط سرور پاک نمی‌شوند — «انجام شد» و «بازگردانی» کار می‌کند.
+        </div>
+        <div style="display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap;">
+            <button class="btn btn-primary" style="padding:6px 12px;font-size:12px;" onclick="moviesSyncNow()">🔄 آپدیت الآن</button>
+            <button class="btn btn-secondary" style="padding:6px 12px;font-size:12px;" onclick="moviesToggleFilter()">🎭 فقط فیلم</button>
+            <span id="moviesStatus" style="font-size:11px;color:#666;align-self:center;flex:1;">—</span>
+        </div>
+        <div id="moviesBody" style="font-size:13px;line-height:1.6;max-height:60vh;overflow-y:auto;"></div>
+        <div class="modal-buttons">
+            <button class="btn btn-secondary" onclick="closeMoviesPanel()">بستن</button>
         </div>
     </div>
 </div>
@@ -9514,6 +9551,57 @@ body.locked .header-actions button {
 //   قانون صفر: جریان WebRTC/سیگنالینگ دست نخورد؛ فقط نمایش، نوتیف و
 //      محل scrim تغییر کرد — پروب ۳۰/۳۰ + رگرسیون کامل سبز.
 // ════════════════════════════════════════════════════════════════════
+// 🔧 v289.50-2026-12-10 — ساده‌سازی نام Edge Functionها + نسخهٔ جامع SQL سرور:
+//   الزام کاربر: «اسامی functions سرور که عدد ورژن دارند را ساده و بدون شماره کن
+//   و ارجاع‌ها را اصلاح کن. نسخهٔ جامع SQL سرور (برای rebuild از صفر) در BEHAVIOR-SPEC
+//   اضافه کن. هر تغییر در آینده، نسخهٔ جامس فایل‌ها را عرضه کن نه patch یک‌خطی.»
+//   الف) نام Edge Functionها ساده شد (بدون شماره):
+//      app-backup-v2897 → app-backup، product-search-v2896 → product-search،
+//      proxy-v2897 → proxy، market-proxy-v2880 → market-proxy.
+//      (ev-sync و movies-sync از قبل ساده بودند.)
+//   ب) فایل‌های TS ساده ساخته شدند (edge-function-app-backup.ts و ...) + ارجاع‌های
+//      داخلی (deploy comment، self-reference، User-Agent) اصلاح شد.
+//   ج) همهٔ ارجاع‌های فعال در HTML به نام‌های ساده اصلاح شد:
+//      CONTACT_BACKUP_FN='app-backup'، PRODUCT_SEARCH_FN='product-search'،
+//      UNFILTER_FN='proxy'، GM_IR_FN='market-proxy'.
+//   د) DEPLOY.md کامل بازنویسی شد (نام‌های ساده + مهاجرت از نسخه‌دار).
+//   هـ) server-setup-comprehensive.sql ساخته شد — نسخهٔ جامع SQL سرور (۱۰۸۹ خط،
+//      ۶ بخش) برای rebuild از صفر. idempotent.
+//   و) بخش ۱۱ به BEHAVIOR-SPEC.md اضافه شد: فایل‌های اصلی برنامه + نسخهٔ جامع SQL
+//      + پروتکل به‌روزرسانی (نسخهٔ کامل نه patch).
+//   فایل‌های نسخه‌دار قدیمی به‌عنوان تاریخچه نگه‌داری می‌شوند ولی deploy نمی‌شوند.
+// ════════════════════════════════════════════════════════════════════
+// 🔧 v289.49-2026-12-10 — امتیاز سریال از IMDB + ارتقای شناسایی تولیدکننده:
+//   الف) فیلم/سریال (الزام کاربر: «امتیاز را از خود IMDB بگرد»): EZTV امتیاز ندارد
+//      → امتیاز هر سریال از IMDB (scrape JSON-LD از imdb.com/title/{imdbId}/) گرفته
+//      می‌شود. فیلتر ≥۸ (سریال). IMDB scrape موازی (batch 5). اگر imdb_id نبود یا
+//      IMDB fail داد یا امتیاز <۸، سریال رد می‌شود. فیلم‌ها از YTS مستقیم امتیاز دارند.
+//      timeout کلاینت moviesSyncNow از ۹۰s به ۳۰۰s (۵ دقیقه) برای IMDB scrape.
+//   ب) فیلم/سریال (الزام کاربر: «انتشار نسخه باکیفیت نه سینما»): فیلتر تاریخ روی
+//      date_uploaded (YTS) = آپلود تورنت 1080p، date_released (EZTV) = انتشار قسمت.
+//      این همان انتشار نسخهٔ باکیفیت است. year فقط نمایش (سال تولید).
+//   ج) جستجوی کالا (الزام کاربر: «ark-safety.com شناسایی نمیکند»): ۱) brand guess
+//      از list1 + list2 (قبلاً فقط list1[0]). ۲) دیکشنری ارک/هگمتانه/راحل/اسنوا
+//      اضافه. ۳) fallback جدید: از نتایج جستجوی اصلی دامنهٔ سازنده تشخیص داده
+//      می‌شود (مستقل از DDG). ۴) دامنهٔ رسمی از نتایج معمولی حذف می‌شود.
+// ════════════════════════════════════════════════════════════════════
+// 🔧 v289.48-2026-12-10 — منوی فیلم و سریال + Done/Restore رویدادها + persist:
+//   الف) منوی «فیلم و سریال» (الزام کاربر): هر روز یکبار فیلم/سریال باکیفیت
+//      (۱ هفته پیش 1080p + امتیاز ≥۷ فیلم / ≥۸ سریال) از YTS.mx + EZTV.re با
+//      ترجمه فارسی MyMemory. تسک با persist=true (هرگز پاک نمی‌شود) در گروه
+//      «فیلم و سریال (شبکه‌ای)» (MVSRV-<uid>). کاربر «انجام شد» و «بازگردانی»
+//      می‌زند. متن انگلیسی + ترجمه فارسی.
+//   ب) رویدادها Done/Restore (الزام کاربر): guard toggleDone برای رویدادهای سروری
+//      برداشته شد → «انجام شد» و «بازگردانی» باز است. برای _sv فقط همین دو
+//      دکمه + close نمایش داده می‌شود (edit/delete/suspend همچنان بسته).
+//      evServerToggleDone مستقیم روی net_tasks PATCH می‌کند.
+//   ج) persist=true (الزام کاربر: «هیچ وقت توسط سرور پاک نشوند»): ستون persist
+//      به net_tasks اضافه شد (migration SQL). ev-sync: تسک‌های آینه رویداد با
+//      persist=true ساخته می‌شوند، orphan deletion/cleanupPastTasks/dedupe برای
+//      persist=true رد می‌شود، needDone (auto-done ۱۲ساعت) برای persist=true رد
+//      می‌شود. کلاینت evSrvClientMirror هم orphan deletion برای persist=true رد
+//      می‌کند. نتیجه: تسک‌های persist=true هرگز توسط سرور پاک/بازنویسی نمی‌شوند.
+// ════════════════════════════════════════════════════════════════════
 // 🔧 v289.47-2026-12-10 — انتخاب امروز + tile نقشه رایگان (OSM):
 //   الف) متئوگرام روی روز ۱۵م بود نه امروز (الزام کاربر): ریشه — قبل از v289.46
 //      نقشه RTL بود (امروز راست، idx=14 چپ). کاربر روی «امروز بصری» کلیک کرد ولی
@@ -10201,7 +10289,7 @@ body.locked .header-actions button {
 //
 // 🔧 v289.5-2026-12-04 — proxy + nettab + backup + search (نسخهٔ قبلی).
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v289.47-2026-12-10-meteo-today-osm-tile';
+const APP_VERSION = 'v289.50-2026-12-10-simple-fn-names';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -16513,6 +16601,42 @@ function evServerEvGuardToast() {
     showToast('🔒 رویدادهای سروری قابل تغییر نیستند — فقط قابل دیدن (بعد از ۱۲ ساعت خودکار «انجام‌شده» می‌شوند)');
 }
 
+// 🔧 v289.48 (الزام کاربر: «برای رویدادها هم انجام شد و بازگردانی را باز کن»):
+//   Done/Restore برای رویدادهای سروری. مستقیم روی net_tasks PATCH می‌شود.
+//   persist=true است → سرور هرگز پاک نمی‌کند. اگر done=true باشد،
+//   ev-sync در اجرای بعدی آن را بازنویسی نمی‌کند (چون persist=true → evMirrorDone نادیده).
+async function evServerToggleDone(item) {
+    if (!item) return;
+    const sb = (typeof NET_STATE !== 'undefined') ? NET_STATE.sb : null;
+    if (!sb) { showToast('❌ شبکه وصل نیست'); return; }
+    // پیدا کردن task id در net_tasks. item.netId یا item.id ممکن است UUID باشد.
+    const taskId = item.netId || item.id;
+    if (!taskId) { showToast('❌ شناسه تسک نیست'); return; }
+    const newDone = !item.done;
+    try {
+        const patch = newDone
+            ? { done: true, completed_at: new Date().toISOString() }
+            : { done: false, completed_at: null };
+        const res = await sb.from('net_tasks').update(patch).eq('id', taskId);
+        if (res.error) throw new Error(res.error.message);
+        // به‌روزرسانی محلی (برای رندر فوری)
+        item.done = newDone;
+        item.completedAt = newDone ? new Date().toISOString() : null;
+        // re-render
+        var savedScrollY = window.scrollY;
+        expandedId = null;
+        if (typeof sortableInstance !== 'undefined' && sortableInstance) {
+            try { sortableInstance.destroy(); } catch(e) {}
+            sortableInstance = null;
+        }
+        render();
+        setTimeout(function() { initSortable(); window.scrollTo(0, savedScrollY); }, 50);
+        showToast(newDone ? 'انجام شد ✓' : 'بازگردانی شد');
+    } catch (e) {
+        showToast('❌ خطا: ' + (e.message || e));
+    }
+}
+
 // 🔧 v283.4 — الزام کاربر: «کلید آیکن روی هدر داخلی هر گروه را به عنوان یک
 // کلید در نظر بگیر که اگر کلیک شود گروه به صورت یکپارچه بدون زیرگروه‌ها
 // نمایش داده می‌شود. انگار که تسک‌ها هیچ زیرگروهی ندارند و گروه هم هدرهای
@@ -16895,6 +17019,12 @@ function renderTasksView(groupId) {
             <div class="detail-row urgent-toggle-row"><span class="detail-label">⏳ بخشی از کار:</span><label class="urgent-checkbox-label"><input type="checkbox" class="urgent-checkbox" ${item.partialDone ? 'checked' : ''} onchange="toggleTaskPartialDone('${item.id}')"> <span>انجام بخشی از کار</span></label></div>
             ${(() => { const tc = item.contactId ? getContactById(item.contactId) : null; return `<div class="detail-row detail-contact-row"><span class="detail-label">👤 شخص:</span><span class="detail-value">${tc ? escapeHtml(tc.name) + (tc.company ? ' — ' + escapeHtml(tc.company) : '') + (tc.primaryPhone ? ' • ' + escapeHtml(tc.primaryPhone) : '') : 'بدون شخص'}</span><button class="detail-contact-edit-btn" onclick="event.stopPropagation(); changeTaskContact('${item.id}')" title="${tc ? 'ویرایش/تغییر شخص' : 'افزودن شخص'}">✏️</button></div>`; })()}
             <div class="item-actions">${
+                // 🔧 v289.48 (الزام کاربر: «برای رویدادها هم انجام شد و بازگردانی را باز کن»):
+                //   برای رویدادهای سروری (_sv) فقط دکمه toggle (Done/Restore) و close-details.
+                //   بقیه دکمه‌ها (edit/delete/suspend) همچنان بسته‌اند.
+                _sv
+                    ? '<button class="action-btn" data-action="toggle">' + (item.done ? '↩ بازگردانی' : '✓ انجام شد') + '</button><button class="action-btn secondary" data-action="close-details">✕ انصراف</button>'
+                    :
                 // 🔧 v133: دکمه‌ها بسته به حالت تسک متفاوت‌اند
                 item.cancelled == true
                     ? '<button class="action-btn" data-action="restore-cancelled">↩ بازگردانی</button><button class="action-btn" data-action="edit">✏️ ویرایش</button><button class="action-btn danger" data-action="delete">🗑 حذف</button><button class="action-btn secondary" data-action="close-details">✕ انصراف</button>'
@@ -16944,6 +17074,10 @@ function renderTasksView(groupId) {
         div.addEventListener('click', (e) => {
             const action = e.target.dataset.action;
             if (_sv) {   // 🔧 v283.2: دیدنِ جزییات باز است (نمای حالت اول)؛ هیچ تغییری مجاز نیست — فقط «بستن»
+                // 🔧 v289.48 (الزام کاربر: «برای رویدادها هم انجام شد و بازگردانی را باز کن»):
+                //   toggle (Done/Restore) برای رویدادهای سروری هم باز است. بقیه کنترل‌ها
+                //   (delete/edit/pin/urgent) همچنان بسته‌اند.
+                if (action === 'toggle') { e.stopPropagation(); toggleDone(item.id); return; }
                 if (action === 'close-details') { e.stopPropagation(); toggleExpand(item.id); return; }
                 if (e.target.closest('.item-details')) return;   // کلیک داخل جزییات = هیچ (فقط نمایش)
                 toggleExpand(item.id);   // کلیک روی خودِ تسک = باز/بستن جزییات
@@ -17202,7 +17336,14 @@ function toggleDone(id) {
     const items = getDB();
     const item = items.find(i => i.id === id);
     if (!item) return;
-    if (isServerEvTask(item)) { evServerEvGuardToast(); return; }   // 🔧 v283.0: رویداد سروری فقط‌خواندنی
+    // 🔧 v289.48 (الزام کاربر: «برای رویدادها هم انجام شد و بازگردانی را باز کن»):
+    //   قبلاً رویدادهای سروری فقط‌خواندنی بودند (guard). حالا Done/Restore باز است.
+    //   چون این تسک‌ها در net_tasks (نه DB محلی) هستند، Done/Restore مستقیم روی
+    //   سرور PATCH می‌شود. persist=true است → سرور هرگز پاک نمی‌کند.
+    if (isServerEvTask(item)) {
+        evServerToggleDone(item);
+        return;
+    }
 
     // Toggle done state
     item.done = !item.done;
@@ -25886,7 +26027,7 @@ async function evSrvClientMirror() {
             return true;
         }
         // ② تسک‌های آینهٔ موجود در گروه
-        const tkRes = await sb.from('net_tasks').select('id,title,deadline,done,deleted,subgroup_id')
+        const tkRes = await sb.from('net_tasks').select('id,title,deadline,done,deleted,subgroup_id,persist')
             .eq('group_id', evg.id).eq('owner_id', 'ev-sync').limit(500);
         if (tkRes.error || !tkRes.data) return;
         const tkRows = tkRes.data;
@@ -25929,8 +26070,10 @@ async function evSrvClientMirror() {
             }
         }
         // ③ تسک‌های یتیم — subgroup_id که دیگر رویدادی ندارد → حذف
+        // 🔧 v289.48 (الزام کاربر: «هیچ وقت توسط سرور پاک نشوند»): تسک‌های با
+        //   persist=true هرگز پاک نمی‌شوند (حتی یتیم). کاربر Done/Restore می‌زند.
         const orphanIds = [];
-        (tkRows || []).forEach(function(t) { const k = String(t.subgroup_id || ''); if (k && !seenKeys[k]) orphanIds.push(String(t.id)); });
+        (tkRows || []).forEach(function(t) { const k = String(t.subgroup_id || ''); if (k && !seenKeys[k] && t.persist !== true) orphanIds.push(String(t.id)); });
         for (const oid of orphanIds.slice(0, 60)) {
             try { await sb.from('net_tasks').delete().eq('id', oid); } catch(e) {}
         }
@@ -26745,6 +26888,10 @@ function netEnsureGroupInMain(g, isOwner) {
     //   داده می‌شود. نام سرور را نادیده می‌گیریم و نام تمیز را اعمال می‌کنیم.
     if (g.code && typeof g.code === 'string' && g.code.indexOf('EVSRV-') === 0) {
         g.name = 'رویدادها (شبکه‌ای)';
+    }
+    // 🔧 v289.48: گروه فیلم/سریال (MVSRV-<uid>) نام ثابت «فیلم و سریال (شبکه‌ای)».
+    if (g.code && typeof g.code === 'string' && g.code.indexOf('MVSRV-') === 0) {
+        g.name = 'فیلم و سریال (شبکه‌ای)';
     }
     try {
         const list = netMyGroups();
@@ -28960,7 +29107,7 @@ function netContactResponseIncoming(p) {
 // ══════════════════════════════════════════════════════════════════
 // 💾 v289.5-۳ (الزام کاربر): بک‌آپ اتوماتیک روزانه اشخاص روی سرور +
 //   بازیابی با نام + کد یکتا (سناریوی سوختن گوشی).
-//   • هر ۲۴ ساعت یک‌بار، کل اشخاص به تابع contact-backup-v2895 فرستاده
+//   • هر ۲۴ ساعت یک‌بار، کل اشخاص به تابع app-backup فرستاده
 //     می‌شود و در جدول net_contact_backups ذخیره می‌شود.
 //   • اولین بک‌آپ یک recovery_code ۸ رقمی تولید می‌کند که به کاربر نمایش
 //     داده می‌شود و باید آن را یاد بگیرد.
@@ -28980,7 +29127,7 @@ function netContactResponseIncoming(p) {
 //   f) «بازیابی اکانت یکتا» فقط هویت شبکه (net) را برمی‌گرداند؛
 //      «بازیابی اطلاعات برنامه» کل داده‌ها را.
 // ══════════════════════════════════════════════════════════════════
-const CONTACT_BACKUP_FN = 'app-backup-v2897';
+const CONTACT_BACKUP_FN = 'app-backup';
 const CONTACT_BACKUP_KEY = 'yadavar_app_backup_v1';
 const CONTACT_BACKUP_INTERVAL = 24 * 60 * 60 * 1000;       // ۲۴ ساعت
 const CHUNK_SIZE = 500 * 1024;                              // ~۵۱۲KB هر قطعه
@@ -29597,7 +29744,7 @@ async function backupNowFromSettings() {
 //   (list1 AND list2 NOT notList) + سورت قیمت + فقط موجود.
 //   Edge Function: product-search-v2895 (DuckDuckGo + استخراج قیمت/موجودی).
 // ══════════════════════════════════════════════════════════════════
-const PRODUCT_SEARCH_FN = 'product-search-v2896';
+const PRODUCT_SEARCH_FN = 'product-search';
 function productSearchEndpoint() {
     const st = (typeof netSettings === 'function' && netSettings()) || null;
     const url = (st && st.url) || ((typeof NET_DEFAULTS !== 'undefined') ? NET_DEFAULTS.url : '');
@@ -35121,6 +35268,238 @@ function closeGlobalMarketPanel() {
     closeModalByType('globalMarket');
 }
 
+// ════════════════════════════════════════════════════════════════════
+// 🎬 v289.48 (الزام کاربر): فیلم و سریال (شبکه‌ای) — YTS.mx + EZTV.re
+//   + ترجمه فارسی MyMemory. هر آیتم یک تسک در گروه «فیلم و سریال (شبکه‌ای)»
+//   با persist=true (هرگز توسط سرور پاک نمی‌شود). کاربر «انجام شد» و
+//   «بازگردانی» می‌زند. آپدیت هر ۲۴ ساعت یکبار (کلاینت throttle).
+// ════════════════════════════════════════════════════════════════════
+const MOVIES_FN = 'movies-sync';
+const MOVIES_LAST_KEY = 'movies_last_sync';
+const MOVIES_DAY_MS = 24 * 60 * 60 * 1000;
+let _moviesFilter = 'all';   // 'all' | 'movie' | 'tv'
+
+// کد گروه per-user: MVSRV-<uid>
+function moviesGroupCode() {
+    const uid = (typeof netMyUid === 'function' ? netMyUid() : '') || '';
+    return uid ? ('MVSRV-' + uid) : 'MVSRV';
+}
+
+// 🔧 v289.48: گروه MVSRV-<uid> را در کلاینت ثبت کن + عضویت تضمین کن.
+//   از RPC net_evensure (همان EVSRV) استفاده می‌کنیم — case-sensitive و
+//   idempotent (ساخت+عضویت در یک تراکنش). نام گروه «فیلم و سریال (شبکه‌ای)».
+async function moviesEnsureGroupInClient() {
+    const sb = (typeof NET_STATE !== 'undefined') ? NET_STATE.sb : null;
+    if (!sb) return;
+    const code = moviesGroupCode();
+    const myName = (typeof NET_STATE !== 'undefined' && NET_STATE.myName) ? NET_STATE.myName : 'کاربر';
+    let gInfo = null;
+    // مسیر ۱: net_evensure (مثل EVSRV)
+    try {
+        const er = await sb.rpc('net_evensure', {
+            p_code: code, p_local_uid: netMyUid(), p_name: myName, p_group_name: 'فیلم و سریال (شبکه‌ای)'
+        });
+        if (er.data && er.data.ok) {
+            gInfo = { id: er.data.id, code: er.data.code || code, name: er.data.name || 'فیلم و سریال (شبکه‌ای)' };
+        }
+    } catch (e) {}
+    // مسیر ۲ (fallback): net_join قدیمی
+    if (!gInfo) {
+        try {
+            let jr = await sb.rpc('net_join', { p_code: code, p_local_uid: netMyUid(), p_name: myName });
+            if (!((jr.data || {}).ok)) {
+                try { await sb.from('net_groups').insert({ code: code, name: 'فیلم و سریال (شبکه‌ای)', created_by: netMyUid() }); } catch (e2) {}
+                jr = await sb.rpc('net_join', { p_code: code, p_local_uid: netMyUid(), p_name: myName });
+            }
+            if (jr.data && jr.data.ok) {
+                gInfo = { id: jr.data.id, code: code, name: jr.data.name || 'فیلم و سریال (شبکه‌ای)' };
+            }
+        } catch (e) {}
+    }
+    if (gInfo && typeof netEnsureGroupInMain === 'function') {
+        netEnsureGroupInMain({ id: gInfo.id, code: gInfo.code, name: gInfo.name }, true);
+    }
+}
+
+// URL تابع سروری
+function moviesFnUrl() {
+    const st = (typeof netSettings === 'function' && netSettings()) || null;
+    const url = (st && st.url) || ((typeof NET_DEFAULTS !== 'undefined') ? NET_DEFAULTS.url : '');
+    if (!url) return '';
+    return url.replace(/\/$/, '') + '/functions/v1/' + MOVIES_FN;
+}
+
+// باز کردن پنل
+function openMoviesPanel() {
+    document.getElementById('moviesOverlay').classList.add('active');
+    navPush({ view: 'modal', type: 'movies' });
+    trackModalOpen('movies');
+    moviesRenderFromServer();
+    // 🔧 آپدیت اتوماتیک هر ۲۴ ساعت ( throttle )
+    const last = parseInt(localStorage.getItem(MOVIES_LAST_KEY) || '0', 10) || 0;
+    if (Date.now() - last > MOVIES_DAY_MS) {
+        moviesSyncNow(true);   // silent
+    }
+}
+
+function closeMoviesPanel() {
+    document.getElementById('moviesOverlay').classList.remove('active');
+    closeModalByType('movies');
+}
+
+// دکمه فیلتر (all/movie/tv)
+function moviesToggleFilter() {
+    _moviesFilter = (_moviesFilter === 'movie' ? 'tv' : (_moviesFilter === 'tv' ? 'all' : 'movie'));
+    const labels = { all: 'همه', movie: 'فقط فیلم', tv: 'فقط سریال' };
+    const btn = event && event.target;
+    if (btn) btn.textContent = { all: '🎭 همه', movie: '🎬 فقط فیلم', tv: '📺 فقط سریال' }[_moviesFilter];
+    moviesRenderFromServer();
+}
+
+// نمایش وضعیت
+function moviesStatus(msg, isError) {
+    const el = document.getElementById('moviesStatus');
+    if (el) { el.textContent = msg; el.style.color = isError ? '#c62828' : '#666'; }
+}
+
+// فراخوانی تابع سروری (fetch + فیلتر + ترجمه + ذخیره تسک)
+async function moviesSyncNow(silent) {
+    const sb = (typeof NET_STATE !== 'undefined') ? NET_STATE.sb : null;
+    if (!sb) {
+        if (!silent) showToast('❌ ابتدا شبکه را وصل کنید');
+        moviesStatus('شبکه وصل نیست', true);
+        return;
+    }
+    const uid = (typeof netMyUid === 'function') ? netMyUid() : '';
+    if (!uid) {
+        if (!silent) showToast('❌ uid نیست — ابتدا وارد شوید');
+        return;
+    }
+    const fnUrl = moviesFnUrl();
+    if (!fnUrl) {
+        if (!silent) showToast('❌ تنظیمات شبکه نیست');
+        return;
+    }
+    if (!silent) moviesStatus('🔄 در حال آپدیت...', false);
+    else moviesStatus('🔄 آپدیت پس‌زمینه...', false);
+    try {
+        // فراخوانی Edge Function با ?uid=
+        const ctl = (window.AbortController ? new AbortController() : null);
+        const to = ctl ? setTimeout(function() { ctl.abort(); }, 300000) : null;  // ۵ دقیقه (IMDB scrape + ترجمه کند)
+        const res = await fetch(fnUrl + '?uid=' + encodeURIComponent(uid) + '&name=' + encodeURIComponent((NET_STATE.myName || 'کاربر')), {
+            headers: { 'apikey': (typeof evSrvKey === 'function' ? evSrvKey() : '') }
+        });
+        if (to) clearTimeout(to);
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+        if (!data.ok) throw new Error(data.error || 'نامشخص');
+        localStorage.setItem(MOVIES_LAST_KEY, String(Date.now()));
+        if (!silent) showToast('✅ فیلم و سریال آپدیت شد');
+        moviesStatus('✅ ' + (data.log ? data.log[data.log.length-1] : 'آپدیت شد'), false);
+        // 🔧 v289.48: گروه MVSRV-<uid> را در کلاینت ثبت کن تا در لیست گروه‌ها دیده شود.
+        //   تابع سروری گروه را ساخته/یافته است؛ اینجا فقط id آن را می‌خوانیم و ثبت می‌کنیم.
+        try { await moviesEnsureGroupInClient(); } catch(e) {}
+        moviesRenderFromServer();
+    } catch (e) {
+        if (!silent) showToast('❌ خطا در آپدیت');
+        moviesStatus('خطا: ' + (e.message || e), true);
+    }
+}
+
+// رندر لیست فیلم/سریال از سرور (خواندن تسک‌های owner_id=movies-sync)
+async function moviesRenderFromServer() {
+    const body = document.getElementById('moviesBody');
+    if (!body) return;
+    const sb = (typeof NET_STATE !== 'undefined') ? NET_STATE.sb : null;
+    if (!sb) { body.innerHTML = '<div style="color:#999;text-align:center;padding:20px;">ابتدا شبکه را وصل کنید</div>'; return; }
+    const myCode = moviesGroupCode();
+    const myGroups = netMyGroups();
+    const mvg = myGroups.find(function(g) { return g.code === myCode; });
+    if (!mvg || !mvg.id) {
+        body.innerHTML = '<div style="color:#999;text-align:center;padding:20px;">هنوز گروه ساخته نشده. «آپدیت الآن» را بزنید.</div>';
+        return;
+    }
+    try {
+        // خواندن تسک‌های owner_id=movies-sync در این گروه
+        const res = await sb.from('net_tasks').select('id,title,done,completed_at,subgroup_id,kind,persist,deleted')
+            .eq('group_id', mvg.id).eq('owner_id', 'movies-sync')
+            .order('created_at', { ascending: false }).limit(100);
+        if (res.error || !res.data) { body.innerHTML = '<div style="color:#c62828;">خطا در خواندن</div>'; return; }
+        let rows = res.data.filter(function(t) { return !t.deleted; });
+        // فیلتر
+        if (_moviesFilter !== 'all') {
+            rows = rows.filter(function(t) { return t.kind === _moviesFilter; });
+        }
+        if (!rows.length) {
+            body.innerHTML = '<div style="color:#999;text-align:center;padding:20px;">هنوز آیتمی نیست. «آپدیت الآن» را بزنید.</div>';
+            return;
+        }
+        // رندر کارت‌ها
+        let html = '';
+        for (const t of rows) {
+            const isMovie = t.kind === 'movie';
+            const icon = isMovie ? '🎬' : '📺';
+            // title شامل: خط اول = عنوان EN، خط دوم = [ترجمه FA]، خط سوم = متادیتا
+            const lines = String(t.title || '').split('\n');
+            const titleEn = lines[0] || '';
+            let titleFa = '';
+            let meta = '';
+            for (let i = 1; i < lines.length; i++) {
+                const ln = lines[i];
+                if (ln.indexOf('[') === 0) titleFa = ln.replace(/^\[|\]$/g, '');
+                else if (ln.trim()) meta = ln;
+            }
+            const doneCls = t.done ? ' style="opacity:0.55;text-decoration:line-through;"' : '';
+            html += '<div class="mv-card"' + doneCls + '>';
+            html += '<div class="mv-card-head">';
+            html += '<span class="mv-icon">' + icon + '</span>';
+            html += '<div class="mv-titles">';
+            html += '<div class="mv-title-en">' + escapeHtml(titleEn) + '</div>';
+            if (titleFa) html += '<div class="mv-title-fa">' + escapeHtml(titleFa) + '</div>';
+            if (meta) html += '<div class="mv-meta">' + escapeHtml(meta) + '</div>';
+            html += '</div>';
+            html += '<div class="mv-actions">';
+            if (t.done) {
+                html += '<button class="btn btn-secondary" style="padding:4px 10px;font-size:11px;" onclick="moviesRestore(\'' + String(t.id).replace(/'/g, "\\'") + '\')">↩ بازگردانی</button>';
+            } else {
+                html += '<button class="btn btn-primary" style="padding:4px 10px;font-size:11px;" onclick="moviesDone(\'' + String(t.id).replace(/'/g, "\\'") + '\')">✓ انجام شد</button>';
+            }
+            html += '</div>';
+            html += '</div>';
+            html += '</div>';
+        }
+        body.innerHTML = html;
+    } catch (e) {
+        body.innerHTML = '<div style="color:#c62828;">خطا: ' + escapeHtml(String(e.message || e)) + '</div>';
+    }
+}
+
+// انجام شد (PATCH done=true)
+async function moviesDone(taskId) {
+    const sb = (typeof NET_STATE !== 'undefined') ? NET_STATE.sb : null;
+    if (!sb || !taskId) return;
+    try {
+        const res = await sb.from('net_tasks').update({ done: true, completed_at: new Date().toISOString() }).eq('id', taskId);
+        if (res.error) throw new Error(res.error.message);
+        moviesRenderFromServer();
+    } catch (e) {
+        showToast('❌ خطا: ' + (e.message || e));
+    }
+}
+
+// بازگردانی (PATCH done=false)
+async function moviesRestore(taskId) {
+    const sb = (typeof NET_STATE !== 'undefined') ? NET_STATE.sb : null;
+    if (!sb || !taskId) return;
+    try {
+        const res = await sb.from('net_tasks').update({ done: false, completed_at: null }).eq('id', taskId);
+        if (res.error) throw new Error(res.error.message);
+        moviesRenderFromServer();
+    } catch (e) {
+        showToast('❌ خطا: ' + (e.message || e));
+    }
+}
+
 // ══════════════════════════════════════════════════════════════════
 // 🛡️ v289.5-۲ (الزام کاربر): مرور بدون فیلتر — بازنویسی کامل.
 //   مشکلات v289.4: کند، درشت، اجزای صفحه لود نشده.
@@ -35130,10 +35509,10 @@ function closeGlobalMarketPanel() {
 //   پس هم سریع‌تر است و هم اجزا درست لود می‌شوند. viewport تزریق‌شده در
 //   تابع، نمایش موبایل درست می‌دهد (رفع «درشت»).
 //
-//   مسیر Edge Function: /proxy-v2897?url=<encoded> یا ?q=<search>
-//   استقرار: supabase functions deploy proxy-v2897 --no-verify-jwt
+//   مسیر Edge Function: /proxy?url=<encoded> یا ?q=<search>
+//   استقرار: supabase functions deploy proxy --no-verify-jwt
 // ══════════════════════════════════════════════════════════════════
-const UNFILTER_FN = 'proxy-v2897';
+const UNFILTER_FN = 'proxy';
 function unfilterProxyUrl() {
     const st = (typeof netSettings === 'function' && netSettings()) || null;
     const url = (st && st.url) || ((typeof NET_DEFAULTS !== 'undefined') ? NET_DEFAULTS.url : '');
@@ -35458,7 +35837,7 @@ function gmCatalogEntry(sym) {
 //   از تنظیمات شبکه (همان پروژهٔ Supabase کاربر) ساخته می‌شود.
 //   اگر تنظیمات شبکه نباشد، رشتهٔ خالی برمی‌گردد → fetch ایرانی شکست
 //   می‌خورد و کارت پیام خطا نشان می‌دهد.
-const GM_IR_FN = 'market-proxy-v2880';
+const GM_IR_FN = 'market-proxy';
 function gmIrProxyUrl() {
     const st = (typeof netSettings === 'function' && netSettings()) || null;
     const url = (st && st.url) || ((typeof NET_DEFAULTS !== 'undefined') ? NET_DEFAULTS.url : '');
@@ -35565,7 +35944,7 @@ async function refreshGlobalMarket(manual, silent) {
             };
         } else if (c.src === 'yahoo') {
             // نماد جهانی Yahoo (نفت/شاخص/سهام/فارکس) — فقط از طریق پروکسی
-            if (!irProxy) throw new Error('برای نمادهای جهانی Yahoo، ابتدا شبکه را وصل کنید تا پروکسی market-proxy-v2880 فعال شود');
+            if (!irProxy) throw new Error('برای نمادهای جهانی Yahoo، ابتدا شبکه را وصل کنید تا پروکسی market-proxy فعال شود');
             const [tickRes, klRes] = await Promise.all([
                 fetchWithTimeout(irProxy + '?yticker=' + encodeURIComponent(sym)),
                 fetchWithTimeout(irProxy + '?yklines=' + encodeURIComponent(sym) + '&limit=' + KL_LIMIT)

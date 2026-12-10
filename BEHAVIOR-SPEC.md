@@ -5956,6 +5956,17 @@
 #   پایه‌ها (تقویم، تکرار شمسی v13، جداکننده v16، شماره‌ها v18، TTS
 #   v116-v118 → حذف در v131، keepalive v132، ...).
 #
+### v289.49 (۱۴۰۵ آذر ۲۰) — امتیاز سریال از IMDB + ارتقای شناسایی تولیدکننده
+#   الف) فیلم/سریال: امتیاز سریال از IMDB (scrape JSON-LD) + فیلتر ≥۸ + موازی batch 5.
+#      فیلم از YTS مستقیم. timeout ۵ دقیقه. فیلتر تاریخ روی انتشار نسخهٔ باکیفیت.
+#   ب) جستجوی کالا: brand guess از list1+list2، دیکشنری ارک، fallback از نتایج جستجو.
+#
+### v289.48 (۱۴۰۵ آذر ۲۰) — منوی فیلم و سریال + Done/Restore رویدادها + persist
+#   الف) منوی فیلم/سریال: YTS.mx + EZTV.re + MyMemory → گروه MVSRV-<uid> + persist=true.
+#   ب) رویدادها: guard toggleDone برداشته → Done/Restore باز. evServerToggleDone.
+#   ج) persist=true: migration SQL (ستون persist+kind). ev-sync orphan/cleanup/dedupe
+#      برای persist=true رد می‌شود. کلاینت هم.
+#
 ### v289.47 (۱۴۰۵ آذر ۲۰) — انتخاب امروز + tile نقشه رایگان (OSM)
 #   الف) متئوگرام: selection به session variable (_meteoSelSession) — ورود به منو
 #      همیشه امروز (idx=0). کلید localStorage به _v2 (مقدار قدیمی RTL نادیده).
@@ -7778,6 +7789,120 @@
 #   [ ] بخش ۴/۵ اگر رفتار جدید/ممنوع جدید هست به‌روز شد
 #   [ ] فهرست فایل‌های تغییر یافته (۵ فایل، ✅/❌) در پاسخ اعلام شد
 #   [ ] پنج فایل در download/ آماده ارائه‌اند
+#
+# ══════════════════════════════════════════════════════════════════════
+# 📦 بخش ۱۱: فایل‌های اصلی برنامه + نسخهٔ جامع SQL سرور (v289.50)
+# ══════════════════════════════════════════════════════════════════════
+#
+# 🎯 الزام کاربر (v289.50): «اسامی functions های سرور که عدد ورژن در آن‌هاست
+#    را ساده و بدون شماره کن و در هر جای برنامه یا رهنمای برنامه به آن‌ها
+#    اشاره یا ارجاع شده هم اسامی جدید بدون شماره اصلاح کن. به همراه نسخهٔ
+#    جامع SQL سرور که بتواند اگر سرور ریست شد دوباره با آن سرور را از نو
+#    بسازم را در فایل BEHAVIOR-SPEC.md به‌عنوان فایل‌های اصلی برنامه اضافه کن
+#    و در هر تغییر جزئی آن‌ها در آینده، نسخهٔ جامعشان را به کاربر عرضه کن،
+#    نه اصلاحی برای یک خطا.»
+#
+# ── ۱۱.۱) نام Edge Functionها (ثابت — بدون شماره نسخه) ──────────────
+#
+#   از v289.50 به بعد، نام همهٔ Edge Functionها ساده و ثابت است. فقط محتوای
+#   آن‌ها به‌روز می‌شود — دیگر با هر تغییر، تابع جدیدی با شمارهٔ بالاتر ساخته
+#   نمی‌شود. نام‌های قدیمی نسخه‌دار (مثل product-search-v2896) منسوخ شدند.
+#
+#   | نام تابع (ثابت) | فایل سورس                         | آخرین نسخه‌دار (تاریخچه)    |
+#   |-----------------|-----------------------------------|-----------------------------|
+#   | ev-sync         | edge-function-ev-sync.ts          | ev-sync-v287.0              |
+#   | movies-sync     | edge-function-movies.ts           | (جدید v289.48)              |
+#   | product-search  | edge-function-product-search.ts   | product-search-v2896        |
+#   | app-backup      | edge-function-app-backup.ts       | app-backup-v2897            |
+#   | proxy           | edge-function-proxy.ts            | proxy-v2897                 |
+#   | market-proxy    | edge-function-market-proxy.ts     | market-proxy-v2880          |
+#
+#   فایل‌های نسخه‌دار قدیمی (edge-function-*-v*.ts) به‌عنوان تاریخچه نگه‌داری
+#   می‌شوند ولی دیگر deploy نمی‌شوند. همیشه فایل ساده را deploy کنید.
+#
+#   ارجاع‌های فعال در کلاینت (speech-to-text-reminder.html):
+#     • EV_SYNC_FN        = 'ev-sync'
+#     • MOVIES_FN         = 'movies-sync'
+#     • PRODUCT_SEARCH_FN = 'product-search'
+#     • CONTACT_BACKUP_FN = 'app-backup'      (هم بک‌آپ اشخاص، هم کل برنامه)
+#     • UNFILTER_FN       = 'proxy'
+#     • GM_IR_FN          = 'market-proxy'
+#
+# ── ۱۱.۲) فایل‌های اصلی برنامه (برای بک‌آپ/استقرار) ──────────────────
+#
+#   این فایل‌ها «فایل‌های اصلی برنامه» هستند. هر تغییر در آینده باید نسخهٔ
+#   جامع این فایل‌ها به کاربر عرضه شود، نه patch یک‌خطی.
+#
+#   کلاینت (۳ فایل):
+#     • speech-to-text-reminder.html   — کل برنامه (HTML + CSS + JS inline)
+#     • sw.js                          — Service Worker (cache + offline)
+#     • version.txt                    — شماره نسخه (برای آپدیت خودکار)
+#
+#   Edge Functionها (۶ فایل TS — نام ساده):
+#     • edge-function-ev-sync.ts         — همگام‌سازی رویدادها (Deno.cron هر ۳۰ دقیقه)
+#     • edge-function-movies.ts          — فیلم/سریال (YTS + EZTV + IMDB scrape)
+#     • edge-function-product-search.ts  — جستجوی کالا (گوگل + DDG + Bing + تولیدکننده)
+#     • edge-function-app-backup.ts      — بک‌آپ قطعات (اشخاص + کل برنامه)
+#     • edge-function-proxy.ts           — مرور بدون فیلتر (پروکسی وب)
+#     • edge-function-market-proxy.ts    — پروکسی بازار (تتر تومانی + نماد جهانی)
+#
+#   SQL (۲ فایل):
+#     • server-setup-comprehensive.sql   — 🗄️ نسخهٔ جامع SQL سرور (rebuild از صفر)
+#     • server-setup.sql                 — اسکیمای اصلی (زیرمجموعهٔ comprehensive)
+#
+#   راهنما (۲ فایل):
+#     • DEPLOY.md                        — راهنمای استقرار گام‌به‌گام
+#     • BEHAVIOR-SPEC.md                 — قانون اساسی پروژه (همین فایل)
+#
+# ── ۱۱.۳) 🗄️ نسخهٔ جامع SQL سرور (rebuild از صفر) ────────────────────
+#
+#   فایل: server-setup-comprehensive.sql  (۱۰۸۹ خط، ۶ بخش)
+#
+#   این فایل تک‌فایستی است که اگر سرور Supabase ریست شد یا از صفر ساخته شد، فقط
+#   با اجرای همین یک فایل در SQL Editor، کل schema سرور دوباره ساخته می‌شود.
+#   idempotent است (همهٔ CREATE با IF NOT EXISTS) — می‌توانید چندبار اجرا کنید.
+#
+#   ساختار ۶ بخشی:
+#     بخش ۱: server-setup.sql — اسکیمای اصلی
+#             ۹ جدول (net_groups, net_members, net_messages, net_tasks,
+#             net_events, net_app_backups, net_app_backup_chunks, ...)
+#             ۱۶ تابع/RPC (net_bind, net_join, net_leave, net_am_member,
+#             net_code_member, net_evensure, net_app_backup_save_chunk,
+#             net_app_backup_restore, net_app_backup_get_meta, ...)
+#             ۳۶ پالیسی RLS (net-sec-*)
+#             Storage خصوصی (باکت net-chat)
+#             Realtime خصوصی (۴ کانال)
+#             pg_cron fallback (هر ۳۰ دقیقه — اگر extension فعال باشد)
+#     بخش ۲: migration-v28927 — ستون user_id در net_events + جدول net_symbols
+#             (بازار جهانی per-user — هر کاربر فقط نمادهای خودش)
+#     بخش ۳: migration-v28928 — پاکسازی گروه EVSRV قدیمی (اشتراکی)
+#     بخش ۴: migration-v28930 — RPC net_evensure (ساخت+عضویت یک‌مرحله‌ای)
+#     بخش ۵: migration-v28948 — ستون‌های persist/kind در net_tasks (فیلم/سریال)
+#     بخش ۶: sql-v2897-app-backup-chunks — بک‌آپ قطعات (۵ RPC)
+#             (net_app_backups + net_app_backup_chunks + save_chunk/restore/
+#              get_meta/set_daily/get)
+#
+#   ▶ نحوهٔ استفاده (rebuild سرور):
+#     ۱) داشبورد Supabase ← SQL Editor ← New query
+#     ۲) کل محتوای server-setup-comprehensive.sql را پیست ← Run
+#     ۳) باید «Success. No rows returned» ببینید.
+#     ۴) سپس ۶ Edge Function را deploy کنید (راهنما: DEPLOY.md).
+#
+#   ▶ بعد از هر تغییر در schema (جدول/RPC/پالیسی جدید)، این فایل جامع باید
+#      به‌روز شود و نسخهٔ کاملش به کاربر عرضه شود — نه patch یک‌خطی.
+#
+# ── ۱۱.۴) پروتکل به‌روزرسانی فایل‌های اصلی در آینده ───────────────────
+#
+#   هرگاه در آینده یکی از فایل‌های اصلی (۱۱.۲) تغییر کرد:
+#     ۱) فایل مربوطه را به‌روز کن.
+#     ۲) اگر تغییر schema بود، server-setup-comprehensive.sql را هم به‌روز کن.
+#     ۳) نسخهٔ کامل فایل تغییر یافته (+ comprehensive SQL اگر schema بود) را
+#        به کاربر عرضه کن — نه patch یک‌خطی.
+#     ۴) bump نسخه در ۳ نقطه (APP_VERSION، CACHE، version.txt) + changelog.
+#     ۵) در پاسخ نهایی، فهرست کامل فایل‌های تغییر یافته با لینک بیاور.
+#
+#   این پروتکل تضمین می‌کند کاربر همیشه نسخهٔ کامل و سازگار فایل‌ها را دارد،
+#   نه مجموعه‌ای از patchهای پراکنده که با هم ناسازگار می‌شوند.
 #
 # ══════════════════════════════════════════════════════════════════════
 # پایان قانون اساسی — BEHAVIOR-SPEC.md نسخهٔ ۲ (v205)
