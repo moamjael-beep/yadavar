@@ -1,1 +1,1 @@
-v289.45-2026-12-09-leaflet-cdn-progressive-market
+v289.47-2026-12-10-meteo-today-osm-tile

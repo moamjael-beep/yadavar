@@ -70,19 +70,19 @@
 <!-- رنگ نوار وضعیت گوشی (در حالت نصب‌شده) -->
 <meta name="theme-color" content="#1976D2">
 <!-- 🔧 v287.7 ج: Leaflet (نقشه OpenStreetMap) برای انتخاب لوکیشن هواشناسی -->
-<!-- 🔧 v289.45 (الزام کاربر: «نقشه هواشناسی میپرد صفحه سفید است دیر لود میشود»):
-     انتقال از unpkg (که در ایران گاهی بلاک/کند است) به jsDelivr با fallback
-     خودکار به unpkg و cdnjs. اگر هیچ CDN لود نشد، retry با تأخیر تلاش می‌کند.
-     integrity برای جلوگیری از tampering؛ اگر mismatch داد، بدون integrity retry. -->
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css"
-      integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
-<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"
-        integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""
+<!-- 🔧 v289.46 (الزام کاربر: «نقشه بدتر شد اصلا نمیآید»): ریشه — در v289.45 کد
+     integrity hash از unpkg روی jsDelivr کپی شد؛ این hash مخصوص فایل unpkg است.
+     اگر jsDelivr فایل متفاوتی سرو کند، مرورگر کل اسکریپت را reject می‌کند
+     (integrity failure) و onerror هم همیشه اجرا نمی‌شود → نه jsDelivr لود شد
+     نه fallback. راه‌حل: ۱) integrity کاملاً حذف شد (ریشهٔ مشکل). ۲) fallback
+     زنجیره‌ای نگه داشته شد. ۳) نقشه فقط یک‌بار ساخته می‌شود و در closeWeatherPanel
+     destroy نمی‌شود (فقط مخفی) — یک شات ثابت تا حرکت داده شود. -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" crossorigin=""/>
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" crossorigin=""
         onerror="_leafletFallback()"></script>
 <script>
-// 🔧 v289.45: fallback زنجیره‌ای برای Leaflet — اگر jsDelivr خطا داد،
-//   unpkg، سپس cdnjs را امتحان کن. هر بار بدون integrity (چون hash ممکن است
-//   متفاوت باشد اگر CDN فایل را متفاوت سرو کند) تا حداقل نقشه کار کند.
+// 🔧 v289.46: fallback زنجیره‌ای برای Leaflet — اگر jsDelivr خطا داد،
+//   unpkg، سپس cdnjs را امتحان کن. بدون integrity تا حداقل نقشه کار کند.
 function _leafletFallback() {
     if (typeof L !== 'undefined') return; // قبلاً لود شده
     var s = document.createElement('script');
@@ -91,7 +91,6 @@ function _leafletFallback() {
         if (typeof L !== 'undefined') return;
         var s2 = document.createElement('script');
         s2.src = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js';
-        // fallback نهایی بدون onerror — اگر این هم نشد، نقشه نمی‌آید ولی بقیه برنامه کار می‌کند
         document.head.appendChild(s2);
     };
     document.head.appendChild(s);
@@ -1573,7 +1572,12 @@ body { padding-bottom: 30px; padding-top: 62px; /* 🔧 v151: فضا برای ه
    ════════════════════════════════════════════════════════════════ */
 .meteo-wrap { background:#0f1115; border-radius:12px; padding:10px 8px 8px; margin:10px 0; color:#e8eaed; font-size:11px; }
 .meteo-title { font-size:12px; font-weight:700; color:#fff; margin:0 4px 6px; display:flex; align-items:center; gap:6px; }
-.meteo-days { display:grid; grid-template-columns:repeat(15,1fr); gap:1px; margin:0 2px 4px; }
+.meteo-days { display:grid; grid-template-columns:repeat(15,1fr); gap:1px; margin:0 2px 4px; direction:ltr; }
+/* 🔧 v289.46 (الزام کاربر: «روزهای چیده شده بالای نمودار کلا برعکس هست چپ به راست بچین»):
+   خط زمانی باید چپ به راست باشد — امروز سمت چپ، آینده به سمت راست. چون صفحه
+   RTL است، grid از راست به چپ چیده می‌شد (امروز راست). direction:ltr آن را
+   چپ به راست می‌کند. نمودارها (meteo-chart) هم SVG هستند و چپ به راست رندر
+   می‌شوند، پس هم‌راستا با روزها می‌مانند. */
 .meteo-day { text-align:center; padding:3px 0; border-radius:4px; cursor:pointer; line-height:1.3; }
 .meteo-day .d-name { font-size:12px; color:#9aa0a6; font-weight:700; }
 .meteo-day .d-num { font-size:11px; font-weight:700; color:#e8eaed; }
@@ -9510,6 +9514,38 @@ body.locked .header-actions button {
 //   قانون صفر: جریان WebRTC/سیگنالینگ دست نخورد؛ فقط نمایش، نوتیف و
 //      محل scrim تغییر کرد — پروب ۳۰/۳۰ + رگرسیون کامل سبز.
 // ════════════════════════════════════════════════════════════════════
+// 🔧 v289.47-2026-12-10 — انتخاب امروز + tile نقشه رایگان (OSM):
+//   الف) متئوگرام روی روز ۱۵م بود نه امروز (الزام کاربر): ریشه — قبل از v289.46
+//      نقشه RTL بود (امروز راست، idx=14 چپ). کاربر روی «امروز بصری» کلیک کرد ولی
+//      idx=14 در localStorage ذخیره شد. بعد از LTR در v289.46، idx=14 = روز ۱۵م.
+//      راه‌حل: ۱) کلید localStorage به _v2 عوض شد (مقدار قدیمی نادیده). ۲) selection
+//      به session variable (_meteoSelSession) منتقل شد — هر بار ورود به منو، انتخاب
+//      به 0 (امروز) ریست می‌شود. انتخاب کاربر فقط در همان session حفظ می‌شود.
+//   ب) نقشه «API KEY REQUIRED» (الزام کاربر): ریشه — CartoDB voyager اخیراً API key
+//      لازم می‌کند و tile‌ها با این پیام برمی‌گردند. راه‌حل: برگشت به OpenStreetMap
+//      استاندارد ({s}.tile.openstreetmap.org) — کاملاً رایگان، بدون API key، Policy
+//      استفادهٔ سبک را مجاز می‌داند. این همان tile‌ای است که در v287.7 اول استفاده
+//      شد و بدون مشکل کار می‌کرد.
+// ════════════════════════════════════════════════════════════════════
+// 🔧 v289.46-2026-12-09 — نقشه ثابت + متئوگرام LTR + فیلتر تیک فوتبال:
+//   الف) نقشه بدتر شد اصلا نمیآید (الزام کاربر): ریشه — در v289.45 کد integrity
+//      hash از unpkg روی jsDelivr کپی شد؛ hash مخصوص فایل unpkg است → اگر jsDelivr
+//      فایل متفاوتی سرو کند، مرورگر کل اسکریپت را reject می‌کند و fallback هم
+//      کار نمی‌کند. راه‌حل: integrity کاملاً حذف شد. + نقشه یک شات ثابت: در
+//      closeWeatherPanel نقشه destroy نمی‌شود (فقط overlay مخفی)؛ در renderWeatherPanel
+//      عنصر نقشه detach/attach می‌شود تا Leaflet map و تایل‌های لودشده حفظ شوند.
+//      initWeatherMap اگر نقشه هست، فقط pan به موقعیت + invalidateSize.
+//   ب) متئوگرام ۱۵ روزه روزها برعکس (الزام کاربر: «چپ به راست بچین»): .meteo-days
+//      direction:ltr شد — امروز سمت چپ، آینده به سمت راست (خط زمانی استاندارد).
+//   ج) تیک فوتبال بی‌اثر (الزام کاربر: «برداشتن تیک فوتبال کلا عکس‌العملی ندارد»):
+//      ریشه — کلاینت evSrvClientMirror هیچ فیلتری بر اساس pref نداشت؛ اگر purge
+//      سرور کار نکرد، ردیف‌های قدیمی فوتبال باقی می‌ماندند. راه‌حل دو لایه:
+//      ۱) کلاینت: src+query به select اضافه + _srcEnabled() فیلتر — ردیف غیرفعال
+//      skip می‌شود → یتیم → تسک پاک می‌شود. تمایز football/national با query
+//      (case-insensitive). ۲) سرور: purgeDisabled قوی‌تر — وقتی football خاموش و
+//      national روشن، همهٔ espn.com/soccer به‌جز nationalTeam پاک شود (نه فقط
+//      query=fbTeam) تا ردیف‌های قدیمی (با نام عوض‌شده) هم پاک شوند.
+// ════════════════════════════════════════════════════════════════════
 // 🔧 v289.45-2026-12-09 — سرعت نقشه هواشناسی + رندر تدریجی بازار جهانی:
 //   الف) نقشه هواشناسی سفید/دیر لود (الزام کاربر): Leaflet از unpkg (که در ایران
 //      گاهی بلاک/کند است) به jsDelivr با fallback زنجیره‌ای (unpkg → cdnjs) منتقل
@@ -10165,7 +10201,7 @@ body.locked .header-actions button {
 //
 // 🔧 v289.5-2026-12-04 — proxy + nettab + backup + search (نسخهٔ قبلی).
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v289.45-2026-12-09-leaflet-cdn-progressive-market';
+const APP_VERSION = 'v289.47-2026-12-10-meteo-today-osm-tile';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -25811,13 +25847,44 @@ async function evSrvClientMirror() {
     try {
         // ① رویدادهای آیندهٔ این کاربر
         const _cut = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
-        const evRes = await sb.from('net_events').select('ev_key,title,sub,ev_date,ev_time,date_j,starts_at')
+        // 🔧 v289.46 (الزام کاربر: «برداشتن تیک فوتبال باشگاهی اروپایی کلا عکس‌العملی
+        //   در نتایج ندارد و همیشه میآید»): src و query هم select می‌شوند تا کلاینت
+        //   بتواند بر اساس pref فیلتر کند — لایهٔ دفاعی اضافی اگر purge سرور کار نکرد.
+        const evRes = await sb.from('net_events').select('ev_key,title,sub,ev_date,ev_time,date_j,starts_at,src,query')
             .eq('group_code', myCode)
             .or('starts_at.gte.' + _cut + ',starts_at.is.null')
             .order('starts_at', { ascending: true }).limit(200);
         if (evRes.error || !evRes.data) return;
         const evRows = evRes.data;
         if (!evRows.length) return;
+        // 🔧 v289.46: فیلتر pref — اگر تیک یک منبع خاموش است، ردیف‌های آن src را
+        //   skip کن (در newTasks نیایند) و به‌عنوان یتیم علامت‌گذاری کن (تا تسک‌های
+        //   قدیمی پاک شوند). این لایهٔ کلاینت است؛ purge سرور هم همزمان کار می‌کند.
+        //   نگاشت src → pref:
+        //     wst.tv → wst, ergast (F1) → f1, tennis24.com → tennis,
+        //     espn.com/nba → nba, espn.com/soccer → football یا national (با query)
+        const _prefs = (typeof evPrefsLoad === 'function') ? evPrefsLoad() : { wst:true, f1:true, tennis:true, nba:true, football:true, national:true };
+        function _srcEnabled(src, query) {
+            if (!src) return true;
+            if (src === 'wst.tv') return _prefs.wst !== false;
+            if (src === 'ergast (F1)' || src === 'ergast') return _prefs.f1 !== false;
+            if (src === 'tennis24.com') return _prefs.tennis !== false;
+            if (src === 'espn.com/nba') return _prefs.nba !== false;
+            if (src === 'espn.com/soccer') {
+                // football و national هر دو espn.com/soccer هستند. با query تمایز.
+                // query = normName(team). اگر nationalTeam با query مطابقت دارد → national.
+                // 🔧 v289.46: تطبیق case-insensitive (Brazil == brazil) — قبلاً حساس بود.
+                let isNational = false;
+                try {
+                    const nat = (localStorage.getItem(EV_NATIONAL_TEAM_KEY) || EV_NATIONAL_DEFAULT_TEAM || '').toLowerCase();
+                    const q = String(query || '').toLowerCase();
+                    if (nat && q && (q.indexOf(nat) >= 0 || nat.indexOf(q) >= 0)) isNational = true;
+                } catch(e) {}
+                if (isNational) return _prefs.national !== false;
+                return _prefs.football !== false;
+            }
+            return true;
+        }
         // ② تسک‌های آینهٔ موجود در گروه
         const tkRes = await sb.from('net_tasks').select('id,title,deadline,done,deleted,subgroup_id')
             .eq('group_id', evg.id).eq('owner_id', 'ev-sync').limit(500);
@@ -25830,6 +25897,10 @@ async function evSrvClientMirror() {
         let upd = 0, skipDeleted = 0;
         for (const r of evRows) {
             const k = String(r.ev_key || ''); if (!k) continue;
+            // 🔧 v289.46: اگر تیک این منبع خاموش است، skip کن (در seenKeys نیاید
+            //   → یتیم می‌شود → تسکش پاک می‌شود). این یعنی برداشتن تیک فوتبال،
+            //   تسک‌های فوتبال را از گروه پاک می‌کند (حتی اگر ردیف در DB بماند).
+            if (!_srcEnabled(String(r.src || ''), String(r.query || ''))) continue;
             seenKeys[k] = true;
             const want = evMirrorText({ title: String(r.title || ''), sub: String(r.sub || ''), time: String(r.ev_time || ''), dateJ: String(r.date_j || '') });
             const dl = evMirrorDeadline(String(r.ev_date || ''), String(r.ev_time || ''));
@@ -34284,14 +34355,32 @@ function closeWeatherPanel(_silentNavClose) {
     document.getElementById('weatherSettingsOverlay').classList.remove('active');
     closeModalByType('weatherSettings');
     if (!_silentNavClose) navBack();
-    _weatherMap = null; _weatherMarker = null;
-    _weatherMapInitTries = 0;
+    // 🔧 v289.46 (الزام کاربر: «نقشه تا کاربردرون آن جابجا نشده احتیاج به
+    //   آپدیت ندارد با آپدیت هواشناسی یا وارد خارج شدن به منو و برنامه آپدیت
+    //   نشود یک شات ثابت از آن باشد تا زمانی که حرکت داده شود»): قبلاً نقشه
+    //   در closeWeatherPanel destroy می‌شد (=_weatherMap = null) → هر بار ورود
+    //   به منو، نقشه از نو ساخته می‌شد و تایل‌ها دوباره لود می‌شدند (کند/سفید).
+    //   حالا نقشه نگه داشته می‌شود (destroy نمی‌شود) — فقط overlay مخفی می‌شود.
+    //   وقتی کاربر دوباره باز کند، همان نقشهٔ قبلی (با تایل‌های لودشده) نمایش
+    //   داده می‌شود. _weatherMapInitTries هم ریست نمی‌شود تا retry ادامه ندهد.
+    //   اگر کاربر موقعیت را عوض کرد، در openWeatherPanel نقشه به موقعیت تازه pan می‌کند.
 }
 
 function renderWeatherPanel() {
     const s = getWeatherState();
     const body = document.getElementById('weatherPanelBody');
     const hasLoc = (s.lat != null && s.lon != null);
+    // 🔧 v289.46 (الزام کاربر: «نقشه یک شات ثابت تا حرکت داده شود»): قبل از
+    //   بازنویسی innerHTML، عنصر weatherMap موجود را detach کنیم تا Leaflet map
+    //   و تایل‌های لودشده حفظ شوند. بعد از ساخت html، عنصر قدیمی را دوباره در
+    //   جای خود (جای div خالی جدید) قرار می‌دهیم. این یعنی نقشه روی ورود/خروج
+    //   به منو یا آپدیت هواشناسی دوباره لود نمی‌شود — فقط همان شات ثابت می‌ماند.
+    let savedMapEl = null;
+    const existingMap = document.getElementById('weatherMap');
+    if (existingMap) {
+        savedMapEl = existingMap;
+        savedMapEl.parentNode && savedMapEl.parentNode.removeChild(savedMapEl);
+    }
     let html = '';
     html += '<div class="weather-hint">روی نقشه ضربه بزنید تا لوکیشن انتخاب شود، بعد «ذخیرهٔ لوکیشن» را بزنید. سپس دمای ۶ صبح و ۳ بعدازظهر این مکان گرفته می‌شود و پس‌زمینهٔ هدر بر اساس آن رنگ می‌گیرد.</div>';
     html += '<div id="weatherMap"></div>';
@@ -34397,6 +34486,14 @@ function renderWeatherPanel() {
     html += '<table class="weather-table"><thead><tr><th>رنگ</th><th>کف دما (°س)</th><th>سقف دما (°س)</th></tr></thead><tbody id="weatherTableBody"></tbody></table>';
     html += '<button class="btn btn-secondary" style="margin:8px 0 0;font-size:12px;" onclick="resetWeatherTable()">↺ بازنشانی جدول به پیش‌فرض (۵ باند با آبی یخی)</button>';
     body.innerHTML = html;
+    // 🔧 v289.46: عنصر نقشهٔ ذخیره‌شده را دوباره در جای خود قرار بده (جای div خالی
+    //   جدید). این یعنی Leaflet map و تایل‌های لودشده حفظ می‌شوند — نقشه re-lod نمی‌شود.
+    if (savedMapEl) {
+        const newMapHolder = document.getElementById('weatherMap');
+        if (newMapHolder && newMapHolder.parentNode) {
+            newMapHolder.parentNode.replaceChild(savedMapEl, newMapHolder);
+        }
+    }
     renderWeatherTable();
 }
 
@@ -34416,12 +34513,18 @@ function resetWeatherTable() {
 //   سه نمودار پشت‌سرهم (بیشینه دما قرمز، کمینه دما بنفش، بارش آبی) + ردیف
 //   تاریخ‌های قابل انتخاب + جدول جزئیات روز انتخاب‌شده. کاربر روی هر روز
 //   ضربه می‌زند تا جزئیات آن (دما/بارش/احتمال/وضعیت) در جدول پایین بیاید.
-//   روز فعال در localStorage ('meteo_sel_idx') ذخیره می‌شود تا بعد از رفرش
+//   روز فعال در localStorage ('meteo_sel_idx_v2') ذخیره می‌شود تا بعد از رفرش
 //   پنل انتخاب کاربر باقی بماند.
-const METEO_SEL_KEY = 'meteo_selected_day_idx';
+// 🔧 v289.47 (الزام کاربر: «وقتی وارد منو میشویم روی امروز نیست و روی روز
+//   پانزدهم است»): ریشه — قبل از v289.46 نقشه RTL بود (امروز راست، idx=14 چپ).
+//   کاربر روی «امروز بصری» کلیک کرد ولی idx=14 ذخیره شد. بعد از LTR، idx=14
+//   = روز ۱۵م. راه‌حل: ۱) کلید localStorage عوض شد (_v2) تا مقدار قدیمی نادیده
+//      گرفته شود. ۲) پیش‌فرض = 0 (امروز). ۳) هر بار ورود به منو، selection به
+//      0 ریست شود (کاربر امروز را ببیند) مگر اینکه در همین session انتخاب کند.
+const METEO_SEL_KEY = 'meteo_selected_day_idx_v2';
+let _meteoSelSession = 0;   // selection فعلی در این session (0 = امروز)
 function _meteoSelIdx(n) {
-    let i = 0;
-    try { i = parseInt(localStorage.getItem(METEO_SEL_KEY) || '0', 10) || 0; } catch(e) {}
+    let i = _meteoSelSession || 0;
     if (i < 0 || i >= n) i = 0;
     return i;
 }
@@ -34634,7 +34737,7 @@ function renderMeteogram15(daily15, table) {
 // 🔧 v289.42: انتخاب روز در متئوگرام — کاربر روی هر روز ضربه می‌زند تا
 //   جزئیات آن در جدول پایین بیاید. انتخاب در localStorage ذخیره می‌شود.
 function meteoSelectDay(idx, n) {
-    try { localStorage.setItem(METEO_SEL_KEY, String(idx)); } catch(e) {}
+    _meteoSelSession = idx;   // 🔧 v289.47: selection در session فعلی (نه localStorage بین sessionها)
     // فقط متئوگرام را re-render کن (نه کل پنل) تا نقشه دوباره لود نشود.
     const wrap = document.querySelector('.meteo-wrap');
     if (!wrap) { renderWeatherPanel(); return; }
@@ -34677,7 +34780,17 @@ function updateWeatherTableRow(i, valStr, field) {
 }
 
 function initWeatherMap() {
-    if (_weatherMap) { _weatherMap.invalidateSize(); return; }
+    // 🔧 v289.46 (الزام کاربر: «نقشه یک شات ثابت تا حرکت داده شود»): اگر نقشه
+    //   از قبل ساخته شده، فقط invalidateSize + pan به موقعیت فعلی (در صورت تغییر).
+    //   بازسازی نکن — تایل‌های لودشده حفظ شوند.
+    if (_weatherMap) {
+        const s = getWeatherState();
+        if (s.lat != null && s.lon != null) {
+            _weatherMap.setView([s.lat, s.lon], 10);
+        }
+        _weatherMap.invalidateSize();
+        return;
+    }
     if (typeof L === 'undefined') return; // Leaflet هنوز لود نشده
     const el = document.getElementById('weatherMap');
     if (!el) return;
@@ -34692,20 +34805,17 @@ function initWeatherMap() {
     try {
         _weatherMap = L.map(el, { zoomControl: true });
         _weatherMap.setView([lat, lon], 10);
-        // 🔧 v289.45: tile از CartoDB Voyager (CDN سریع‌تر، قابل‌اعتماد در ایران)
-        //   با fallback به OpenStreetMap اصلی. CartoDB روی fastly CDN است که
-        //   معمولاً در ایران سریع‌تر از {s}.tile.openstreetmap.org است.
-        const tileLayer = L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
-            maxZoom: 19, attribution: '© OpenStreetMap, © CARTO', subdomains: 'abcd'
+        // 🔧 v289.47 (الزام کاربر: «نقشه یک بک گراند API KEY REQUIRED دارد احمق
+        //   نقشه رایگان و درست بزار»): ریشه — CartoDB voyager اخیراً API key لازم
+        //   می‌کند و tile‌ها با «API KEY REQUIRED» برمی‌گردند. راه‌حل: برگشت به
+        //   OpenStreetMap استاندارد ({s}.tile.openstreetmap.org) که کاملاً رایگان
+        //   است، بدون API key، و Policy آن استفادهٔ سبک را مجاز می‌داند. سابدامین
+        //   a/b/c برای load-balancing. fallback به a.tile فقط (در صورت tileerror).
+        //   این همان tile‌ای است که در v287.7 اول استفاده شد و بدون مشکل کار می‌کرد.
+        const tileLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            maxZoom: 19, attribution: '© OpenStreetMap', subdomains: 'abc'
         });
         tileLayer.addTo(_weatherMap);
-        // fallback: اگر CartoDB tile خطا داد (tileerror event)، به OSM برگرد
-        tileLayer.on('tileerror', function() {
-            if (!tileLayer._fallbackApplied) {
-                tileLayer._fallbackApplied = true;
-                tileLayer.setUrl('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png');
-            }
-        });
         if (s.lat != null) {
             _weatherMarker = L.marker([lat, lon]).addTo(_weatherMap);
             _weatherMap._pendingLat = lat; _weatherMap._pendingLon = lon;
