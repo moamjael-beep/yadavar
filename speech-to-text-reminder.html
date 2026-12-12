@@ -9607,22 +9607,20 @@ body.locked .header-actions button {
 //   قانون صفر: جریان WebRTC/سیگنالینگ دست نخورد؛ فقط نمایش، نوتیف و
 //      محل scrim تغییر کرد — پروب ۳۰/۳۰ + رگرسیون کامل سبز.
 // ════════════════════════════════════════════════════════════════════
-// 🔧 v289.63-2026-12-12 — یک رفع بر اساس بازخورد کاربر (v289.62):
-//   «گروه فیلم و سریال (شبکه‌ای) در گروه‌های صفحه اصلی نیست — برگردان و
-//    هیچ‌وقت حذف نکن»:
-//   ریشه — برخلاف EVSRV که در استارتاپ با evSrvAutoJoin خودکار ثبت می‌شود،
-//   MVSRV فقط در moviesSyncNow (یعنی وقتی پنل فیلم باز می‌شود) ثبت می‌شد.
-//   اگر کاربر پنل فیلم را باز نکرده بود، گروه MVSRV در netMyGroups() و
-//   GROUPS_KEY نبود → در صفحه اصلی دیده نمی‌شد.
-//   راه‌حل:
-//   ۱) moviesAutoEnsure جدید — مثل evSrvAutoJoin، در استارتاپ (۷ ثانیه بعد
-//      از بوت) و بعد از NET_connect موفق، گروه MVSRV-<uid> را می‌سازد/تضمین
-//      می‌کند و در صفحه اصلی (GROUPS_KEY) ثبت می‌کند. هر ۵ دقیقه اگر هنوز
-//      ثبت نشده، دوباره تلاس می‌کند (idempotent).
-//   ۲) تقویت سپر حذف: در netLoadTasksAll (مسیر Supabase) وقتی SELECT خالی
-//      برمی‌گردد (توکن هنوز بازسازی نشده)، MVSRV-<uid> هم مثل EVSRV-<uid>
-//      continue می‌شود تا اصلاً تلاش حذف نکند. سپر مطلق netRemoveGroupEverywhere
-//      و startGroupDeleteFlow از قبل موجود بود.
+// 🔧 v289.64-2026-12-12 — رفع خرابی شبکه + گروه فیلم در صفحه اصلی (نسخه امن):
+//   ⚠️ v289.63 خراب بود: moviesAutoEnsure در NET_connect و استارتاپ صدا زده
+//   می‌شد و باعث «امنیت شبکه: Type error» و قطع اتصال می‌شد. v289.64 کامل
+//   revert شد و با رویکردی کاملاً محلی (بدون RPC، بدون دستکاری NET_STATE)
+//   دوباره پیاده شد.
+//   ۱) moviesEnsureGroupLocal جدید — فقط netEnsureGroupInMain (که خودش فقط
+//      localStorage می‌نویسد) را صدا می‌زند. صفر RPC، صفر await، صفر ریسک
+//      برای اتصال شبکه. اگر netMyUid نباشد یا netEnsureGroupInMain نباشد،
+//      بی‌صدا برمی‌گردد.
+//   ۲) فراخوانی در ۸ ثانیه بعد از بوت (setTimeout) و در openMoviesPanel.
+//      ❌ هیچ فراخوانی در NET_connect نیست — این کلید فرق با v289.63.
+//   ۳) سپر حذف MVSRV در netLoadTasksAll (مسیر Supabase): وقتی SELECT خالی
+//      برمی‌گردد، MVSRV-<uid> هم مثل EVSRV-<uid> continue می‌شود. سپر مطلق
+//      netRemoveGroupEverywhere و startGroupDeleteFlow از قبل موجود بود.
 // ════════════════════════════════════════════════════════════════════
 // 🔧 v289.62-2026-12-12 — شش رفع بر اساس بازخورد کاربر (v289.61):
 //   ۱) ترجمه همهٔ اخبار انگلیسی به فارسی: قبلاً فقط ۲۰ خبر برتر ترجمه می‌شد.
@@ -10628,7 +10626,7 @@ body.locked .header-actions button {
 //
 // 🔧 v289.5-2026-12-04 — proxy + nettab + backup + search (نسخهٔ قبلی).
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v289.63-2026-12-12-mvsrv-autoensure-main';
+const APP_VERSION = 'v289.64-2026-12-12-mvsrv-local-safe';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -22942,27 +22940,18 @@ function netAutoConnectStart() {
     setTimeout(function() {
         try { if (netIsConfigured() && NET_STATE.sb && typeof evSrvAutoJoin === 'function') evSrvAutoJoin(); } catch(e) {}
     }, 5000);
-    // 🔧 v289.62 (الزام کاربر: «گروه فیلم و سریال در صفحه اصلی نیست»):
-    //   auto-ensure گروه MVSRV — ۷ ثانیه بعد از بوت (بعد از evSrvAutoJoin)،
-    //   اگر شبکه وصل است، moviesAutoEnsure را صدا بزن تا گروه MVSRV-<uid> در
-    //   صفحه اصلی ثبت شود. بدون این، کاربر باید پنل فیلم را باز می‌کرد تا
-    //   گروه دیده شود.
+    // 🔧 v289.63 (الزام کاربر: «گروه فیلم و سریال در صفحه اصلی نیست»):
+    //   تضمین محلیِ حضور گروه MVSRV در صفحه اصلی. این تابع کاملاً محلی است
+    //   (فقط localStorage، بدون RPC، بدون دستکاری شبکه) → صفر ریسک برای اتصال.
+    //   ۸ ثانیه بعد از بوت صدا زده می‌شود تا netMyUid حتماً ساخته شده باشد.
     setTimeout(function() {
-        try { if (netIsConfigured() && NET_STATE.sb && typeof moviesAutoEnsure === 'function') moviesAutoEnsure(); } catch(e) {}
-    }, 7000);
+        try { if (typeof moviesEnsureGroupLocal === 'function') moviesEnsureGroupLocal(); } catch(e) {}
+    }, 8000);
     // 🔧 v289.28: هر ۵ دقیقه اگر هنوز autojoin انجام نشده، دوباره تلاش کن.
     setInterval(function() {
         try {
             if (!document.hidden && netIsConfigured() && NET_STATE.sb && !EVSRV_AUTOJOIN_DONE && typeof evSrvAutoJoin === 'function') {
                 evSrvAutoJoin();
-            }
-        } catch(e) {}
-    }, 5 * 60 * 1000);
-    // 🔧 v289.62: هر ۵ دقیقه اگر هنوز moviesAutoEnsure انجام نشده، دوباره تلاس کن.
-    setInterval(function() {
-        try {
-            if (!document.hidden && netIsConfigured() && NET_STATE.sb && !MOVIES_AUTOENSURE_DONE && typeof moviesAutoEnsure === 'function') {
-                moviesAutoEnsure();
             }
         } catch(e) {}
     }, 5 * 60 * 1000);
@@ -23254,7 +23243,6 @@ async function NET_connect() {
         netDiagPatch();
         await NET_subscribe();
         try { evSrvAutoJoin(); } catch(e) {}   // 🔧 v282.4: عضویت اتوماتیک گروه رویدادها (بی‌صدا، پس‌زمینه)
-        try { if (typeof moviesAutoEnsure === 'function') moviesAutoEnsure(); } catch(e) {}   // 🔧 v289.62: تضمین گروه فیلم/سریال در صفحه اصلی
         return true;
     } catch(e) {
         NET_STATE.sb = null;
@@ -27888,10 +27876,9 @@ async function netLoadTasksAll() {
             //    بعد ناپدید می‌شد و دوباره ظاهر می‌گشت. فقط صبر کن تا احراز هویت
             //    برگردد و evSrvAutoJoin آن را بازگرداند.
             if (!g) {
-                // 🔧 v289.60 (الزام کاربر: «گروه فیلم و سریال را هم مثل رویدادها
+                // 🔧 v289.63 (الزام کاربر: «گروه فیلم و سریال را هم مثل رویدادها
                 //    هیچ‌وقت پاک نکن»): MVSRV-<uid> هم مثل EVSRV-<uid> وقتی SELECT
-                //    خالی برمی‌گردد (توکن احراز هویت هنوز بازسازی نشده بعد از
-                //    بیداری موبایل)، حذف محلی اشتباه است — فقط صبر کن.
+                //    خالی برمی‌گردد (توکن هنوز بازسازی نشده)، حذف محلی اشتباه است.
                 if (gm.code && (String(gm.code).indexOf('EVSRV-') === 0 || String(gm.code).indexOf('MVSRV-') === 0)) continue;
                 netRemoveGroupEverywhere(gm.code, gm.name, 'گروه «' + gm.name + '» حذف شد');
                 continue;
@@ -36666,6 +36653,33 @@ function moviesGroupCode() {
     return uid ? ('MVSRV-' + uid) : 'MVSRV';
 }
 
+// 🔧 v289.63 (الزام کاربر: «گروه فیلم و سریال در صفحه اصلی نیست — برگردان و
+//   هیچ‌وقت حذف نکن»): تضمین محلیِ حضور گروه MVSRV در صفحه اصلی.
+//   ⚠️ این تابع کاملاً محلی است — هیچ RPC، هیچ await، هیچ دستکاری NET_STATE.
+//   فقط netEnsureGroupInMain (که خودش فقط localStorage می‌نویسد) را صدا می‌زند
+//   تا گروه «فیلم و سریال (شبکه‌ای)» در GROUPS_KEY ثبت شود و در صفحه اصلی
+//   دیده شود. تضمین عضویت در سرور بر عهده moviesEnsureGroupInClient است که
+//   فقط از moviesSyncNow (وقتی پنل فیلم باز می‌شود) صدا زده می‌شود — این
+//   مسیر از قبل کار می‌کرد و دست نمی‌زنیم.
+//   صفر ریسک برای اتصال شبکه: اگر netMyUid هنوز نباشد یا netEnsureGroupInMain
+//   نباشد، بی‌صدا برمی‌گردد.
+function moviesEnsureGroupLocal() {
+    try {
+        if (typeof netMyUid !== 'function') return;
+        const uid = netMyUid();
+        if (!uid) return;
+        const code = moviesGroupCode();
+        const name = 'فیلم و سریال (شبکه‌ای)';
+        // اگر گروه از قبل در GROUPS_KEY هست، کاری نکن
+        const groups = JSON.parse(localStorage.getItem(GROUPS_KEY) || '[]');
+        if (groups.some(function(g) { return g.netCode === code; })) return;
+        // ثبت محلی در صفحه اصلی (فقط localStorage — بدون سرور)
+        if (typeof netEnsureGroupInMain === 'function') {
+            netEnsureGroupInMain({ id: code, code: code, name: name }, true);
+        }
+    } catch(e) {}
+}
+
 // 🔧 v289.48: گروه MVSRV-<uid> را در کلاینت ثبت کن + عضویت تضمین کن.
 //   از RPC net_evensure (همان EVSRV) استفاده می‌کنیم — case-sensitive و
 //   idempotent (ساخت+عضویت در یک تراکنش). نام گروه «فیلم و سریال (شبکه‌ای)».
@@ -36702,32 +36716,6 @@ async function moviesEnsureGroupInClient() {
     }
 }
 
-// 🔧 v289.62 (الزام کاربر: «گروه فیلم و سریال در صفحه اصلی نیست — برگردان و
-//   هیچ‌وقت حذف نکن»): ریشه — برخلاف EVSRV که در استارتاپ با evSrvAutoJoin
-//   خودکار ثبت می‌شود، MVSRV فقط در moviesSyncNow (یعنی وقتی پنل فیلم باز
-//   می‌شود) ثبت می‌شد. اگر کاربر پنل فیلم را باز نکرده بود، گروه MVSRV در
-//   netMyGroups() و GROUPS_KEY نبود → در صفحه اصلی دیده نمی‌شد.
-//   راه‌حل: moviesAutoEnsure در استارتاپ (مثل evSrvAutoJoin) گروه MVSRV را
-//   می‌سازد/تضمین می‌کند و در صفحه اصلی ثبت می‌کند. هر ۵ دقیقه اگر هنوز
-//   ثبت نشده، دوباره تلاش می‌کند (idempotent).
-let MOVIES_AUTOENSURE_DONE = false;
-async function moviesAutoEnsure() {
-    const sb = (typeof NET_STATE !== 'undefined') ? NET_STATE.sb : null;
-    if (!sb) return;
-    const uid = (typeof netMyUid === 'function') ? netMyUid() : '';
-    if (!uid) return;
-    const code = moviesGroupCode();
-    // اگر گروه از قبل در netMyGroups هست، فقط مطمئن شو در GROUPS_KEY هم هست
-    const mine = (typeof netMyGroups === 'function') ? netMyGroups() : [];
-    const already = mine.some(function(g) { return g.code === code; });
-    const groupsLocal = JSON.parse(localStorage.getItem(GROUPS_KEY) || '[]');
-    const alreadyInMain = groupsLocal.some(function(g) { return g.netCode === code; });
-    if (already && alreadyInMain) { MOVIES_AUTOENSURE_DONE = true; return; }
-    // ساخت/تضمین گروه در سرور + ثبت در کلاینت
-    try { await moviesEnsureGroupInClient(); } catch(e) {}
-    MOVIES_AUTOENSURE_DONE = true;
-}
-
 // URL تابع سروری
 function moviesFnUrl() {
     const st = (typeof netSettings === 'function' && netSettings()) || null;
@@ -36742,6 +36730,8 @@ function openMoviesPanel() {
     navPush({ view: 'modal', type: 'movies' });
     trackModalOpen('movies');
     moviesRenderFromServer();
+    // 🔧 v289.63: تضمین محلیِ حضور گروه MVSRV در صفحه اصلی (بدون RPC، امن).
+    try { if (typeof moviesEnsureGroupLocal === 'function') moviesEnsureGroupLocal(); } catch(e) {}
     // 🔧 آپدیت اتوماتیک هر ۲۴ ساعت ( throttle )
     const last = parseInt(localStorage.getItem(MOVIES_LAST_KEY) || '0', 10) || 0;
     if (Date.now() - last > MOVIES_DAY_MS) {
