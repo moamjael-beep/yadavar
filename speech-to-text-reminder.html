@@ -9607,6 +9607,24 @@ body.locked .header-actions button {
 //   قانون صفر: جریان WebRTC/سیگنالینگ دست نخورد؛ فقط نمایش، نوتیف و
 //      محل scrim تغییر کرد — پروب ۳۰/۳۰ + رگرسیون کامل سبز.
 // ════════════════════════════════════════════════════════════════════
+// 🔧 v289.68-2026-12-12 — فیلم/سریال مثل رویدادها (الزام کاربر):
+//   «فیلم و سریال‌ها را در سرور پیدا و در یک تیبل ذخیره کن به‌صورت تسک
+//   برای گروه برنامه، و مدیریت آن‌ها کامل برای کاربر خواهد بود مثل رویدادها»
+//   ریشه‌یابی: الگوی رویدادها (کار می‌کند) با فیلم‌ها مقایسه شد.
+//   ۱) ensureMovieGroup حالا مثل ensureEvsrvGroup از upsert (ON CONFLICT)
+//      استفاده می‌کند (نه insert ساده) — idempotent و قابل اعتماد.
+//      created_by = 'movies-sync' (ثابت، مثل 'ev-sync').
+//   ۲) upsertMovieTasks تقویت شد: ① بدنهٔ خطا نشان داده می‌شود (نه فقط
+//      HTTP status). ② اگر insert دسته‌ای شکست خورد، fallback تک‌تک امتحان
+//      می‌کند. ③ اگر خطا از ستون persist/kind است (migration اجرا نشده)،
+//      بدون آن‌ها دوباره insert می‌کند تا تسک‌ها حداقل ساخته شوند.
+//   ۳) مدیریت کامل: moviesDelete جدید (soft-delete). moviesDone/moviesRestore
+//      حالا بعد از تغییر، moviesSyncMainIfNeeded را صدا می‌زنند تا صفحه
+//      اصلی هم به‌روز شود (اگر کاربر در گروه MVSRV است).
+//   ۴) دکمه حذف به رندر اضافه شد.
+//   یادآوری: فیلم‌ها در net_tasks با owner_id=movies-sync، persist=true،
+//   kind=movie/tv. گروه MVSRV-<uid> per-user. تیبل جدا نیست (مثل رویدادها).
+// ════════════════════════════════════════════════════════════════════
 // 🔧 v289.67-2026-12-12 — سه رفع بر اساس بازخورد کاربر (v289.66):
 //   ۱) «گروه جدید می‌خوام ایجاد کنم خطا می‌دهد — new row violates row-level
 //      security policy for table net_groups»:
@@ -10693,7 +10711,7 @@ body.locked .header-actions button {
 //
 // 🔧 v289.5-2026-12-04 — proxy + nettab + backup + search (نسخهٔ قبلی).
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v289.67-2026-12-12-create-group-rpc-movies-auth-refresh';
+const APP_VERSION = 'v289.68-2026-12-12-movies-like-events-full-mgmt';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -37684,6 +37702,8 @@ async function moviesRenderFromServer() {
             } else {
                 html += '<button class="btn btn-primary" style="padding:4px 10px;font-size:11px;" onclick="moviesDone(\'' + String(t.id).replace(/'/g, "\\'") + '\')">✓ انجام شد</button>';
             }
+            // 🔧 v289.68: دکمه حذف (مدیریت کامل مثل رویدادها)
+            html += '<button class="btn btn-secondary" style="padding:4px 10px;font-size:11px;color:#c62828;" onclick="moviesDelete(\'' + String(t.id).replace(/'/g, "\\'") + '\')">🗑 حذف</button>';
             html += '</div>';
             html += '</div>';
             // 🔧 v289.62: خلاصه داستان فارسی
@@ -37947,6 +37967,8 @@ async function moviesDone(taskId) {
         const res = await sb.from('net_tasks').update({ done: true, completed_at: new Date().toISOString() }).eq('id', taskId);
         if (res.error) throw new Error(res.error.message);
         moviesRenderFromServer();
+        // 🔧 v289.68: صفحه اصلی هم به‌روز شود (اگر در گروه MVSRV است)
+        try { if (typeof moviesSyncMainIfNeeded === 'function') moviesSyncMainIfNeeded(); } catch(e) {}
     } catch (e) {
         showToast('❌ خطا: ' + (e.message || e));
     }
@@ -37960,9 +37982,43 @@ async function moviesRestore(taskId) {
         const res = await sb.from('net_tasks').update({ done: false, completed_at: null }).eq('id', taskId);
         if (res.error) throw new Error(res.error.message);
         moviesRenderFromServer();
+        // 🔧 v289.68: صفحه اصلی هم به‌روز شود
+        try { if (typeof moviesSyncMainIfNeeded === 'function') moviesSyncMainIfNeeded(); } catch(e) {}
     } catch (e) {
         showToast('❌ خطا: ' + (e.message || e));
     }
+}
+
+// 🔧 v289.68 (الزام کاربر: «مدیریت کامل مثل رویدادها»): حذف تسک فیلم.
+//   soft-delete (deleted=true) تا سرور آن را نگه دارد ولی کلاینت پنهان کند.
+//   چون persist=true است، سرور آن را پاک نمی‌کند — کاربر می‌تواند بعداً
+//   بازگردانی کند (در صورت نیاز). فعلاً فقط پنهان می‌شود.
+async function moviesDelete(taskId) {
+    const sb = (typeof NET_STATE !== 'undefined') ? NET_STATE.sb : null;
+    if (!sb || !taskId) return;
+    try {
+        const res = await sb.from('net_tasks').update({ deleted: true }).eq('id', taskId);
+        if (res.error) throw new Error(res.error.message);
+        moviesRenderFromServer();
+        try { if (typeof moviesSyncMainIfNeeded === 'function') moviesSyncMainIfNeeded(); } catch(e) {}
+        showToast('🗑 حذف شد');
+    } catch (e) {
+        showToast('❌ خطا: ' + (e.message || e));
+    }
+}
+
+// 🔧 v289.68: بعد از تغییر در پنل فیلم، اگر کاربر در گروه MVSRV در صفحه
+//   اصلی است، تسک‌ها را دوباره sync کن تا تغییر دیده شود.
+async function moviesSyncMainIfNeeded() {
+    try {
+        const myCode = moviesGroupCode();
+        const activeCode = ((NET_STATE.group || netActiveGroup()) || {}).code;
+        if (activeCode !== myCode) return;
+        if (typeof netLoadTasks === 'function') { try { await netLoadTasks(); } catch(e) {} }
+        if (typeof currentView !== 'undefined' && (currentView === 'tasks' || currentView === 'groups')) {
+            try { render(); } catch(e) {}
+        }
+    } catch(e) {}
 }
 
 // ══════════════════════════════════════════════════════════════════
