@@ -9607,6 +9607,23 @@ body.locked .header-actions button {
 //   قانون صفر: جریان WebRTC/سیگنالینگ دست نخورد؛ فقط نمایش، نوتیف و
 //      محل scrim تغییر کرد — پروب ۳۰/۳۰ + رگرسیون کامل سبز.
 // ════════════════════════════════════════════════════════════════════
+// 🔧 v289.63-2026-12-12 — یک رفع بر اساس بازخورد کاربر (v289.62):
+//   «گروه فیلم و سریال (شبکه‌ای) در گروه‌های صفحه اصلی نیست — برگردان و
+//    هیچ‌وقت حذف نکن»:
+//   ریشه — برخلاف EVSRV که در استارتاپ با evSrvAutoJoin خودکار ثبت می‌شود،
+//   MVSRV فقط در moviesSyncNow (یعنی وقتی پنل فیلم باز می‌شود) ثبت می‌شد.
+//   اگر کاربر پنل فیلم را باز نکرده بود، گروه MVSRV در netMyGroups() و
+//   GROUPS_KEY نبود → در صفحه اصلی دیده نمی‌شد.
+//   راه‌حل:
+//   ۱) moviesAutoEnsure جدید — مثل evSrvAutoJoin، در استارتاپ (۷ ثانیه بعد
+//      از بوت) و بعد از NET_connect موفق، گروه MVSRV-<uid> را می‌سازد/تضمین
+//      می‌کند و در صفحه اصلی (GROUPS_KEY) ثبت می‌کند. هر ۵ دقیقه اگر هنوز
+//      ثبت نشده، دوباره تلاس می‌کند (idempotent).
+//   ۲) تقویت سپر حذف: در netLoadTasksAll (مسیر Supabase) وقتی SELECT خالی
+//      برمی‌گردد (توکن هنوز بازسازی نشده)، MVSRV-<uid> هم مثل EVSRV-<uid>
+//      continue می‌شود تا اصلاً تلاش حذف نکند. سپر مطلق netRemoveGroupEverywhere
+//      و startGroupDeleteFlow از قبل موجود بود.
+// ════════════════════════════════════════════════════════════════════
 // 🔧 v289.62-2026-12-12 — شش رفع بر اساس بازخورد کاربر (v289.61):
 //   ۱) ترجمه همهٔ اخبار انگلیسی به فارسی: قبلاً فقط ۲۰ خبر برتر ترجمه می‌شد.
 //      حالا ۶۰ خبر برتر انگلیسی موازی ۳ در ۳ ترجمه می‌شوند (عنوان + خلاصه).
@@ -10611,7 +10628,7 @@ body.locked .header-actions button {
 //
 // 🔧 v289.5-2026-12-04 — proxy + nettab + backup + search (نسخهٔ قبلی).
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v289.62-2026-12-12-news-translate-movies-imdb';
+const APP_VERSION = 'v289.63-2026-12-12-mvsrv-autoensure-main';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -22925,11 +22942,27 @@ function netAutoConnectStart() {
     setTimeout(function() {
         try { if (netIsConfigured() && NET_STATE.sb && typeof evSrvAutoJoin === 'function') evSrvAutoJoin(); } catch(e) {}
     }, 5000);
+    // 🔧 v289.62 (الزام کاربر: «گروه فیلم و سریال در صفحه اصلی نیست»):
+    //   auto-ensure گروه MVSRV — ۷ ثانیه بعد از بوت (بعد از evSrvAutoJoin)،
+    //   اگر شبکه وصل است، moviesAutoEnsure را صدا بزن تا گروه MVSRV-<uid> در
+    //   صفحه اصلی ثبت شود. بدون این، کاربر باید پنل فیلم را باز می‌کرد تا
+    //   گروه دیده شود.
+    setTimeout(function() {
+        try { if (netIsConfigured() && NET_STATE.sb && typeof moviesAutoEnsure === 'function') moviesAutoEnsure(); } catch(e) {}
+    }, 7000);
     // 🔧 v289.28: هر ۵ دقیقه اگر هنوز autojoin انجام نشده، دوباره تلاش کن.
     setInterval(function() {
         try {
             if (!document.hidden && netIsConfigured() && NET_STATE.sb && !EVSRV_AUTOJOIN_DONE && typeof evSrvAutoJoin === 'function') {
                 evSrvAutoJoin();
+            }
+        } catch(e) {}
+    }, 5 * 60 * 1000);
+    // 🔧 v289.62: هر ۵ دقیقه اگر هنوز moviesAutoEnsure انجام نشده، دوباره تلاس کن.
+    setInterval(function() {
+        try {
+            if (!document.hidden && netIsConfigured() && NET_STATE.sb && !MOVIES_AUTOENSURE_DONE && typeof moviesAutoEnsure === 'function') {
+                moviesAutoEnsure();
             }
         } catch(e) {}
     }, 5 * 60 * 1000);
@@ -23221,6 +23254,7 @@ async function NET_connect() {
         netDiagPatch();
         await NET_subscribe();
         try { evSrvAutoJoin(); } catch(e) {}   // 🔧 v282.4: عضویت اتوماتیک گروه رویدادها (بی‌صدا، پس‌زمینه)
+        try { if (typeof moviesAutoEnsure === 'function') moviesAutoEnsure(); } catch(e) {}   // 🔧 v289.62: تضمین گروه فیلم/سریال در صفحه اصلی
         return true;
     } catch(e) {
         NET_STATE.sb = null;
@@ -27854,7 +27888,11 @@ async function netLoadTasksAll() {
             //    بعد ناپدید می‌شد و دوباره ظاهر می‌گشت. فقط صبر کن تا احراز هویت
             //    برگردد و evSrvAutoJoin آن را بازگرداند.
             if (!g) {
-                if (gm.code && String(gm.code).indexOf('EVSRV-') === 0) continue;
+                // 🔧 v289.60 (الزام کاربر: «گروه فیلم و سریال را هم مثل رویدادها
+                //    هیچ‌وقت پاک نکن»): MVSRV-<uid> هم مثل EVSRV-<uid> وقتی SELECT
+                //    خالی برمی‌گردد (توکن احراز هویت هنوز بازسازی نشده بعد از
+                //    بیداری موبایل)، حذف محلی اشتباه است — فقط صبر کن.
+                if (gm.code && (String(gm.code).indexOf('EVSRV-') === 0 || String(gm.code).indexOf('MVSRV-') === 0)) continue;
                 netRemoveGroupEverywhere(gm.code, gm.name, 'گروه «' + gm.name + '» حذف شد');
                 continue;
             }
@@ -36662,6 +36700,32 @@ async function moviesEnsureGroupInClient() {
     if (gInfo && typeof netEnsureGroupInMain === 'function') {
         netEnsureGroupInMain({ id: gInfo.id, code: gInfo.code, name: gInfo.name }, true);
     }
+}
+
+// 🔧 v289.62 (الزام کاربر: «گروه فیلم و سریال در صفحه اصلی نیست — برگردان و
+//   هیچ‌وقت حذف نکن»): ریشه — برخلاف EVSRV که در استارتاپ با evSrvAutoJoin
+//   خودکار ثبت می‌شود، MVSRV فقط در moviesSyncNow (یعنی وقتی پنل فیلم باز
+//   می‌شود) ثبت می‌شد. اگر کاربر پنل فیلم را باز نکرده بود، گروه MVSRV در
+//   netMyGroups() و GROUPS_KEY نبود → در صفحه اصلی دیده نمی‌شد.
+//   راه‌حل: moviesAutoEnsure در استارتاپ (مثل evSrvAutoJoin) گروه MVSRV را
+//   می‌سازد/تضمین می‌کند و در صفحه اصلی ثبت می‌کند. هر ۵ دقیقه اگر هنوز
+//   ثبت نشده، دوباره تلاش می‌کند (idempotent).
+let MOVIES_AUTOENSURE_DONE = false;
+async function moviesAutoEnsure() {
+    const sb = (typeof NET_STATE !== 'undefined') ? NET_STATE.sb : null;
+    if (!sb) return;
+    const uid = (typeof netMyUid === 'function') ? netMyUid() : '';
+    if (!uid) return;
+    const code = moviesGroupCode();
+    // اگر گروه از قبل در netMyGroups هست، فقط مطمئن شو در GROUPS_KEY هم هست
+    const mine = (typeof netMyGroups === 'function') ? netMyGroups() : [];
+    const already = mine.some(function(g) { return g.code === code; });
+    const groupsLocal = JSON.parse(localStorage.getItem(GROUPS_KEY) || '[]');
+    const alreadyInMain = groupsLocal.some(function(g) { return g.netCode === code; });
+    if (already && alreadyInMain) { MOVIES_AUTOENSURE_DONE = true; return; }
+    // ساخت/تضمین گروه در سرور + ثبت در کلاینت
+    try { await moviesEnsureGroupInClient(); } catch(e) {}
+    MOVIES_AUTOENSURE_DONE = true;
 }
 
 // URL تابع سروری
