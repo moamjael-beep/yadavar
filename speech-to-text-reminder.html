@@ -9607,6 +9607,28 @@ body.locked .header-actions button {
 //   قانون صفر: جریان WebRTC/سیگنالینگ دست نخورد؛ فقط نمایش، نوتیف و
 //      محل scrim تغییر کرد — پروب ۳۰/۳۰ + رگرسیون کامل سبز.
 // ════════════════════════════════════════════════════════════════════
+// 🔧 v289.67-2026-12-12 — سه رفع بر اساس بازخورد کاربر (v289.66):
+//   ۱) «گروه جدید می‌خوام ایجاد کنم خطا می‌دهد — new row violates row-level
+//      security policy for table net_groups»:
+//      ریشه — netCreateGroup مستقیم INSERT به net_groups می‌کرد. سیاست INSERT
+//      with check ((select auth.uid()) is not null) دارد. اگر session anonymous
+//      منقضی شده یا netSecureAuth اجرا نشده، auth.uid() برمی‌گردد null و INSERT
+//      شکست می‌خورد. راه‌حل: ① RPC امن net_create_group (security definer) به
+//      SQL اضافه شد — هم گروه را می‌سازد هم عضویت سازنده را در یک تراکنش.
+//      auth.uid() را صریح چک می‌کند و پیام خطای روشن می‌دهد (AUTH_REQUIRED /
+//      CODE_TAKEN / NAME_EMPTY). ② کلاینت netCreateGroup حالا قبل از INSERT،
+//      netSecureAuth را صدا می‌زند (session تازه) و از RPC استفاده می‌کند.
+//   ۲) «آپدیت دستی فیلم خراب است»:
+//      ریشه — اگر session منقضی شده، کوئری تسک‌های MVSRV با RLS شکست می‌خورد.
+//      راه‌حل: moviesSyncNow حالا قبل از sync، netSecureAuth را صدا می‌زند.
+//      همچنین خطای HTTP Edge Function با جزئیات نشان داده می‌شود (مثلاً
+//      HTTP 500 — <پیام سرور>) تا کاربر بداند مشکل از کجاست.
+//   ۳) «گروه فیلم خالی است»:
+//      ریشه — همان auth. اگر auth کار نکند، کلاینت تسک‌های MVSRV را نمی‌بیند.
+//      با رفع ۱ و ۲، session تازه است و تسک‌ها دیده می‌شوند.
+//   یادآوری: فیلم/سریال در تیبل جدا نیست — در net_tasks با owner_id=movies-sync،
+//   persist=true، kind=movie/tv نگه‌داری می‌شوند. گروه MVSRV-<uid> per-user است.
+// ════════════════════════════════════════════════════════════════════
 // 🔧 v289.66-2026-12-12 — دو رفع بر اساس بازخورد کاربر (v289.65):
 //   ۱) «اخبار انگلیسی ترجمه نمی‌شوند»:
 //      ریشه — ترجمهٔ EN→FA فقط سمت سرور (تابع news با MyMemory) انجام می‌شد.
@@ -10671,7 +10693,7 @@ body.locked .header-actions button {
 //
 // 🔧 v289.5-2026-12-04 — proxy + nettab + backup + search (نسخهٔ قبلی).
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v289.66-2026-12-12-news-translate-movies-task-sync';
+const APP_VERSION = 'v289.67-2026-12-12-create-group-rpc-movies-auth-refresh';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -27223,11 +27245,22 @@ async function netCreateGroup() {
         return;
     }
     try {
-        const r = await NET_STATE.sb.from('net_groups').insert({ code: code, name: name, created_by: netMyUid() }).select();
-        if (r.error) throw new Error(r.error.message);
-        const g = r.data[0];
-        const jr0 = await NET_STATE.sb.rpc('net_join', { p_code: code, p_local_uid: netMyUid(), p_name: NET_STATE.myName || 'کاربر' });
-        if (jr0.error || !((jr0.data || {}).ok)) throw new Error('عضویت سازنده ثبت نشد');
+        // 🔧 v289.67 (الزام کاربر: «گروه جدید خطای RLS net_groups»):
+        //   ریشه — INSERT مستقیم به net_groups با auth.uid()=null شکست
+        //   می‌خورد اگر session anonymous منقضی شده. راه‌حل: ① session را
+        //   تازه کن (netSecureAuth). ② از RPC امن net_create_group استفاده
+        //   کن (security definer، auth.uid() صریح چک می‌شود، هم گروه را
+        //   می‌سازد هم عضویت سازنده را).
+        if (typeof netSecureAuth === 'function') { try { await netSecureAuth(); } catch(e) {} }
+        const cr = await NET_STATE.sb.rpc('net_create_group', { p_name: name, p_local_uid: netMyUid(), p_code: code });
+        if (cr.error) throw new Error(cr.error.message);
+        const cd = (cr.data || {});
+        if (!cd.ok) {
+            if (cd.error === 'CODE_TAKEN') { showToast('⚠️ کد تکراری شد — دوباره دکمه را بزنید'); return; }
+            if (cd.error === 'AUTH_REQUIRED') { showToast('⚠️ ورود بی‌صدا روی سرور فعال نیست — در داشبورد Supabase: Authentication → Anonymous sign-ins را روشن کنید'); return; }
+            throw new Error(cd.error || 'ساخت گروه ناموفق');
+        }
+        const g = { id: cd.id, code: cd.code, name: cd.name };
         netSetActiveGroup({ id: g.id, code: g.code, name: g.name });
         await NET_subscribe();
         await netLoadMembers();
@@ -37483,6 +37516,15 @@ async function moviesSyncNow(silent) {
         if (!silent) showToast('❌ تنظیمات شبکه نیست');
         return;
     }
+    // 🔧 v289.67 (الزام کاربر: «آپدیت دستی خراب + گروه خالی»):
+    //   ریشه — اگر session anonymous منقضی شده، کلاینت نمی‌تواند تسک‌های
+    //   MVSRV را ببیند (RLS select نیاز به auth.uid دارد). قبل از sync،
+    //   auth را تازه کن.
+    if (typeof netSecureAuth === 'function') {
+        try { await netSecureAuth(); } catch(e) {
+            if (!silent) showToast('⚠️ احراز هویت شبکه ناموفق — ' + ((e && e.message) || e));
+        }
+    }
     if (!silent) moviesStatus('🔄 در حال آپدیت...', false);
     else moviesStatus('🔄 آپدیت پس‌زمینه...', false);
     try {
@@ -37493,7 +37535,12 @@ async function moviesSyncNow(silent) {
             headers: { 'apikey': (typeof evSrvKey === 'function' ? evSrvKey() : '') }
         });
         if (to) clearTimeout(to);
-        if (!res.ok) throw new Error('HTTP ' + res.status);
+        if (!res.ok) {
+            // 🔧 v289.67: خطای HTTP را با جزئیات نشان بده (مثلاً 500 = خطای سرور)
+            let detail = '';
+            try { const ej = await res.json(); detail = (ej && (ej.error || ej.message)) ? ' — ' + (ej.error || ej.message) : ''; } catch(e2) { try { detail = ' — ' + (await res.text()).slice(0, 120); } catch(e3) {} }
+            throw new Error('HTTP ' + res.status + detail);
+        }
         const data = await res.json();
         if (!data.ok) throw new Error(data.error || 'نامشخص');
         localStorage.setItem(MOVIES_LAST_KEY, String(Date.now()));

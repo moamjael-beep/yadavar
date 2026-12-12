@@ -1,1 +1,1 @@
-v289.66-2026-12-12-news-translate-movies-task-sync
+v289.67-2026-12-12-create-group-rpc-movies-auth-refresh
