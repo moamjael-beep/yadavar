@@ -9607,6 +9607,24 @@ body.locked .header-actions button {
 //   قانون صفر: جریان WebRTC/سیگنالینگ دست نخورد؛ فقط نمایش، نوتیف و
 //      محل scrim تغییر کرد — پروب ۳۰/۳۰ + رگرسیون کامل سبز.
 // ════════════════════════════════════════════════════════════════════
+// 🔧 v289.66-2026-12-12 — دو رفع بر اساس بازخورد کاربر (v289.65):
+//   ۱) «اخبار انگلیسی ترجمه نمی‌شوند»:
+//      ریشه — ترجمهٔ EN→FA فقط سمت سرور (تابع news با MyMemory) انجام می‌شد.
+//      اگر سرور news مستقر نبود یا جدول news_items خالی بود، fallback کلاینت
+//      اخبار انگلیسی خام نشان می‌داد. راه‌حل: ① تابع newsTranslateToFa جدید
+//      (سمت کلاینت، MyMemory API، CORS باز، ۶s timeout، کش در-حافظه‌ای).
+//      ② newsTranslateBatch موازی ۳ در ۳ (نرخ‌محدود MyMemory). ③ در fallback
+//      newsMagFetchAll، ۳۰ خبر برتر بعد از dedup/sort ترجمه می‌شوند. اگر
+//      متن از قبل ≥۳۰٪ فارسی باشد، ترجمه نمی‌شود. این مشکل را بدون وابستگی
+//      به Deploy سرور حل می‌کند.
+//   ۲) «فیلم‌های پیدا شده در منو به تسک در گروه نمایش داده نمی‌شوند»:
+//      ریشه — بعد از moviesSyncNow موفق، تسک‌های جدید در سرور بودند ولی
+//      کلاینت آن‌ها را در صفحه اصلی sync نمی‌کرد چون netLoadTasks صدا زده
+//      نمی‌شد. راه‌حل: بعد از sync موفق، تسک‌های MVSRV از سرور خوانده می‌شوند
+//      و netSyncGroupTasks صدا زده می‌شود (همیشه، چه فعال چه غیرفعال). اگر
+//      کاربر در گروه MVSRV است، netLoadTasks هم صدا زده می‌شود و render
+//      اجرا می‌گردد تا تسک‌های جدید فوراً دیده شوند.
+// ════════════════════════════════════════════════════════════════════
 // 🔧 v289.65-2026-12-12 — سه رفع بر اساس بازخورد کاربر (v289.64):
 //   ۱) «گروه فیلم و سریال برگشته ولی خالی است با اینکه منوی جستجو فیلم‌ها
 //      را نشان می‌دهد»:
@@ -10653,7 +10671,7 @@ body.locked .header-actions button {
 //
 // 🔧 v289.5-2026-12-04 — proxy + nettab + backup + search (نسخهٔ قبلی).
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v289.65-2026-12-12-mvsrv-sync-backup-evfallback';
+const APP_VERSION = 'v289.66-2026-12-12-news-translate-movies-task-sync';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -37168,6 +37186,18 @@ async function newsMagFetchAll() {
     });
     // سورت: اهمیت (sourceCount) نزولی، بعد زمان نزولی
     dedup.sort(function(a, b) { return (b.sourceCount || 1) - (a.sourceCount || 1) || (b.pubDateTs || 0) - (a.pubDateTs || 0); });
+    // 🔧 v289.66 (الزام کاربر: «اخبار انگلیسی ترجمه نمی‌شوند»): ترجمهٔ سمت
+    //   کلاینت با MyMemory — ۳۰ خبر برتر (برای نرخ‌محدود). بقیه همان انگلیسی
+    //   می‌مانند (یا بعد از scroll کاربر ترجمه می‌شوند).
+    if (dedup.length && statusEl) {
+        statusEl.textContent = '🔄 ترجمهٔ ' + toPersianNumber(Math.min(dedup.length, 30)) + ' خبر به فارسی...';
+        statusEl.style.color = '#666';
+    }
+    try {
+        const top30 = dedup.slice(0, 30);
+        const translated = await newsTranslateBatch(top30);
+        for (let i = 0; i < translated.length; i++) { dedup[i] = translated[i]; }
+    } catch(e) { /* سکوت — اخبار انگلیسی نشان داده می‌شوند */ }
     // کش
     const cache = { news: dedup, fetchedAt: Date.now(), fromServer: false };
     try { localStorage.setItem(NEWS_MAG_CACHE_KEY, JSON.stringify(cache)); } catch (e) {}
@@ -37324,6 +37354,54 @@ function newsMagCleanSummary(html) {
     return txt;
 }
 
+// 🔧 v289.66 (الزام کاربر: «اخبار انگلیسی ترجمه نمی‌شوند»): ترجمهٔ سمت
+//   کلاینت با MyMemory (رایگان، CORS باز). ریشه — ترجمه فقط سمت سرور (تابع
+//   news) انجام می‌شد؛ اگر سرور مستقر نبود یا جدول خالی بود، fallback
+//   کلاینت اخبار انگلیسی خام نشان می‌داد. حالا fallback هم ترجمه می‌کند.
+//   محدودیت MyMemory: ۴۸۰ نویسه/درخواست. ترجمه موازی ۳ در ۳ (نرخ‌محدود).
+//   اگر ترجمه شکست خورد یا همان انگلیسی برگشت، عنوان اصلی نگه داشته می‌شود.
+const NEWS_TRANS_CACHE = {};   // {enText: faText} — کش در-حافظه‌ای برای جلوگیری از ترجمهٔ تکرار
+async function newsTranslateToFa(text) {
+    if (!text) return text;
+    const t = String(text).slice(0, 480);
+    if (NEWS_TRANS_CACHE[t]) return NEWS_TRANS_CACHE[t];
+    // اگر متن از قبل فارسی دارد (حداقل ۳۰٪ حروف فارسی) → ترجمه نکن
+    const faChars = (t.match(/[\u0600-\u06FF]/g) || []).length;
+    if (faChars > t.length * 0.3) { NEWS_TRANS_CACHE[t] = text; return text; }
+    try {
+        const url = 'https://api.mymemory.translated.net/get?q=' + encodeURIComponent(t) + '&langpair=en|fa';
+        const ctl = new AbortController();
+        const to = setTimeout(function() { try { ctl.abort(); } catch(e) {} }, 6000);
+        const res = await fetch(url, { signal: ctl.signal });
+        clearTimeout(to);
+        if (res.ok) {
+            const data = await res.json();
+            const tr = data && data.responseData && data.responseData.translatedText;
+            // اگر ترجمه همان انگلیسی بود یا خطا داشت → اصلی
+            if (tr && tr !== t && !/MYMEMORY WARNING|INVALID/i.test(tr)) {
+                NEWS_TRANS_CACHE[t] = tr;
+                return tr;
+            }
+        }
+    } catch (e) { /* سکوت — عنوان اصلی */ }
+    NEWS_TRANS_CACHE[t] = text;
+    return text;
+}
+
+// ترجمهٔ دسته‌ای موازی ۳ در ۳ (نرخ‌محدود MyMemory)
+async function newsTranslateBatch(items) {
+    const out = [];
+    for (let i = 0; i < items.length; i += 3) {
+        const slice = items.slice(i, i + 3);
+        const translated = await Promise.all(slice.map(async function(it) {
+            const titleFa = await newsTranslateToFa(it.title);
+            return Object.assign({}, it, { title: titleFa, titleEn: it.title });
+        }));
+        out.push(...translated);
+    }
+    return out;
+}
+
 // رندر لیست اخبار
 function newsMagRenderList(news) {
     const list = document.getElementById('newsMagList');
@@ -37425,6 +37503,33 @@ async function moviesSyncNow(silent) {
         //   تابع سروری گروه را ساخته/یافته است؛ اینجا فقط id آن را می‌خوانیم و ثبت می‌کنیم.
         try { await moviesEnsureGroupInClient(); } catch(e) {}
         moviesRenderFromServer();
+        // 🔧 v289.66 (الزام کاربر: «فیلم‌های پیدا شده در منو به تسک در گروه
+        //   نمایش داده نمی‌شوند»): ریشه — بعد از sync، تسک‌های جدید در سرور
+        //   بودند ولی کلاینت آن‌ها را در صفحه اصلی sync نمی‌کرد چون netLoadTasks
+        //   صدا زده نمی‌شد. حالا اگر کاربر در گروه MVSRV است، تسک‌ها را از
+        //   سرور می‌خوانیم و netSyncGroupTasks می‌زنیم تا در صفحه اصلی دیده شوند.
+        try {
+            const myCode = moviesGroupCode();
+            const activeCode = ((NET_STATE.group || netActiveGroup()) || {}).code;
+            // همیشه تسک‌های MVSRV را sync کن (چه فعال چه غیرفعال) تا در صفحه اصلی باشند
+            const myGroups = (typeof netMyGroups === 'function') ? netMyGroups() : [];
+            const mvg = myGroups.find(function(g) { return g.code === myCode; });
+            if (mvg && mvg.id && mvg.id !== myCode && NET_STATE.sb) {
+                const res2 = await NET_STATE.sb.from('net_tasks').select('*').eq('group_id', mvg.id)
+                    .order('created_at', { ascending: true });
+                if (res2 && !res2.error && res2.data && typeof netSyncGroupTasks === 'function') {
+                    netSyncGroupTasks({ code: myCode, name: mvg.name || 'فیلم و سریال (شبکه‌ای)' }, res2.data);
+                }
+            }
+            // اگر کاربر همین الان در گروه MVSRV است، نمای اصلی را هم به‌روز کن
+            if (activeCode === myCode && typeof netLoadTasks === 'function') {
+                try { await netLoadTasks(); } catch(e) {}
+            }
+            // صفحه اصلی را re-render کن تا تسک‌های جدید دیده شوند
+            if (typeof currentView !== 'undefined' && (currentView === 'tasks' || currentView === 'groups')) {
+                try { render(); } catch(e) {}
+            }
+        } catch(e) {}
     } catch (e) {
         if (!silent) showToast('❌ خطا در آپدیت');
         moviesStatus('خطا: ' + (e.message || e), true);

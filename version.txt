@@ -1,1 +1,1 @@
-v289.65-2026-12-12-mvsrv-sync-backup-evfallback
+v289.66-2026-12-12-news-translate-movies-task-sync
