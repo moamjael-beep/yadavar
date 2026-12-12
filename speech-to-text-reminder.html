@@ -9607,6 +9607,33 @@ body.locked .header-actions button {
 //   قانون صفر: جریان WebRTC/سیگنالینگ دست نخورد؛ فقط نمایش، نوتیف و
 //      محل scrim تغییر کرد — پروب ۳۰/۳۰ + رگرسیون کامل سبز.
 // ════════════════════════════════════════════════════════════════════
+// 🔧 v289.65-2026-12-12 — سه رفع بر اساس بازخورد کاربر (v289.64):
+//   ۱) «گروه فیلم و سریال برگشته ولی خالی است با اینکه منوی جستجو فیلم‌ها
+//      را نشان می‌دهد»:
+//      ریشه — moviesEnsureGroupLocal فقط گروه را در صفحه اصلی ثبت می‌کرد،
+//      ولی عضویت سروری و sync تسک‌های MVSRV انجام نمی‌شد → وقتی کاربر وارد
+//      گروه می‌شد، تسکی از سرور نبود. راه‌حل: moviesEnsureGroupAndSync جدید
+//      (async، با guard محکم: فقط وقتی NET_STATE.sb و secureAuthDone=true) —
+//      عضویت سروری را تضمین می‌کند و تسک‌های MVSRV را از سرور می‌خواند و با
+//      netSyncGroupTasks در صفحه اصلی sync می‌کند. در ۱۲ ثانیه بوت + هر ۳
+//      دقیقه + هنگام باز کردن پنل فیلم صدا زده می‌شود. ❌ هیچ فراخوانی در
+//      NET_connect نیست (درس v289.63).
+//   ۲) «جستجوی رویدادها در سرور کار نمی‌کند می‌گوید سروری موجود نبود»:
+//      ریشه — fetch به /functions/v1/ev-sync شکست می‌خورد (تابع مستقر نیست
+//      یا paused). راه‌حل: ① پیام خطا واضح‌تر شد (به‌جای «اینترنت نمی‌رسد»،
+//      می‌گوید تابع ev-sync را Deploy کنید). ② fallback با نام نسخه‌دار
+//      'ev-sync-v287' اضافه شد — اگر نام ساده 404 داد، نام قدیمی امتحان
+//      می‌شود. این مشکل اصلی Deploy است: کاربر باید edge-function-ev-sync.ts
+//      را در داشبورد Supabase ← Edge Functions ← ev-sync ← Deploy کند.
+//   ۳) «آپدیت خودکار بکاپ خطا: CHUNK_OUT_OF_ORDER — ابتدا قطعه ۰ بنویسید»:
+//      ریشه — در آپدیت خودکار پس‌زمینه، session anonymous ممکن است بین
+//      قطعه ۰ و ۱ refresh شود و auth.uid() عوض شود؛ آنگاه قطعه ۱ با auth_id
+//      جدید می‌رسد، ردیف مالک نیست و p_idx=1 → raise exception و کل بکاپ
+//      شکست. راه‌حل (سرور SQL): به‌جای raise، اگر ردیف مالک نیست (به‌هر علتی)،
+//      خودش آن را با کد جدید می‌سازد و قطعه را ذخیره می‌کند — بکاپ ادامه
+//      می‌یابد. ⚠️ کاربر باید server-setup-comprehensive.sql را دوباره در
+//      SQL Editor اجرا کند تا تابع net_app_backup_save_chunk به‌روز شود.
+// ════════════════════════════════════════════════════════════════════
 // 🔧 v289.64-2026-12-12 — رفع خرابی شبکه + گروه فیلم در صفحه اصلی (نسخه امن):
 //   ⚠️ v289.63 خراب بود: moviesAutoEnsure در NET_connect و استارتاپ صدا زده
 //   می‌شد و باعث «امنیت شبکه: Type error» و قطع اتصال می‌شد. v289.64 کامل
@@ -10626,7 +10653,7 @@ body.locked .header-actions button {
 //
 // 🔧 v289.5-2026-12-04 — proxy + nettab + backup + search (نسخهٔ قبلی).
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v289.64-2026-12-12-mvsrv-local-safe';
+const APP_VERSION = 'v289.65-2026-12-12-mvsrv-sync-backup-evfallback';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -22947,6 +22974,22 @@ function netAutoConnectStart() {
     setTimeout(function() {
         try { if (typeof moviesEnsureGroupLocal === 'function') moviesEnsureGroupLocal(); } catch(e) {}
     }, 8000);
+    // 🔧 v289.65 (الزام کاربر: «گروه فیلم خالی است»): تضمین عضویت سروری +
+    //   sync تسک‌های MVSRV. فقط وقتی secureAuthDone=true (احراز هویت کامل).
+    //   ۱۲ ثانیه بعد از بوت (بعد از secureAuth) و هر ۳ دقیقه اگر هنوز sync
+    //   نشده. ❌ هیچ فراخوانی در NET_connect نیست.
+    setTimeout(function() {
+        try { if (typeof moviesEnsureGroupAndSync === 'function') moviesEnsureGroupAndSync(); } catch(e) {}
+    }, 12000);
+    // 🔧 v289.65: هر ۳ دقیقه اگر secureAuth آمده ولی گروه هنوز sync نشده، تلاش کن.
+    //   تابع خودش idempotent است و اگر همه‌چیز آماده نباشد بی‌صدا برمی‌گردد.
+    setInterval(function() {
+        try {
+            if (!document.hidden && typeof NET_STATE !== 'undefined' && NET_STATE.sb && NET_STATE.secureAuthDone && typeof moviesEnsureGroupAndSync === 'function') {
+                moviesEnsureGroupAndSync();
+            }
+        } catch(e) {}
+    }, 3 * 60 * 1000);
     // 🔧 v289.28: هر ۵ دقیقه اگر هنوز autojoin انجام نشده، دوباره تلاش کن.
     setInterval(function() {
         try {
@@ -25918,6 +25961,31 @@ async function evSrvInvoke(tennisQ, snookerQ) {
     if (!res.ok && (res.status === 401 || res.status === 0)) {
         res = await tryRequest(false);         // مسیر ۲: query-string (برای Verify-JWT-خاموش)
     }
+    // 🔧 v289.65 (الزام کاربر: «جستجوی رویدادها می‌گوید سروری موجود نبود»):
+    //   fallback با نام نسخه‌دار — اگر تابع با نام ساده 'ev-sync' مستقر نیست
+    //   (404/Failed to fetch)، با نام قدیمی 'ev-sync-v287' هم امتحان کن. برخی
+    //   کاربران هنوز تابع را با نام نسخه‌دار مستقر دارند.
+    if (!res.ok && (res.status === 404 || res.status === 0)) {
+        const u2 = u.replace(/\/ev-sync(\?|$)/, '/ev-sync-v287$1');
+        if (u2 !== u) {
+            const origU = u;
+            // موقتاً URL را عوض کن، tryRequest را صدا بزن، برگردان
+            try {
+                const res2 = await (async function() {
+                    const qs = '?' + q;
+                    try {
+                        const r = await fetch(u2 + qs, { signal: ctl ? ctl.signal : undefined, headers: { 'apikey': key, 'Authorization': 'Bearer ' + key } });
+                        const t = await r.text();
+                        if (!r.ok) return { ok: false, status: r.status, err: 'HTTP ' + r.status };
+                        let d = null; try { d = JSON.parse(t); } catch(e) { return { ok: false, status: r.status, err: 'پاسخ JSON نبود' }; }
+                        if (!d || d.ok === false) return { ok: false, status: r.status, err: (d && d.err) || 'تابع خطا', logs: (d && d.logs) || [], version: (d && d.version) || '' };
+                        return { ok: true, rows: (d && d.rows) || [], logs: (d && d.logs) || [], n_saved: (d && d.n_saved) || 0, n_total: (d && d.n_total) || 0, version: (d && d.version) || '', manual: (d && d.manual) || [], n_manual: (d && d.n_manual) || 0 };
+                    } catch(e) { return { ok: false, status: 0, err: evSrvNetErr(e) }; }
+                })();
+                if (res2.ok) { if (to) clearTimeout(to); return res2; }
+            } catch(e) {}
+        }
+    }
     if (to) clearTimeout(to);
     return res;
 }
@@ -25926,7 +25994,7 @@ async function evSrvInvoke(tennisQ, snookerQ) {
 // دو تابع نباید هم‌نام باشند — تداخل تعریف در static_audit)
 function evSrvNetErr(e) {
     const m = String((e && e.message) || e || '');
-    if (/failed to fetch|networkerror|timeout|abort/i.test(m)) return 'اینترنت به سرور تابع نمی‌رسد (یا تابع هنوز مستقر نشده)';
+    if (/failed to fetch|networkError|timeout|abort/i.test(m)) return 'تابع ev-sync در سرور مستقر نیست یا قطع است — فایل edge-function-ev-sync.ts را در داشبورد Supabase ← Edge Functions ← ev-sync ← Deploy کنید';
     return m || 'خطای نامشخص شبکه';
 }
 // خواندن مستقیم جدول net_events از پروژهٔ شبکه (پول عمومی بدون Edge هم
@@ -36680,6 +36748,50 @@ function moviesEnsureGroupLocal() {
     } catch(e) {}
 }
 
+// 🔧 v289.65 (الزام کاربر: «گروه فیلم برگشته ولی خالی است»): تضمین عضویت
+//   سروری + sync تسک‌های MVSRV. ریشهٔ «گروه خالی»: moviesEnsureGroupLocal فقط
+//   گروه را در صفحه اصلی ثبت می‌کرد، ولی عضویت سروری و sync تسک‌ها انجام
+//   نمی‌شد → وقتی کاربر وارد گروه می‌شد، تسکی از سرور نبود.
+//   ⚠️ این تابع async است ولی در استارتاپ فقط با guard محکم صدا زده می‌شود:
+//   فقط وقتی NET_STATE.sb هست و NET_STATE.secureAuthDone === true (یعنی احراز
+//   هویت کامل شده). در غیر این صورت بی‌صدا برمی‌گردد. همهٔ آن در try/catch
+//   محکم، awaitmoviesEnsureGroupInClient (که از قبل کار می‌کرد) را صدا می‌زند.
+//   ریسک شبکه: صفر — تابع داخلی moviesEnsureGroupInClient خودش try/catch دارد.
+async function moviesEnsureGroupAndSync() {
+    try {
+        const sb = (typeof NET_STATE !== 'undefined') ? NET_STATE.sb : null;
+        if (!sb) return;
+        // فقط اگر احراز هویت کامل شده (گرنه RPC‌ها شکست می‌خورند)
+        if (!NET_STATE.secureAuthDone) return;
+        if (typeof netMyUid !== 'function') return;
+        const uid = netMyUid();
+        if (!uid) return;
+        const code = moviesGroupCode();
+        // اگر گروه از قبل در netMyGroups هست و id واقعی (نه code) دارد، فقط sync
+        const mine = (typeof netMyGroups === 'function') ? netMyGroups() : [];
+        const existing = mine.find(function(g) { return g.code === code; });
+        if (!existing || !existing.id || existing.id === code) {
+            // عضویت سروری را تضمین کن (ساخت گروه + join) — از قبل کار می‌کرد.
+            try { await moviesEnsureGroupInClient(); } catch(e) {}
+        }
+        // حالا تسک‌های MVSRV را از سرور sync کن تا در صفحه اصلی دیده شوند.
+        // فقط برای این گروه کوئری بزن (سبک) و netSyncGroupTasks صدا بزن.
+        try {
+            const myGroups = (typeof netMyGroups === 'function') ? netMyGroups() : [];
+            const mvg = myGroups.find(function(g) { return g.code === code; });
+            if (mvg && mvg.id && mvg.id !== code) {
+                const res = await sb.from('net_tasks').select('*').eq('group_id', mvg.id)
+                    .order('created_at', { ascending: true });
+                if (res && !res.error && res.data) {
+                    if (typeof netSyncGroupTasks === 'function') {
+                        netSyncGroupTasks({ code: code, name: mvg.name || 'فیلم و سریال (شبکه‌ای)' }, res.data);
+                    }
+                }
+            }
+        } catch(e) {}
+    } catch(e) {}
+}
+
 // 🔧 v289.48: گروه MVSRV-<uid> را در کلاینت ثبت کن + عضویت تضمین کن.
 //   از RPC net_evensure (همان EVSRV) استفاده می‌کنیم — case-sensitive و
 //   idempotent (ساخت+عضویت در یک تراکنش). نام گروه «فیلم و سریال (شبکه‌ای)».
@@ -36732,6 +36844,8 @@ function openMoviesPanel() {
     moviesRenderFromServer();
     // 🔧 v289.63: تضمین محلیِ حضور گروه MVSRV در صفحه اصلی (بدون RPC، امن).
     try { if (typeof moviesEnsureGroupLocal === 'function') moviesEnsureGroupLocal(); } catch(e) {}
+    // 🔧 v289.65: تضمین عضویت سروری + sync تسک‌ها (async، fail-silent).
+    try { if (typeof moviesEnsureGroupAndSync === 'function') moviesEnsureGroupAndSync(); } catch(e) {}
     // 🔧 آپدیت اتوماتیک هر ۲۴ ساعت ( throttle )
     const last = parseInt(localStorage.getItem(MOVIES_LAST_KEY) || '0', 10) || 0;
     if (Date.now() - last > MOVIES_DAY_MS) {
