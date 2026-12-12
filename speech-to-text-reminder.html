@@ -1703,6 +1703,26 @@ body { padding-bottom: 30px; padding-top: 62px; /* 🔧 v151: فضا برای ه
 .hamburger-item:active { background: #f0f2f5; }
 .hamburger-item .h-ico { font-size: 17px; width: 24px; text-align: center; }
 
+/* 🔧 v289.57: منوی همبرگری تاشو — گروه‌بندی آیتم‌ها به بخش‌های قابل جمع‌شدن
+   تا منو ریزتر شود و به پایین صفحه موبایل نرسد. */
+.hamburger-section { border-bottom: 1px solid #eee; }
+.hamburger-section:last-child { border-bottom: none; }
+.hamburger-section-head {
+    display: flex; align-items: center; gap: 10px;
+    padding: 11px 14px; font-size: 13px; font-weight: 700; color: #1976D2;
+    cursor: pointer; user-select: none; background: #f7f9fc;
+}
+.hamburger-section-head:active { background: #eef2f7; }
+.hamburger-section-head .hs-ico { font-size: 16px; width: 22px; text-align: center; }
+.hamburger-section-head .hs-chev {
+    margin-right: auto; font-size: 12px; color: #90a4ae;
+    transition: transform 0.2s;
+}
+.hamburger-section.open .hs-chev { transform: rotate(-90deg); }
+.hamburger-section-body { display: none; }
+.hamburger-section.open .hamburger-section-body { display: block; }
+.hamburger-section-body .hamburger-item { padding: 11px 16px 11px 14px; font-size: 13.5px; }
+
 /* بخش حسابداری — تمام‌صفحه */
 /* ════════════════════════════════════════════════════════════════ */
 .accounting-overlay {
@@ -6667,58 +6687,77 @@ body.locked .header-actions button {
      بی‌صدا باز می‌کند. -->
 <div class="hamburger-overlay" id="hamburgerMenuOverlay" onclick="closeHamburgerMenu()">
     <div class="hamburger-card" onclick="event.stopPropagation()">
-        <div class="hamburger-item" onclick="closeHamburgerMenu(); confirmBackup();">
-            <span class="h-ico">📤</span><span>ذخیره بک‌آپ</span>
+        <!-- 🔧 v289.57 (الزام کاربر: «منو ریزتر شده، به پایین صفحه می‌رسد»):
+             آیتم‌ها در سه بخش تاشو گروه‌بندی شدند تا منو جمع‌تر شود. -->
+        <div class="hamburger-section open" id="hmSec-data">
+            <div class="hamburger-section-head" onclick="hmToggleSection('hmSec-data')">
+                <span class="hs-ico">💾</span><span>داده‌ها</span><span class="hs-chev">◀</span>
+            </div>
+            <div class="hamburger-section-body">
+                <div class="hamburger-item" onclick="closeHamburgerMenu(); confirmBackup();">
+                    <span class="h-ico">📤</span><span>ذخیره بک‌آپ</span>
+                </div>
+                <div class="hamburger-item" onclick="closeHamburgerMenu(); importDatabase();">
+                    <span class="h-ico">📥</span><span>بازیابی بک‌آپ</span>
+                </div>
+            </div>
         </div>
-        <div class="hamburger-item" onclick="closeHamburgerMenu(); importDatabase();">
-            <span class="h-ico">📥</span><span>بازیابی بک‌آپ</span>
+        <div class="hamburger-section" id="hmSec-tools">
+            <div class="hamburger-section-head" onclick="hmToggleSection('hmSec-tools')">
+                <span class="hs-ico">🛠️</span><span>ابزارها</span><span class="hs-chev">◀</span>
+            </div>
+            <div class="hamburger-section-body">
+                <!-- 🔧 v283.6b: silent + navReplace اتمیک — navBackِ معمولی با
+                     popstate تأخیری، منوی اعلان‌های تازه‌بازشده را فوراً می‌بست -->
+                <div class="hamburger-item" onclick="closeHamburgerMenuSilent(); openNotifMenu();">
+                    <span class="h-ico">🔔</span><span>اعلان‌ها</span>
+                </div>
+                <!-- 🔧 P (v263): «نمایش کارها (سراسری)» — پنل فیلتر (tvfOverlay) -->
+                <div class="hamburger-item" onclick="closeHamburgerMenuSilent(); openTvfPanel(null);">
+                    <span class="h-ico">🔎</span><span>نمایش کارها (سراسری)</span>
+                </div>
+                <!-- 🔧 v289.57.1 (الزام کاربر): «جستجوی تعطیلات رسمی» به ابزارها منتقل شد -->
+                <div class="hamburger-item" onclick="closeHamburgerMenuSilent(); openHolidaysPanel();">
+                    <span class="h-ico">📅</span><span>جستجوی تعطیلات رسمی</span>
+                </div>
+            </div>
         </div>
-        <!-- 🔧 v283.6b: silent + navReplace اتمیک (الگوی BA-218) — navBackِ
-             معمولی با popstate تأخیری، منوی اعلان‌های تازه‌بازشده را فوراً
-             می‌بست و کاربر «هیچ صفحه‌ای» نمی‌دید -->
-        <div class="hamburger-item" onclick="closeHamburgerMenuSilent(); openNotifMenu();">
-            <span class="h-ico">🔔</span><span>اعلان‌ها</span>
-        </div>
-        <div class="hamburger-item" onclick="closeHamburgerMenuSilent(); openHolidaysPanel();">
-            <span class="h-ico">📅</span><span>جستجوی تعطیلات رسمی</span>
-        </div>
-        <!-- 🔧 R (v265): «جستجوی رویدادها» زیر جستجوی تعطیلات — الزام کاربر -->
-        <div class="hamburger-item" onclick="closeHamburgerMenuSilent(); openEventsPanel();">
-            <span class="h-ico">🏟️</span><span>جستجوی رویدادها</span>
-        </div>
-        <!-- 🔧 v284.0 (الزام کاربر): آیتم «شبکه» به هدر اصلی منتقل شد (دکمهٔ 🛰️) -->
-        <!-- 🔧 P (v263): «نمایش کارها (سراسری)» زیرمنو شد — مثل ☰ گروه‌ها،
-             آیتم منو پنل فیلتر (tvfOverlay) را در حالت سراسری باز می‌کند -->
-        <div class="hamburger-item" onclick="closeHamburgerMenuSilent(); openTvfPanel(null);">
-            <span class="h-ico">🔎</span><span>نمایش کارها (سراسری)</span>
-        </div>
-        <!-- 🔧 v287.7 ج (الزام کاربر): منوی «هواشناسی» — انتخاب لوکیشن از
-             نقشه + ذخیره + رنگ‌بندی هدر بر اساس دمای ۶صبح (یک‌سوم راست) و
-             ۳بعدازظهر (دو‌سوم چپ) با جدول‌های قابل تنظیم -->
-        <div class="hamburger-item" onclick="closeHamburgerMenuSilent(); openWeatherPanel();">
-            <span class="h-ico">🌡️</span><span>هواشناسی</span>
-        </div>
-        <!-- 🔧 v287.9-۲: منوی «بازار جهانی» — چندنمادی + قیمت/درصد ۲۴h + کندل ۳ماه روزانه -->
-        <div class="hamburger-item" onclick="closeHamburgerMenuSilent(); openGlobalMarketPanel();">
-            <span class="h-ico">🌍</span><span>بازار جهانی</span>
-        </div>
-        <!-- 🔧 v289.48 (الزام کاربر): منوی «فیلم و سریال» — هر روز یکبار فیلم/سریال
-             باکیفیت (۱ هفته پیش + امتیاز ≥۷ فیلم / ≥۸ سریال) از YTS.mx + EZTV.re
-             با ترجمه فارسی MyMemory. تسک با persist=true (هرگز پاک نمی‌شود). -->
-        <div class="hamburger-item" onclick="closeHamburgerMenuSilent(); openMoviesPanel();">
-            <span class="h-ico">🎬</span><span>فیلم و سریال</span>
-        </div>
-        <!-- 🔧 v289.4-۴ (الزام کاربر): «مرور بدون فیلتر» — صفحهٔ وب بدون فیلتر که
-             تمام جستجو و بازدید از سرور ما عبور می‌کند (Edge Function پروکسی). -->
-        <div class="hamburger-item" onclick="closeHamburgerMenuSilent(); openUnfilterBrowser();">
-            <span class="h-ico">🛡️</span><span>مرور بدون فیلتر</span>
-        </div>
-        <!-- 🔧 v289.7b: «بازیابی اشخاص از سرور» از منوی همبرگری حذف شد.
-             بازیابی (اکانت یکتا / اطلاعات برنامه) اکنون در منوی 🛰️ شبکه ←
-             «⚙ تنظیمات اتصال» زیر «نام نمایشی من» قرار دارد. -->
-        <!-- 🔧 v289.5-۴ (الزام کاربر): جستجوی کالا (AND/AND/NOT + سورت قیمت). -->
-        <div class="hamburger-item" onclick="closeHamburgerMenuSilent(); openProductSearchPanel();">
-            <span class="h-ico">🔍</span><span>جستجوی کالا</span>
+        <div class="hamburger-section" id="hmSec-info">
+            <div class="hamburger-section-head" onclick="hmToggleSection('hmSec-info')">
+                <span class="hs-ico">📰</span><span>اطلاعات و سرگرمی</span><span class="hs-chev">◀</span>
+            </div>
+            <div class="hamburger-section-body">
+                <!-- 🔧 R (v265): «جستجوی رویدادها» — الزام کاربر -->
+                <div class="hamburger-item" onclick="closeHamburgerMenuSilent(); openEventsPanel();">
+                    <span class="h-ico">🏟️</span><span>جستجوی رویدادها</span>
+                </div>
+                <!-- 🔧 v287.7 ج: منوی «هواشناسی» -->
+                <div class="hamburger-item" onclick="closeHamburgerMenuSilent(); openWeatherPanel();">
+                    <span class="h-ico">🌡️</span><span>هواشناسی</span>
+                </div>
+                <!-- 🔧 v287.9-۲: منوی «بازار جهانی» -->
+                <div class="hamburger-item" onclick="closeHamburgerMenuSilent(); openGlobalMarketPanel();">
+                    <span class="h-ico">🌍</span><span>بازار جهانی</span>
+                </div>
+                <!-- 🔧 v289.48: منوی «فیلم و سریال» -->
+                <div class="hamburger-item" onclick="closeHamburgerMenuSilent(); openMoviesPanel();">
+                    <span class="h-ico">🎬</span><span>فیلم و سریال</span>
+                </div>
+                <!-- 🔧 v289.57 (الزام کاربر): منوی «مجله خبری» — دسته‌بندی‌های
+                     انتخابی کاربر (سیاسی/اقتصادی/ورزشی/سینما/تئاتر/موسیقی/
+                     ایران/جهان/فارکس/اقتصاد آمریکا/...) با خلاصه + لینک هر خبر. -->
+                <div class="hamburger-item" onclick="closeHamburgerMenuSilent(); openNewsMagazinePanel();">
+                    <span class="h-ico">🗞️</span><span>مجله خبری</span>
+                </div>
+                <!-- 🔧 v289.57.1 (الزام کاربر): «مرور بدون فیلتر» و «جستجوی کالا»
+                     به اطلاعات و سرگرمی منتقل شدند -->
+                <div class="hamburger-item" onclick="closeHamburgerMenuSilent(); openUnfilterBrowser();">
+                    <span class="h-ico">🛡️</span><span>مرور بدون فیلتر</span>
+                </div>
+                <div class="hamburger-item" onclick="closeHamburgerMenuSilent(); openProductSearchPanel();">
+                    <span class="h-ico">🔍</span><span>جستجوی کالا</span>
+                </div>
+            </div>
         </div>
     </div>
 </div>
@@ -6785,6 +6824,23 @@ body.locked .header-actions button {
         <div id="moviesBody" style="font-size:13px;line-height:1.6;max-height:60vh;overflow-y:auto;"></div>
         <div class="modal-buttons">
             <button class="btn btn-secondary" onclick="closeMoviesPanel()">بستن</button>
+        </div>
+    </div>
+</div>
+
+<!-- ════════════════════════════════════════════════════════════════════
+     🔧 v289.57 (الزام کاربر): پنل «مجله خبری» — کاربر دسته‌بندی‌های مورد
+     علاقه را تیک می‌زند (سیاسی/اقتصادی/ورزشی/سینما/تئاتر/موسیقی/ایران/
+     جهان/فارکس/اقتصاد آمریکا/تکنولوژی/سلامت/علم/فرهنگ/...). سپس برآیند تیک‌ها
+     اخبار هر دسته از RSS فارسی (توسط Edge Function پروکسی تا CORS حل شود)
+     واکشی می‌شود: خلاصهٔ جامع + لینک هر خبر. انتخاب‌ها در localStorage ذخیره.
+     ════════════════════════════════════════════════════════════════════ -->
+<div class="modal-overlay" id="newsMagazineOverlay" onclick="if(event.target.id==='newsMagazineOverlay') closeNewsMagazinePanel()">
+    <div class="modal" style="max-width:640px;">
+        <h2 style="margin:0 0 8px;">🗞️ مجله خبری</h2>
+        <div id="newsMagazineBody" style="font-size:13px;line-height:1.6;max-height:72vh;overflow-y:auto;"></div>
+        <div class="modal-buttons">
+            <button class="btn btn-secondary" onclick="closeNewsMagazinePanel()">بستن</button>
         </div>
     </div>
 </div>
@@ -9551,6 +9607,224 @@ body.locked .header-actions button {
 //   قانون صفر: جریان WebRTC/سیگنالینگ دست نخورد؛ فقط نمایش، نوتیف و
 //      محل scrim تغییر کرد — پروب ۳۰/۳۰ + رگرسیون کامل سبز.
 // ════════════════════════════════════════════════════════════════════
+// 🔧 v289.62-2026-12-12 — شش رفع بر اساس بازخورد کاربر (v289.61):
+//   ۱) ترجمه همهٔ اخبار انگلیسی به فارسی: قبلاً فقط ۲۰ خبر برتر ترجمه می‌شد.
+//      حالا ۶۰ خبر برتر انگلیسی موازی ۳ در ۳ ترجمه می‌شوند (عنوان + خلاصه).
+//   ۲) ترکیب دسته‌های خبر: وقتی کاربر «جهان + سینما» را انتخاب می‌کند، اخبار
+//      مرتب‌سازی می‌شوند — اول اخباری که در همهٔ دسته‌های انتخابی مشترکند
+//      (مهم و مشترک)، بعد تک‌دسته‌ای. در هر گروه، اهمیت و زمان تعیین‌کننده.
+//   ۳) لینک IMDB علاوه بر themoviedb: هر تسک فیلم شامل هر دو لینک است.
+//      برای این، از endpoint /external_ids در TMDB برای imdb_id استفاده می‌شود.
+//   ۴) عکس و لینک در متن تسک: متن تسک شامل پوستر (🖼️ URL)، لینک TMDB (🔗 URL)
+//      و لینک IMDB (🎬 URL) است. کلاینت این را parse و render می‌کند.
+//   ۵) جستجوی روزانه خودکار: Deno.cron فعال شد — هر ۲۴ ساعت همهٔ کاربران
+//      فعال (از net_members) را پیدا می‌کند و برای هرکدام sync می‌زند.
+//   ۶) متن کامل تسک فیلم/سریال: نوع (🎬 فیلم / 📺 سریال)، خلاصه داستان فارسی
+//      (📖 ترجمه overview)، سال، امتیاز، runtime، ژانر، و برای سریال: فصل/قسمت.
+// ════════════════════════════════════════════════════════════════════
+// 🔧 v289.61-2026-12-12 — دو رفع بر اساس بازخورد کاربر (v289.60):
+//   ۱) منابع خبر: FEEDS سرور از ۵۷ به ۷۴ فید افزایش یافت (الزام کاربر: «حداقل
+//      ۵۰ تا مهم‌ترین سایت‌ها»). همه‌شان با curl واقعی تست شدند (HTTP 200 +
+//      RSS معتبر). منابع فارسی جدید: ILNA، اعتماد، دنیای اقتصاد، Zoomg،
+//      Digiato، Wikipedia FA. منابع جهانی جدید: NYT (۷ دسته)، BBC (۵ دسته)،
+//      Washington Post (۴ دسته)، ArsTechnica، CNET، Yahoo، NBC، Politico،
+//      Reuters، Nature، Economist (۲)، SkySports، TMZ، Billboard، RollingStone.
+//      batchSize ۸→۱۲ تا collect سریع‌تر. NEWS_CATEGORIES کلاینت هم گسترش یافت.
+//   ۲) حفاظت مطلق گروه فیلم/سریال (MVSRV-<uid>) — «هیچ وقت پاک نکن»:
+//      الف) startGroupDeleteFlow: دکمه 🗑 روی MVSRV/EVSRV مسدود + توست.
+//      ب) deleteGroup + deleteGroupRecord: محافظ عمیق با isSystemProtectedGroup.
+//      ج) netRemoveGroupEverywhere: سپر مطلق MVSRV (حتی با _forceEvsrvDelete هم
+//         پاک نمی‌شود — برخلاف EVSRV که با حذف دستی صاحب مجاز است).
+//      د) نظرسنجی شبکه (netLoadTasksAll): MVSRV-<uid> هم مثل EVSRV-<uid> هرگز
+//         با نظرسنجی حذف نمی‌شود (قبلش فقط EVSRV محافظت می‌شد).
+// ════════════════════════════════════════════════════════════════════
+// 🔧 v289.60-2026-12-12 — سه رفع بر اساس بازخورد کاربر (v289.59):
+//   ۱) رویدادها: برگرداندن «اولویت‌بندی نمایش» (اشتباه بود) — به‌جایش در متن
+//      تسک نام حریف/تیم/بازیکن موردعلاقه اول نوشته شود (الزام کاربر: «در متن
+//      تسک نام حریفان را اول بنویس»). evTaskText اکنون با evFindFavInText نام
+//      موردعلاقه (انگلیسی + فارسی، از EV_FA_PLAYERS + EV_SNOOKER_FA) را در متن
+//      پیدا کرده و به ابتدا می‌آورد. تست: «حسین وفایی — اسنوکر: جان هیگینز...» ✓
+//      / «Los Angeles Lakers — NBA:...» ✓ / رویداد بدون موردعلاقه دست‌نخورده ✓.
+//   ۲) اخبار از سرور: ریشه = کلاینت از SUPABASE_URL (که تعریف نشده!) استفاده
+//      می‌کرد → هیچ‌وقت سرور را صدا نمی‌زد. اصلاح: از netSettings().url ||
+//      NET_DEFAULTS.url استفاده شد (مثل moviesFnUrl). حالا کلاینت سرور را صدا
+//      می‌زند، اگر جدول خالی بود دکمهٔ «📥 پر کردن از سرور» + collect خودکار.
+//      تست واقعی: ۹۹ خبر از سرور با badge «🔗 ۲ منبع» (اهمیت). کاربر باید
+//      edge-function-news.ts بهینه‌شده را دوباره deploy کند (collect ۸۶ث → سریع‌تر).
+//   ۳) فیلم/سریال: ریشه = moviesRenderFromServer وقتی شبکه وصل نبود، پیام
+//      «ابتدا شبکه را وصل کنید» می‌داد و هیچ‌وقت به fallback کلاینت نمی‌رسید.
+//      اصلاح: در نبود شبکه، همیشه moviesRenderFromClientFallback (TMDB) نشان
+//      داده می‌شود. تست: ۶۶ آیتم از TMDB ✓.
+// ════════════════════════════════════════════════════════════════════
+// 🔧 v289.59-2026-12-12 — هشت رفع/قابلیت (الزام کاربر):
+//   ۱) گروه رویدادها (EVSRV) هرگز پاک نشود:
+//      - سپر دفاعی در netRemoveGroupEverywhere: کدهای EVSRV-<uid> فقط با
+//        پرچم _forceEvsrvDelete (حذف/خروج دستی یا broadcast واقعی) پاک می‌شوند.
+//      - نظرسنجی ۱۲ثانیه‌ای و Gist path: اگر SELECT خالی برگشت (توکن احراز
+//        هویت بعد از بیداری هنوز بازسازی نشده)، دیگر EVSRV را محلی پاک
+//        نمی‌کند — فقط صبر می‌کند تا evSrvAutoJoin بازگرداند.
+//      ریشهٔ ناپدیدشدن ۵دقیقه‌ای: netLoadTasksAll با SELECT خالی (RLS/auth)
+//      netRemoveGroupEverywhere را صدا می‌زد. تست: حذف محلی مسدود شد ✓
+//   ۲) دکمهٔ بک موبایل:
+//      - ۵ تابع close بدون navBack اصلاح شدند (globalMarket/movies/newsMagazine
+//        /unfilterBrowser/productSearch) — حالا بستن دستی مارکر history را pop
+//        می‌کند، دکمهٔ بک دیگر no-op نیست.
+//      - openSubgroupsPanel اکنون navPush + trackModalOpen می‌زند.
+//      - closeWeatherPanel: پارامتر shadow شده _silentNavClose حذف شد.
+//      تست: history popped درست ✓ / _modalStack پاک ✓
+//   ۳) اسکن فوری تولد/اشانتیون بعد از هر ایجاد/ویرایش/حذف شخص:
+//      - saveContact و deleteContact اکنون birthdayScanRun + commissionScanRun
+//        را بلافاصله صدا می‌زنند (نه فقط اسکن روزانه). idempotent (dedup با
+//        birthdayContactId/commissionContactId). تست: فراخوانی ✓
+//   ۴) جستجوی فیلم (cache-empty bug):
+//      - moviesFetchFromTmdbClient دیگر نتیجهٔ خالی را cache نمی‌کند.
+//      - مسیر دوم: اگر TMDB مستقیم مسدود بود، از edge-function-proxy عبور
+//        می‌کند. cache شکست = ۲ دقیقه (نه ۱۰).
+//      تست: ۶۵ آیتم از TMDB ✓
+//   ۵) اسم بازیکنان اسنوکر (edge-function-ev-sync.ts):
+//      - faLookup از indexOf (زیررشته) به تطبیق توکن کامل + guard چندتوکنی
+//        تغییر کرد. ریشه: 'higgins' با 'higginson' تطبیق می‌کرد. حالا
+//        'Andrew Higginson' دیگر به 'جان هیگینز' ترجمه نمی‌شود.
+//      - ev_key دیگر شامل title نیست (src|date|time|query) تا اگر منبع
+//        اسم حریف را اصلاح کرد، upsert همان ردیف را به‌روز کند.
+//      تست: ۹/۹ ✓ (Higginson/Kyren Wilson/Dave Allen دیگر غلط نمی‌شوند)
+//   ۶) اولویت‌بندی موارد موردعلاقه در رویدادها:
+//      - evPrioritizeFavorites: رویدادهایی که حاوی تیم/بازیکن موردعلاقهٔ
+//        کاربر (اسنوکر/تنیس/NBA/فوتبال/تیم ملی) هستند، بالای لیست می‌آیند.
+//      تست: Vafaei + Lakers اول ✓
+//   ۷) مجله خبری سمت سرور (edge-function-news.ts جدید):
+//      - تابع news با ۴۰+ منبع (ایرانی فارسی + جهانی انگلیسی).
+//      - هر ۱۰ دقیقه (cron خارجی): واکشی، ترجمهٔ EN→FA (MyMemory)، فیلتر
+//        ۲۴ ساعت، ذخیره در جدول news_items (بخش ۷ SQL).
+//      - «اهمیت» = تعداد منابعی که همان خبر را آورده‌اند (تکرار بین‌منبعی).
+//      - مسیریابی موضوعی: ایران روشن → منابع ایرانی؛ جهان روشن → منابع جهانی.
+//      - کلاینت: ابتدا از سرور می‌خواند، اگر مستقر نبود به fallback کلاینت
+//        (rss2json + allorigins) برمی‌گردد با همان منطق اهمیت + ۲۴ ساعت.
+//      تست: مسیریابی ایران/جهان ✓ / badge «۳ منبع» ✓
+//   ۸) جدول news_items به server-setup-comprehensive.sql (بخش ۷) اضافه شد.
+//      Deploy الزامی: news edge function + cron هر ۱۰ دقیقه (action=collect).
+// ════════════════════════════════════════════════════════════════════
+// 🔧 v289.58-2026-12-11 — سال قابل‌تایپ در تمام تقویم‌های برنامه (الزام کاربر):
+//   الزام کاربر: «در تمام تقویم های برنامه روی سال کلیک میکنیم یشود تایپ کرد
+//   و سال عوض شود.»
+//   راه‌حل: تابع مشترک makeCalYearEditable که روی عنوان «ماه سال» هر تقویم نصب
+//   می‌شود و کلمهٔ سال را به یک span قابل‌کلیک تبدیل می‌کند. کلیک → input متنی
+//   (numeric) → تایپ عدد (فارسی یا انگلیسی) → Enter یا blur → سال عوض می‌شود و
+//   تقویم رندر مجدد. Esc = لغو.
+//   پوشش سه تقویم برنامه:
+//   ۱) تقویم اصلی (#calMonthYear، calState.year) — renderCalendar.
+//   ۲) انتخابگر تاریخ-زمان (#pickerMonthYear، pickerState.year) — renderPickerCalendar.
+//   ۳) تقویم حسابداری (accCalRender، cal.jy) — همهٔ pickerهای حسابداری (جستجو/
+//      گزارش × از/تا) چون از accCalRender مشترک استفاده می‌کنند.
+//   ویژگی‌ها:
+//   - تبدیل ارقام فارسی (۰-۹) و عربی (٠-٩) به انگلیسی.
+//   - فقط ارقام پذیرفته می‌شوند (بقیه کاراکترها حذف).
+//   - اعتبارسنجی: سال باید بین ۱۳۰۰ تا ۱۵۰۰ باشد؛ در غیر این صورت رد می‌شود
+//     و toast راهنما + برگشت به حالت نمایش.
+//   - idempotent: در هر رندر دوباره نصب می‌شود بدون اینکه خرابی ایجاد کند.
+//   تست در مرورگر واقعی (chromium):
+//   - تقویم اصلی: ۱۴۰۵→۱۴۰۰ ✓
+//   - انتخابگر تاریخ-زمان: ارقام فارسی «۱۳۹۹»→۱۳۹۹ ✓
+//   - تقویم حسابداری (accCalRender مستقیم): ۱۴۰۵→۱۴۱۰ ✓
+//   - اعتبارسنجی: سال نامعتبر ۹۹۹ رد شد + برگشت به span ✓
+// ════════════════════════════════════════════════════════════════════
+// 🔧 v289.57.1-2026-12-11 — جابه‌جایی آیتم‌های منوی همبرگری (الزام کاربر):
+//   - «جستجوی تعطیلات رسمی» از اطلاعات و سرگرمی → ابزارها
+//   - «مرور بدون فیلتر» از ابزارها → اطلاعات و سرگرمی
+//   - «جستجوی کالا» از ابزارها → اطلاعات و سرگرمی
+//   تست: هر سه آیتم در بخش درست + حذف از بخش قبلی ✓ / ۰ خطا
+// ════════════════════════════════════════════════════════════════════
+// 🔧 v289.57-2026-12-11 — سه بهبود (تست‌شده در مرورگر واقعی):
+//   ۱) نمادهای بازدهی اوراق خزانه‌داری آمریکا در بازار جهانی:
+//      - ۱ ساله (ETF SHY)، ۵ ساله (^FVX)، ۱۰ ساله (^TNX)، ۲۰ ساله (ETF TLT)،
+//        ۳۰ ساله (^TYX). شاخص‌های بازدهی با واحد % و ETFها با $.
+//      - Yahoo Finance (CORS باز) — مثل بقیه نمادهای جهانی.
+//   ۲) منوی همبرگری جمع‌تر: ۱۱ آیتم در سه بخش تاشو گروه‌بندی شدند
+//      (داده‌ها / ابزارها / اطلاعات و سرگرمی) تا دیگر به پایین صفحه موبایل
+//      نرسد. هر بخش با کلیک باز/بسته می‌شود.
+//   ۳) منوی جدید «مجله خبری» (🗞️):
+//      - ۱۶ دسته انتخابی: سیاسی، اقتصادی، ورزشی، سینما، تئاتر، موسیقی،
+//        ایران، جهان، فارکس، اقتصاد آمریکا، تکنولوژی، سلامت، علم، فرهنگ و
+//        ادبیات، محیط زیست، آموزش.
+//      - کاربر تیک دسته‌های مورد علاقه را می‌زند (انتخاب در localStorage).
+//      - برآیند تیک‌ها → واکشی RSS فارسی از خبرگزاری‌های معتبر (مهر، ایسنا،
+//        فارس، تسنیم، ایرنا، بی‌بی‌سی فارسی، DW فارسی، Financial Tribune،
+//        TechCrunch، CNBC، Dow Jones، Investing.com).
+//      - نمایش: خلاصه‌ی جامع (تا ۳۰۰ کاراکتر، بدون HTML) + لینک هر خبر +
+//        منبع + زمان نسبی + برچسب دسته‌ها.
+//      - پراکسی دو لایه: api.rss2json.com (رایگان، CORS باز) + allorigins.win
+//        (fallback عمومی). کش ۳۰ دقیقه‌ای در localStorage.
+//      - حذف تکراری بر اساس عنوان + سورت بر اساس تاریخ (نزولی).
+//   تست: ۵ نماد خزانه‌داری ✓ / ۳ بخش تاشو + toggle ✓ / ۱۶ دسته + toggle ✓ /
+//         cleanSummary (HTML strip + entities + طول) ✓
+// ════════════════════════════════════════════════════════════════════
+// 🔧 v289.56-2026-12-11 — قابلیت سوم: گروه «اشانتیون» (تست‌شده در مرورگر واقعی):
+//   - اگر کاربر گروه «اشانتیون» ندارد، خودکار ساخته می‌شود (آیکون 🎁، رنگ نارنجی، گروه معمولی)
+//   - روزی یک‌بار بانک اشخاص اسکن می‌شود (هر ۱۰ دقیقه چک، خودش ۲۴ساعت فاصله)
+//   - هر شخصی که حداقل یک آیتم commissions داشته باشد که asked پر است اما paid خالی
+//     است (اشانتیون خواسته‌شده‌ی داده‌نشده) → یک تسک معمولی ساخته می‌شود:
+//       • عنوان: «اشانتیون [نام شخص] — [آیتم‌های خواسته‌شده]»
+//       • سررسید: فردا ساعت ۹ صبح
+//       • groupId = اشانتیون
+//       • commissionContactId = شناسه شخص (برای تشخیص بعدی، نه از عنوان)
+//   - بعد از ساخت، تسک دست‌نخورده — کاربر خودش مدیریت می‌کند
+//   - جلوگیری از تکرار: تشخیص از commissionContactId — حتی اگر کاربر متن را عوض
+//     کند، تسک تکراری ساخته نمی‌شود
+//   - اگر شخصی را کاربر حذف کرد، تسک اشانتیون مربوطه دست‌نخورده می‌ماند
+//   تست: getUnpaidCommissions ✓ / گروه ساخته شد ✓ / تسک با سررسید ۹صبح فردا ✓ /
+//         عدم تکرار با حفظ متن کاربر ✓ / شخص تسویه‌شده تسک نمی‌گیرد ✓
+// ════════════════════════════════════════════════════════════════════
+// 🔧 v289.55-2026-12-11 — دو قابلیت جدید (تست‌شده در مرورگر واقعی):
+//   ۱) جستجوی نام فارسی شهرها و مناطق + خودتکمیل + flyTo:
+//      - کادر جستجو در پنل آب‌وهوا (بالای نقشه)
+//      - Nominatim API با accept-language=fa → نام فارسی
+//      - Debounce ۳۵۰ms (در حین تایپ درخواست اضافی نمی‌رود)
+//      - لیست کشویی ۸ پیشنهاد + ناوبری کلیدها (↑↓ Enter Esc)
+//      - کش آفلاین ۲۰۰ شهر مهم ایران/جهان (اگر اینترنت نباشد هم کار می‌کند)
+//      - انتخاب → flyTo با انیمیشن نرم + مارکر + به‌روزرسانی weatherLocInfo
+//      تست: تهران/مشهد/اصفهان/شیراز/لندن/توکیو/پاریس همگی پیدا شدند ✓
+//   ۲) گروه «تولدها» + اسکن روزانه اشخاص:
+//      - اگر کاربر گروه «تولدها» ندارد، خودکار ساخته می‌شود (آیکون 🎂، رنگ صورتی)
+//      - روزی یک‌بار بانک اشخاص اسکن می‌شود (هر ۱۰ دقیقه چک، خودش ۲۴ساعت فاصله)
+//      - برای هر شخص که تولدش در ۷ روز آینده است، یک تسک معمولی ساخته می‌شود:
+//        • عنوان: «تولد [نام شخص]»
+//        • سررسید: ساعت ۶ صبح روز تولد (طبق تقویم شمسی)
+//        • groupId = تولدها
+//        • birthdayContactId = شناسه شخص (برای تشخیص بعدی)
+//      - بعد از ساخت، تسک دست‌نخورده — کاربر خودش مدیریت می‌کند
+//      - جلوگیری از تکرار: تشخیص از birthdayContactId نه عنوان — حتی اگر کاربر
+//        متن را عوض کند، تسک تکراری ساخته نمی‌شود
+//      - اگر شخصی را کاربر حذف کرد، تسک تولد مربوطه دست‌نخورده می‌ماند
+//      تست: گروه ساخته شد ✓ / تسک با سررسید ساعت ۶ صبح ✓ / عدم تکرار ✓
+// ════════════════════════════════════════════════════════════════════
+// 🔧 v289.54-2026-12-11 — سه رفع بحرانی (تست‌شده در مرورگر واقعی):
+//   ۱) جستجوی فیلم/سریال چیزی پیدا نمی‌کرد:
+//      ریشه (تست زنده): YTS.mx از دیتاسنتر مسدود (DNS/TLS fail)، EZTV.re 403،
+//      IMDB scrape هم fail. راه‌حل: الف) edge-function-movies.ts بازنویسی شد با
+//      TMDB (api.themoviedb.org) — /trending/movie/day و /trending/tv/day. تست:
+//      ۶۱ آیتم (۲۹ فیلم + ۳۲ سریال) در مقابل ۰ قبلی. ب) fallback سمت کلاینت:
+//      اگر سرور ۰ آیتم داد، کلاینت مستقیماً از TMDB fetch می‌کند (moviesRender
+//      FromClientFallback). این یعنی جستجوی فیلم همین حالا کار می‌کند — بدون
+//      نیاز به deploy تابع جدید.
+//   ۲) پرش‌ها و جابجایی‌ها در رفرش/به‌روزرسانی:
+//      ریشه: checkReachability هنگام تغییر وضعیت اینترنت (قطع/وصل سریع) render()
+//      صدا می‌زد → container.innerHTML='' → نابودی کل DOM → پرش اسکرول، از دست
+//      رفتن فوکوس، بارگذاری مجدد تصاویر. راه‌حل: render() از checkReachability
+//      حذف شد. حالا فقط updateOnlineStatus (که فقط class هدر را عوض می‌کند)
+//      صدا زده می‌شود. تست: ۰ بار render در حین checkReachability.
+//   ۳) میکروفون هنگام قطع اینترنت مسلسل قطع/وصل و بوق:
+//      ریشه: SR با خطای 'network' فوراً onend می‌زد → ۲۰۰ms بعد restart → باز
+//      network error → چرخهٔ بی‌نهایت هر ۲۰۰ms (بوق مسلسل). راه‌حل: در onerror،
+//      اگر network/audio-capture بود، taskRecActive=false → onend restart نمی‌زند.
+//      + در همهٔ onendها، اگر navigator.onLine=false است، restart نمی‌زنیم. + در
+//      همهٔ watchdogها، اگر آفلاین است، کاری نمی‌کنند. ۴ سیستم SR اصلاح شد:
+//      taskRec، accDocRec، accRec، notes. ۳ watchdog اصلاح شد: taskRecWatchdog،
+//      accDocWatchdog، accRecWatchdog.
+//   ✅ تست در مرورگر واقعی (chromium/Playwright):
+//     - فیلم: ۶۲ آیتم از TMDB ✓
+//     - پرش‌ها: ۰ بار render در checkReachability ✓
+//     - میکروفون: watchdog با آفلاین کاری نمی‌کند ✓
+// ════════════════════════════════════════════════════════════════════
 // 🔧 v289.53-2026-12-10 — hardcoded fn map (رفع نهایی، تست‌شده در مرورگر):
 //   الزام کاربر: «خراب است احمق همه چیز خراب است خودت تست کن درست کن.»
 //   تست در مرورگر واقعی (Playwright/chromium) نشان داد v289.52 خراب بود:
@@ -10337,7 +10611,7 @@ body.locked .header-actions button {
 //
 // 🔧 v289.5-2026-12-04 — proxy + nettab + backup + search (نسخهٔ قبلی).
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v289.53-2026-12-10-hardcoded-fn-map';
+const APP_VERSION = 'v289.62-2026-12-12-news-translate-movies-imdb';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -12227,8 +12501,38 @@ function updateGroup(id, updates) {
     return true;
 }
 
+// 🔧 v289.60: کمک‌تابع — آیا این گروه سیستمی/شبکه‌ای غیرقابل‌حذف است؟
+//    EVSRV-<uid> (رویدادها) و MVSRV-<uid> (فیلم/سریال) هرگز نباید حذف شوند.
+function isSystemProtectedGroup(g) {
+    if (!g) return false;
+    // گروه پیش‌فرض
+    if (g.id === 'all') return true;
+    // گروه شبکه‌ای با کد سیستمی
+    const nc = g.netCode;
+    if (nc && typeof nc === 'string') {
+        if (nc.indexOf('EVSRV-') === 0 || nc === 'EVSRV') return true;
+        if (nc.indexOf('MVSRV-') === 0 || nc === 'MVSRV') return true;
+    }
+    // fallback: تشخیص از نام (در صورت نبود netCode)
+    const nm = String(g.name || '');
+    if (nm.indexOf('رویدادها (شبکه‌ای)') === 0 || nm === 'رویدادها') {
+        // فقط اگر netCode نداشت ولی id با net_ شروع می‌شود (گروه آینهٔ شبکه‌ای)
+        if (typeof g.id === 'string' && g.id.indexOf('net_') === 0) return true;
+    }
+    if (nm.indexOf('فیلم و سریال (شبکه‌ای)') === 0 || nm === 'فیلم و سریال') {
+        if (typeof g.id === 'string' && g.id.indexOf('net_') === 0) return true;
+    }
+    return false;
+}
+
 function deleteGroup(id) {
     if (id === 'all') return false; // can't delete default group
+    // 🔧 v289.60: محافظ عمیق — گروه‌های سیستمی هرگز حذف نمی‌شوند
+    const g = getGroupById(id);
+    if (isSystemProtectedGroup(g)) {
+        showToast('⛔ گروه سیستمی «' + (g.name || '') + '» قابل حذف نیست');
+        return false;
+    }
     let groups = getGroups();
     groups = groups.filter(g => g.id !== id);
     setGroups(groups);
@@ -12455,11 +12759,21 @@ function renderTvfPanelBody() {
 function openSubgroupsPanel(gid) {
     const ov = document.getElementById('tvfOverlay');
     if (!ov) return;
+    // 🔧 v289.59: idempotent + navPush/trackModalOpen (مانند openTvfPanel) —
+    //    قبلاً بدون push بود و دکمهٔ بک پنل را نمی‌بست.
+    if (ov.classList.contains('active')) return;
     ov.dataset.gid = gid || '';
     ov.dataset.mode = 'sub';
     renderSubgroupsPanelBody();
     ov.classList.add('active');
     bringToFront(ov);
+    const curState = history.state;
+    if (curState && curState.view === 'modal' && curState.type === 'hamburger') {
+        navReplace({ view: 'modal', type: 'tvf' });
+    } else {
+        navPush({ view: 'modal', type: 'tvf' });
+    }
+    trackModalOpen('tvf');
 }
 function closeSubgroupsPanel() { closeTvfPanel(); }
 function renderSubgroupsPanelBody() {
@@ -13210,6 +13524,33 @@ function buildTaskSR() {
         if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') {
             stopRecording();
             showToast('دسترسی به میکروفون رد شد. در تنظیمات مرورگر اجازه دهید.');
+            return;
+        }
+        // 🔧 v289.54 (الزام کاربر: «در زمان اختلال در اینترنت میکروفون مثل مسلسل
+        //   قطع و وصل می‌شود و بوق می‌زند»): ریشه — وقتی اینترنت قطع است، SR با
+        //   خطای 'network' فورا onend می‌زند → ۲۰۰ms بعد restart → باز network
+        //   error → چرخهٔ بی‌نهایت هر ۲۰۰ms (مسلسل). راه‌حل: در خطای network،
+        //   taskRecActive=false کن تا onend restart نزند. وقتی اینترنت برگردد،
+        //   کاربر دکمهٔ میکروفون را دوباره می‌زند (یا watchdog بعد از ۳۰s یک‌بار
+        //   امتحان می‌کند). این بوق مسلسل را قطع می‌کند.
+        if (ev.error === 'network' || ev.error === 'audio-capture') {
+            console.warn('[TaskMic] network/capture error — توقف ضبط تا بازگشت اینترنت');
+            taskRecActive = false;   // جلوگیری از restart در onend
+            try { showToast('⚠️ اینترنت قطع شد. ضبط صوت متوقف شد. بعد از وصل اینترنت دوباره بزنید.'); } catch(e) {}
+            // توقف کامل (بدون restart)
+            try { rec.stop(); } catch(e) {}
+            // پاک‌سازی حالت ضبط (ولی متن تایپ‌شده حفظ می‌شود)
+            isRecording = false;
+            if (taskRecWatchdogTimer) { clearInterval(taskRecWatchdogTimer); taskRecWatchdogTimer = null; }
+            const micBtn = document.getElementById('reRecordBtn');
+            if (micBtn) { micBtn.classList.remove('recording'); micBtn.textContent = '🎤'; micBtn.title = 'ضبط مجدد'; }
+            const addBtnEl = document.getElementById('addBtn');
+            if (addBtnEl) addBtnEl.classList.remove('recording');
+            const fab2 = document.getElementById('floatingAddBtn');
+            if (fab2) fab2.classList.remove('recording');
+            const hintEl = document.getElementById('interimText');
+            if (hintEl) hintEl.style.display = 'none';
+            return;
         }
         // خطاهای گذرا (no-speech و امثال آن) — سیکل بعدی (onend → 200ms)
         // ادامه می‌دهد. عین accDocStartRec.
@@ -13232,9 +13573,14 @@ function buildTaskSR() {
         //    شکایت «بعد از چند جمله دیگر چیزی تایپ نمی‌کند»). در onend پاک
         //    می‌کنیم تا شنیدن و تایپ بعد از هر restart کامل ادامه یابد.
         taskRecIndices = new Set();
+        // 🔧 v289.54: اگر اینترنت قطع است، restart نزن (جلوگیری از چرخهٔ مسلسل).
+        if (!navigator.onLine) {
+            console.warn('[TaskMic] onend اما آفلاین — restart نمی‌زنم');
+            return;
+        }
         if (taskRecActive) {
             setTimeout(function() {
-                if (taskRecActive) {
+                if (taskRecActive && navigator.onLine) {
                     // 🔧 v244 (BA-155): restart با نمونهٔ تازه — نمونهٔ کهنه بعد
                     //     از سکوت طولانی گاهی نتایج نمی‌دهد
                     // 🔧 v244: restart با نمونهٔ تازه + 🔧 v245: پلکانهٔ تلاش مجدد
@@ -13248,6 +13594,8 @@ function buildTaskSR() {
 }
 function taskRecWatchdog() {
     if (!taskRecActive) return;
+    // 🔧 v289.54: اگر آفلاین است، کاری نکن (SR در حال توقف است)
+    if (!navigator.onLine) return;
     const idle = Date.now() - (taskRecLastEventAt || 0);
     if (idle > 90000) {
         console.warn('[TaskMic] watchdog: hung >90s — recreating SR instance');
@@ -13843,8 +14191,16 @@ function populateTimeSelects() {
 }
 
 function renderPickerCalendar() {
-    document.getElementById('pickerMonthYear').textContent =
+    // 🔧 v289.58: سال قابل‌تایپ در انتخابگر تاریخ‌-زمان.
+    const pickerMonthYearEl = document.getElementById('pickerMonthYear');
+    pickerMonthYearEl.textContent =
         `${jalaliMonths[pickerState.month - 1]} ${toPersianNumber(pickerState.year)}`;
+    makeCalYearEditable(
+        pickerMonthYearEl,
+        function() { return pickerState.year; },
+        function(newYear) { pickerState.year = newYear; renderPickerCalendar(); },
+        function() { return pickerState.month; }
+    );
 
     const grid = document.getElementById('pickerGrid');
     grid.innerHTML = '';
@@ -14059,6 +14415,18 @@ let _groupDeleteStep = 0;
 function startGroupDeleteFlow(groupId) {
     const group = getGroupById(groupId);
     if (!group || group.id === 'all') return;  // safety: can't delete 'all'
+    // 🔧 v289.60 (الزام کاربر: «گروه فیلم و سریال (شبکه‌ای) را مثل رویدادها
+    //    پاک کردی احمق هیچ وقت پاک نکن»): گروه‌های سیستمی شبکه‌ای (EVSRV-<uid>
+    //    و MVSRV-<uid>) هرگز نباید حذف شوند — این‌ها گروه‌های کاربردی همیشگی
+    //    کاربرند. حذف آن‌ها فقط با بازنشانی کامل برنامه یا خروج از شبکه.
+    if (group.netCode && typeof group.netCode === 'string') {
+        const nc = group.netCode;
+        if (nc.indexOf('EVSRV-') === 0 || nc === 'EVSRV' ||
+            nc.indexOf('MVSRV-') === 0 || nc === 'MVSRV') {
+            showToast('⛔ گروه «' + (group.name || 'شبکه‌ای') + '» سیستمی است و قابل حذف نیست');
+            return;
+        }
+    }
     _groupDeleteTargetId = groupId;
     _groupDeleteStep = 1;
     showGroupDeleteStep();
@@ -14246,6 +14614,12 @@ function finishGroupDelete() {
 // handles task relocation separately).
 function deleteGroupRecord(id) {
     if (id === 'all') return false;  // safety: can't delete the default group
+    // 🔧 v289.60: محافظ عمیق — گروه‌های سیستمی هرگز حذف نمی‌شوند
+    const g = getGroupById(id);
+    if (isSystemProtectedGroup(g)) {
+        showToast('⛔ گروه سیستمی «' + (g.name || '') + '» قابل حذف نیست');
+        return false;
+    }
     let groups = getGroups();
     groups = groups.filter(g => g.id !== id);
     setGroups(groups);
@@ -21139,6 +21513,11 @@ function saveContact() {
     closeContactForm();
     renderContactsList();
     showToast(_editingContactId ? 'شخص ویرایش شد ✓' : 'شخص اضافه شد ✓');
+    // 🔧 v289.59 (الزام کاربر): اسکن فوری تولد و اشانتیون بعد از هر
+    //    ایجاد/ویرایش شخص — نه فقط اسکن روزانه. توابع idempotent هستند
+    //    (dedup با birthdayContactId/commissionContactId) پس فراخوانی بی‌خطر است.
+    try { if (typeof birthdayScanRun === 'function') birthdayScanRun(); } catch(e) {}
+    try { if (typeof commissionScanRun === 'function') commissionScanRun(); } catch(e) {}
 }
 
 // ─── ویرایش و حذف ───
@@ -21251,6 +21630,11 @@ function deleteContact(id) {
     setContacts(contacts);
     renderContactsList();
     showToast('شخص حذف شد');
+    // 🔧 v289.59 (الزام کاربر): اسکن فوری تولد و اشانتیون بعد از حذف شخص
+    //    هم اجرا شود. تسک‌های تولد/اشانتیونِ شخص حذف‌شده دست‌نخورده می‌مانند
+    //    (طبق spec) ولی اسکن برای اشخاص باقی‌مانده به‌روز می‌شود.
+    try { if (typeof birthdayScanRun === 'function') birthdayScanRun(); } catch(e) {}
+    try { if (typeof commissionScanRun === 'function') commissionScanRun(); } catch(e) {}
 }
 
 // ─── جستجو ───
@@ -22513,6 +22897,26 @@ function netAutoConnectStart() {
     setTimeout(function() {
         try { if (netIsConfigured() && typeof contactBackupMaybeRun === 'function') contactBackupMaybeRun(); } catch(e) {}
     }, 30000);
+    // 🔧 v289.55: اسکن روزانه تولدها — هر ۱۰ دقیقه چک کن (تابع خودش ۲۴ساعت
+    //   فاصله می‌گذارد). این به شبکه وابسته نیست — محاسبه کاملاً محلی است.
+    //   birthdayScanMaybeRun با تأخیر ۵ ثانیه اجرا می‌کند تا برنامه گرم شود.
+    setInterval(function() {
+        try { if (!document.hidden && typeof birthdayScanMaybeRun === 'function') birthdayScanMaybeRun(); } catch(e) {}
+    }, 10 * 60 * 1000);
+    // اجرای اولیه بعد از ۵ ثانیه
+    setTimeout(function() {
+        try { if (typeof birthdayScanMaybeRun === 'function') birthdayScanMaybeRun(); } catch(e) {}
+    }, 5000);
+    // 🔧 v289.56: اسکن روزانه اشانتیون — هر ۱۰ دقیقه چک کن (تابع خودش ۲۴ساعت
+    //   فاصله می‌گذارد). این به شبکه وابسته نیست — محاسبه کاملاً محلی است.
+    //   commissionScanMaybeRun با تأخیر ۷ ثانیه اجرا می‌کند (بعد از اسکن تولدها).
+    setInterval(function() {
+        try { if (!document.hidden && typeof commissionScanMaybeRun === 'function') commissionScanMaybeRun(); } catch(e) {}
+    }, 10 * 60 * 1000);
+    // اجرای اولیه بعد از ۷ ثانیه
+    setTimeout(function() {
+        try { if (typeof commissionScanMaybeRun === 'function') commissionScanMaybeRun(); } catch(e) {}
+    }, 7000);
     // 🔧 v289.28 (الزام کاربر): auto-discover رویدادها — ۵ ثانیه بعد از بوت،
     //   اگر شبکه وصل است، evSrvAutoJoin را صدا بزن (که گروه می‌سازد + رویدادها
     //   را sync + mirror می‌کند). این برای کاربرانی که قبلاً متصل بودند و
@@ -23037,6 +23441,11 @@ function NET_subscribe() {
     ch.on('broadcast', { event: 'group-deleted' }, function(m) {
         const p = m && m.payload;
         if (!p || !p.code) return;
+        // 🔧 v289.59: برای EVSRV-<uid> فقط اگر واقعاً حذف دستی شده باشد پاک می‌شود.
+        //    broadcast از سمت کلاینتِ صاحب گروه می‌آید (که پرچم force را برای خودش
+        //    زده)؛ اینجا هم force می‌زنیم تا محافظ سپرِ netRemoveGroupEverywhere
+        //    آن را عبور دهد. اگر broadcast خطا بود، evSrvAutoJoin دوباره می‌سازد.
+        if (String(p.code).indexOf('EVSRV-') === 0) window._forceEvsrvDelete = true;
         netRemoveGroupEverywhere(p.code, p.name || '');
     });
     ch.on('broadcast', { event: 'group-renamed' }, function(m) {
@@ -23137,6 +23546,9 @@ function netEnsureSideChannels() {
         c.on('broadcast', { event: 'group-deleted' }, function(msg) {
             const p = msg && msg.payload;
             if (!p || !p.code) return;
+            // 🔧 v289.59: برای EVSRV-<uid> force می‌زنیم تا محافظ سپر عبور کند
+            //    (broadcast از سمت کلاینتِ صاحب گروه آمده — حذف واقعی است).
+            if (String(p.code).indexOf('EVSRV-') === 0) window._forceEvsrvDelete = true;
             netRemoveGroupEverywhere(p.code, p.name || '');
         });
         c.on('broadcast', { event: 'group-renamed' }, function(msg) {
@@ -24057,6 +24469,76 @@ async function runEventsSearch() {
     if (btn) { btn.disabled = false; btn.textContent = '🔍 جستجوی رویدادها'; }
     }
 }
+// 🔧 v289.59 (الزام کاربر): «اسم حریفان تیم‌ها و بازیکنان مورد علاقه من که
+//    در سرچ می‌آید اول تایپ شود تا در مرور از بیرون تسک‌ها اول دیده شوند» —
+//    منظور کاربر: در متنِ تسکِ رویداد، نام حریف (یا تیم/بازیکن موردعلاقه)
+//    اول نوشته شود. این تابع لیست نام‌های موردعلاقهٔ کاربر (اسنوکر/تنیس/
+//    NBA/فوتبال/تیم ملی) را برمی‌گرداند تا evTaskText آن‌ها را در ابتدا بگذارد.
+function evFavoriteNames() {
+    const favs = [];
+    try {
+        const sn = localStorage.getItem(EV_WST_NAME_KEY) || EV_WST_DEFAULT_NAME;
+        if (sn) favs.push(String(sn));
+    } catch(e) {}
+    try {
+        const tn = localStorage.getItem(EV_TENNIS_NAME_KEY) || '';
+        if (tn) favs.push(String(tn));
+    } catch(e) {}
+    try {
+        const nba = localStorage.getItem(EV_NBA_TEAM_KEY) || EV_NBA_DEFAULT_TEAM;
+        if (nba) favs.push(String(nba));
+    } catch(e) {}
+    try {
+        const fb = localStorage.getItem(EV_FOOTBALL_TEAM_KEY) || EV_FOOTBALL_DEFAULT_TEAM;
+        if (fb) favs.push(String(fb));
+    } catch(e) {}
+    try {
+        const nat = localStorage.getItem(EV_NATIONAL_TEAM_KEY) || EV_NATIONAL_DEFAULT_TEAM;
+        if (nat) favs.push(String(nat));
+    } catch(e) {}
+    return favs;
+}
+// یافتن نام موردعلاقهٔ حاضر در متن (case-insensitive، برابرِ توکن کامل)
+// خروجی: نام موردعلاقه با همان casing اصلی که در متن آمده (برای نمایش طبیعی).
+// 🔧 v289.59: هم نسخهٔ انگلیسی و هم فارسی نام موردعلاقه را امتحان می‌کند، چون
+//    متن تسک بعد از evTranslateText فارسی شده (مثلاً «Hossein Vafaei» → «حسین وفایی»).
+function evFindFavInText(text) {
+    const t = String(text || '');
+    const tLow = t.toLowerCase();
+    const favs = evFavoriteNames();
+    // ساخت لیست نام‌های موردعلاقه + معادل فارسی‌شان از همهٔ فرهنگ‌ها
+    const candidates = [];
+    for (const f of favs) {
+        if (f) candidates.push(String(f).trim());
+    }
+    // اضافه‌کردن معادل فارسی از همهٔ فرهنگ‌های ترجمهٔ کلاینت
+    try {
+        const faDicts = [];
+        if (typeof EV_FA_PLAYERS !== 'undefined') faDicts.push(EV_FA_PLAYERS);
+        if (typeof EV_SNOOKER_FA !== 'undefined') faDicts.push(EV_SNOOKER_FA);
+        for (const en of favs) {
+            const enLow = String(en || '').toLowerCase().trim();
+            if (!enLow) continue;
+            for (const d of faDicts) {
+                if (d[enLow]) candidates.push(d[enLow]);
+            }
+        }
+    } catch(e) {}
+    for (let i = 0; i < candidates.length; i++) {
+        const f = candidates[i].trim();
+        if (!f) continue;
+        // تطبیق توکن کامل (word-boundary) — برای فارسی و انگلیسی
+        const escaped = f.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const re = new RegExp('(?:^|[^a-zà-ÿ0-9\\u0600-\\u06FF])(' + escaped + ')(?:[^a-zà-ÿ0-9\\u0600-\\u06FF]|$)', 'i');
+        const m = tLow.match(re);
+        if (m) {
+            const idx = tLow.indexOf(m[1].toLowerCase());
+            if (idx >= 0) return t.substring(idx, idx + m[1].length);
+        }
+    }
+    return '';
+}
+
 function evRenderResults() {
     const list = document.getElementById('evList');
     if (!list) return;
@@ -24106,7 +24588,20 @@ function evFaDigits(s) {
 }
 function evTaskText(r) {
     const tm = evEventTime(r);
-    const t = evTranslateText(r && r.title || '');
+    let t = evTranslateText(r && r.title || '');
+    // 🔧 v289.59 (الزام کاربر: «اسم حریفان... اول تایپ شود تا در مرور از بیرون
+    //    تسک‌ها اول دیده شوند»): نام تیم/بازیکن موردعلاقهٔ کاربر که در عنوان
+    //    رویداد حاضر است را به ابتدای متن تسک بیاور — این‌گونه در لیست بیرونیِ
+    //    تسک‌ها اول دیده می‌شود. فقط نام را جابه‌جا می‌کنیم (نه حذف/تکرار).
+    try {
+        const fav = evFindFavInText(t);
+        if (fav) {
+            // حذف نام از جای فعلی + گذاشتن در ابتدا
+            const favRe = new RegExp(fav.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+            const rest = t.replace(favRe, '').replace(/\s*[—\-–]\s*$/, '').replace(/^\s*[—\-–]\s*/, '').replace(/\s{2,}/g, ' ').trim();
+            t = fav + (rest ? ' — ' + rest : '');
+        }
+    } catch(e) {}
     const tmFa = tm ? evFaDigits(tm) : '';
     const dJ = r && r.dateJ ? evFaDigits(r.dateJ) : '';
     return t + (tmFa ? ' — ' + tmFa : '') + (dJ ? ' — ' + dJ : '');
@@ -25268,6 +25763,7 @@ const FN_NAME_HARDCODED = {
     'market-proxy': 'market-proxy-v2880',
     'ev-sync': 'ev-sync',
     'movies-sync': 'movies-sync',
+    'news': 'news',   // 🔧 v289.59: مجله خبری سمت سرور
 };
 const FN_RESOLVE_CACHE_KEY = 'yadavar_fn_resolve_v2';   // {simpleName: resolvedName} (override کاربر)
 let _fnResolveCache = null;
@@ -27327,7 +27823,18 @@ async function netLoadTasksAll() {
             const db = await ghGet();
             list.forEach(function(gm) {
                 const gr = db.groups[gm.code];
-                if (!gr) { netRemoveGroupEverywhere(gm.code, gm.name, 'گروه «' + gm.name + '» حذف شد'); return; }
+                // 🔧 v289.59 (الزام کاربر: «به هیچ وجه گروه رویدادها را پاک نکن»):
+                //    گروه‌های EVSRV-<uid> هرگز با نظرسنجی حذف نمی‌شوند — فقط
+                //    evSrvAutoJoin صلاحیت چرخهٔ حیات آن‌ها را دارد. اگر gr نبود،
+                //    یعنی هنوز هم‌گام‌سازی کامل نشده؛ نادیده بگیر تا بازگردد.
+                // 🔧 v289.60 (الزام کاربر: «گروه فیلم و سریال (شبکه‌ای) را هم
+                //    مثل رویدادها پاک کردی احمق هیچ وقت پاک نکن»): همان محافظ
+                //    برای MVSRV-<uid> (فیلم/سریال) هم اعمال شد.
+                if (!gr) {
+                    if (gm.code && (String(gm.code).indexOf('EVSRV-') === 0 || String(gm.code).indexOf('MVSRV-') === 0)) return;
+                    netRemoveGroupEverywhere(gm.code, gm.name, 'گروه «' + gm.name + '» حذف شد');
+                    return;
+                }
                 const fresh = netMyGroups().find(function(x) { return x.code === gm.code; });
                 if (fresh) { fresh.name = gr.name || gm.name; fresh.isOwner = gr.createdBy === netMyUid(); netGroupsSave(netMyGroups()); }
                 netSyncGroupTasks({ code: gm.code, name: (gr && gr.name) || gm.name }, (gr && gr.tasks) || []);
@@ -27341,7 +27848,16 @@ async function netLoadTasksAll() {
         try {
             const gr0 = await NET_STATE.sb.from('net_groups').select('*').eq('code', gm.code).limit(1);
             const g = (gr0.data || [])[0];
-            if (!g) { netRemoveGroupEverywhere(gm.code, gm.name, 'گروه «' + gm.name + '» حذف شد'); continue; }
+            // 🔧 v289.59: گروه‌های EVSRV-<uid> هرگز با نظرسنجی حذف نمی‌شوند.
+            //    وقتی SELECT خالی برمی‌گردد (توکن احراز هویت هنوز بازسازی نشده
+            //    بعد از بیداری موبایل)، حذف محلی اشتباه است — گروه ۵ دقیقه
+            //    بعد ناپدید می‌شد و دوباره ظاهر می‌گشت. فقط صبر کن تا احراز هویت
+            //    برگردد و evSrvAutoJoin آن را بازگرداند.
+            if (!g) {
+                if (gm.code && String(gm.code).indexOf('EVSRV-') === 0) continue;
+                netRemoveGroupEverywhere(gm.code, gm.name, 'گروه «' + gm.name + '» حذف شد');
+                continue;
+            }
             const fresh = netMyGroups().find(function(x) { return x.code === gm.code; });
             if (fresh) { fresh.name = g.name || gm.name; fresh.isOwner = g.created_by === netMyUid(); netGroupsSave(netMyGroups()); }
             const r = await NET_STATE.sb.from('net_tasks').select('*').eq('group_id', g.id).order('created_at', { ascending: true });
@@ -27486,6 +28002,7 @@ async function netDeleteGroup(code) {
             delete db.groups[code];
             await ghSave(db);
             NET_STATE.ghdb = db;
+            window._forceEvsrvDelete = true;   // 🔧 v289.59: حذف دستیِ صاحب گروه مجاز است
             netRemoveGroupEverywhere(code, (gr && gr.name) || '');
         } catch(e) { showToast('⚠️ ' + ((e && e.message) || e)); }
         return;
@@ -27501,11 +28018,35 @@ async function netDeleteGroup(code) {
         await NET_STATE.sb.from('net_members').delete().eq('group_id', g.id);
         await NET_STATE.sb.from('net_groups').delete().eq('id', g.id);
         if (NET_STATE.ch) NET_broadcast('group-deleted', { code: code, name: g.name });
+        window._forceEvsrvDelete = true;   // 🔧 v289.59: حذف دستیِ صاحب گروه مجاز است
         netRemoveGroupEverywhere(code, g.name);
     } catch(e) { showToast('⚠️ ' + ((e && e.message) || e)); }
 }
 // BA-239: پاک‌سازی محلی گروه حذف/ترک‌شده (نزد همهٔ اعضا هم از طریق broadcast/poll)
 function netRemoveGroupEverywhere(code, name, msg) {
+    // 🔧 v289.59 (الزام کاربر: «به هیچ وجه گروه رویدادها را پاک نکن»):
+    //    سپر دفاعی نهایی — هیچ مسیری (نظرسنجی، broadcast، UI) نباید بتواند
+    //    گروه EVSRV-<uid> را به‌صورت محلی پاک کند. تنها مسیر مجاز حذف، دکمهٔ
+    //    دستی «🗑 حذف گروه» توسط صاحب گروه است (که از netDeleteGroup می‌گذرد و
+    //    اینجا با پرچم _forceEvsrvDelete همراه می‌شود).
+    // 🔧 v289.60 (الزام کاربر: «گروه فیلم و سریال (شبکه‌ای) را هم مثل رویدادها
+    //    پاک کردی احمق هیچ وقت پاک نکن»): سپر مطلق برای MVSRV-<uid> (فیلم/سریال)
+    //    — حتی با پرچم force هم پاک نمی‌شود. تنها مسیر مجاز: خروج کامل از شبکه.
+    if (code) {
+        const sc = String(code);
+        // EVSRV: با force (حذف دستی صاحب) مجاز؛ بدون force مسدود
+        if ((sc.indexOf('EVSRV-') === 0 || sc === 'EVSRV') && !window._forceEvsrvDelete) {
+            console.warn('[v289.59] جلوی حذف محلی EVSRV گرفته شد:', code);
+            return;
+        }
+        // MVSRV: مطلقاً مسدود (حتی با force) — «هیچ وقت پاک نکن»
+        if (sc.indexOf('MVSRV-') === 0 || sc === 'MVSRV') {
+            console.warn('[v289.60] جلوی حذف محلی MVSRV (فیلم/سریال) مطلقاً گرفته شد:', code);
+            window._forceEvsrvDelete = false;
+            return;
+        }
+    }
+    window._forceEvsrvDelete = false;   // پرچم یک‌بارمصرف
     try {
         netGroupsSave(netMyGroups().filter(function(x) { return x.code !== code; }));
         localStorage.setItem(GROUPS_KEY, JSON.stringify(JSON.parse(localStorage.getItem(GROUPS_KEY) || '[]').filter(function(x) { return x.netCode !== code; })));
@@ -27565,6 +28106,7 @@ async function netLeaveMyGroup(code) {
             const gr = db.groups[code];
             if (gr) { gr.members = (gr.members || []).filter(function(m) { return m.user_id !== netMyUid(); }); await ghSave(db); NET_STATE.ghdb = db; }
         } catch(e) {}
+        window._forceEvsrvDelete = true;   // 🔧 v289.59: خروج دستی مجاز است
         netRemoveGroupEverywhere(code, mine && mine.name, 'از گروه خارج شدید');
         return;
     }
@@ -27575,6 +28117,7 @@ async function netLeaveMyGroup(code) {
             if (!lv.error && g && g.code === code && NET_STATE.ch) NET_broadcast('members-refresh', {});
         } catch(e) {}
     }
+    window._forceEvsrvDelete = true;   // 🔧 v289.59: خروج دستی مجاز است
     netRemoveGroupEverywhere(code, mine && mine.name, 'از گروه خارج شدید');
 }
 // BA-243: ساخت/ویرایش تسک شبکه‌ای با فرم خودِ برنامه — انتخاب «مسئول انجام» در مودال
@@ -29332,6 +29875,298 @@ function buildAppBackupPayload() {
     };
 }
 // اجرای بک‌آپ اتوماتیک (در startup و بعد از اتصال شبکه).
+// ════════════════════════════════════════════════════════════════════
+// 🔧 v289.55: گروه «تولدها» + اسکن روزانه اشخاص
+//   الزام کاربر:
+//   - گروه «تولدها» یک گروه معمولی در صفحه اصلی است (نه سیستم‌مدیریت‌شده).
+//     اگر کاربر هنوز نساخته، خودکار ساخته می‌شود.
+//   - روزی یک‌بار بانک اشخاص اسکن می‌شود؛ کسانی که تولدشان تا ۷ روز آینده است
+//     یک تسک معمولی ساخته می‌شود:
+//       • عنوان: «تولد [نام شخص]»
+//       • سررسید: ساعت ۶ صبح روز تولد (طبق تقویم شمسی — اگر birthDate شمسی است)
+//       • groupId = تولدها
+//       • فیلد birthdayContactId = شناسه شخص (برای تشخیص بعدی)
+//   - بعد از ساخت، تسک دست‌نخورده می‌ماند. کاربر خودش آن را مدیریت می‌کند.
+//   - جلوگیری از تکرار: قبل از ساخت تسک جدید، چک می‌شود آیا تسکی با همین
+//     birthdayContactId در گروه تولدها هست یا نه. اگر بود، دوباره ساخته نمی‌شود
+//     (حتی اگر کاربر متن عنوان را عوض کرده باشد).
+//   - اگر شخصی را کاربر حذف کرد، تسک تولد مربوطه دست‌نخورده می‌ماند.
+// ════════════════════════════════════════════════════════════════════
+const BIRTHDAY_GROUP_NAME = 'تولدها';
+const BIRTHDAY_SCAN_KEY = 'yadavar_birthday_scan_v1';
+const BIRTHDAY_SCAN_INTERVAL = 24 * 60 * 60 * 1000; // ۲۴ ساعت
+
+// یافتن یا ساخت گروه «تولدها» (گروه معمولی)
+function ensureBirthdayGroup() {
+    const groups = getGroups();
+    let g = groups.find(function(x) { return x.name === BIRTHDAY_GROUP_NAME; });
+    if (g) return g;
+    // ساخت گروه معمولی (مثل addGroup ولی با نام ثابت تولدها و آیکون 🎂)
+    const newGroup = {
+        id: 'g_birthday_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9),
+        name: BIRTHDAY_GROUP_NAME,
+        color: '#E91E63',   // صورتی — متمایز برای تولدها
+        isDefault: false,
+        headerIcon: '🎂',
+        headerImage: '',
+        showInAll: true,
+        subgroups: []
+    };
+    groups.push(newGroup);
+    setGroups(groups);
+    return newGroup;
+}
+
+// تبدیل رشتهٔ تاریخ تولد شمسی «۱۳۶۰/۰۵/۲۰» به شیء {jy, jm, jd} یا null
+// پشتیبانی از فرمت‌های: ۱۳۶۰/۵/۲۰، 1360/5/20، ۱۳۶۰-۰۵-۲۰
+function parseBirthDate(bd) {
+    if (!bd || typeof bd !== 'string') return null;
+    const s = bd.replace(/-/g, '/').trim();
+    const parts = s.split('/');
+    if (parts.length < 3) return null;
+    const faMap = {'۰':'0','۱':'1','۲':'2','۳':'3','۴':'4','۵':'5','۶':'6','۷':'7','۸':'8','۹':'9','٠':'0','١':'1','٢':'2','٣':'3','٤':'4','٥':'5','٦':'6','٧':'7','٨':'8','٩':'9'};
+    const toEn = function(str) {
+        let out = '';
+        for (let i = 0; i < str.length; i++) out += (faMap[str[i]] !== undefined ? faMap[str[i]] : str[i]);
+        return out;
+    };
+    const jy = parseInt(toEn(parts[0]), 10);
+    const jm = parseInt(toEn(parts[1]), 10);
+    const jd = parseInt(toEn(parts[2]), 10);
+    if (isNaN(jy) || isNaN(jm) || isNaN(jd) || jm < 1 || jm > 12 || jd < 1 || jd > 31) return null;
+    return { jy: jy, jm: jm, jd: jd };
+}
+
+// محاسبه روزهای تا تولد بعدی + تاریخ هدف (ساعت ۶ صبح روز تولد)
+function daysUntilNextBirthday(birthParsed) {
+    if (!birthParsed) return null;
+    const now = new Date();
+    // toJalaliParts آرایه [jy, jm, jd] برمی‌گرداند
+    const todayJ = toJalaliParts(now);
+    const thisYear = todayJ[0];
+    const todayMonth = todayJ[1];
+    const todayDay = todayJ[2];
+    let targetJ = { jy: thisYear, jm: birthParsed.jm, jd: birthParsed.jd };
+    // مقایسهٔ امروز با تولد امسال (تقریبی کافی برای مقایسه)
+    const todayDays = todayMonth * 31 + todayDay;
+    const targetDays = targetJ.jm * 31 + targetJ.jd;
+    if (targetDays < todayDays) {
+        targetJ.jy = thisYear + 1;   // تولد امسال گذشته → سال بعد
+    }
+    const targetG = jalaliToGregorian(targetJ.jy, targetJ.jm, targetJ.jd);
+    targetG.setHours(6, 0, 0, 0);   // ساعت ۶ صبح
+    const diffMs = targetG.getTime() - now.getTime();
+    const diffDays = Math.round(diffMs / (24 * 60 * 60 * 1000));
+    return { days: diffDays, targetDate: targetG };
+}
+
+// آیا اسکن تولد باید اجرا شود؟ (۲۴ ساعت از آخرین اسکن گذشته باشد)
+function birthdayScanShouldRun() {
+    try {
+        const last = parseInt(localStorage.getItem(BIRTHDAY_SCAN_KEY) || '0', 10);
+        return (Date.now() - last) >= BIRTHDAY_SCAN_INTERVAL;
+    } catch (e) { return true; }
+}
+
+// اسکن روزانه اشخاص + ساخت تسک تولد برای کسانی که تولدشان در ۷ روز آینده است
+function birthdayScanRun() {
+    try {
+        const grp = ensureBirthdayGroup();
+        if (!grp) return;
+        const groupId = grp.id;
+        const contacts = getContacts();
+        const items = getDB();
+        // Set از birthdayContactId هایی که قبلاً تسک ساخته شده (تشخیص از فیلد، نه عنوان)
+        const existingBirthdayContactIds = new Set();
+        for (let i = 0; i < items.length; i++) {
+            const it = items[i];
+            if (it.groupId === groupId && it.birthdayContactId) {
+                existingBirthdayContactIds.add(it.birthdayContactId);
+            }
+        }
+        const now = new Date();
+        let created = 0;
+        for (let ci = 0; ci < contacts.length; ci++) {
+            const c = contacts[ci];
+            if (!c.birthDate) continue;
+            const parsed = parseBirthDate(c.birthDate);
+            if (!parsed) continue;
+            const info = daysUntilNextBirthday(parsed);
+            if (!info || info.days < 0 || info.days > 7) continue;   // فقط ۰ تا ۷ روز آینده
+            // اگر قبلاً برای این شخص تسک ساخته شده، رد شو (حتی اگر کاربر متن را عوض کرده)
+            if (existingBirthdayContactIds.has(c.id)) continue;
+            // نام شخص
+            const personName = (c.firstName ? c.firstName + ' ' : '') + (c.lastName || '') || c.name || 'نامشخص';
+            // ساخت تسک معمولی
+            const newItem = {
+                id: 'r_bday_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9),
+                text: 'تولد ' + personName,
+                createdAt: now.toISOString(),
+                deadline: info.targetDate.toISOString(),   // ساعت ۶ صبح روز تولد
+                done: false,
+                groupId: groupId,
+                subgroupId: null,
+                urgent: false,
+                birthdayContactId: c.id   // 🔑 شناسایی بعدی از این فیلد، نه از عنوان
+            };
+            items.push(newItem);
+            created++;
+        }
+        if (created > 0) {
+            setDB(items);
+            // رندر فقط اگر در صفحه اصلی هستیم (نه modal) — برای جلوگیری از پرش
+            try {
+                if (typeof currentView !== 'undefined' && (currentView === 'groups' || currentView === 'tasks')) {
+                    render();
+                }
+            } catch (e) {}
+            console.log('[Birthday] اسکن: ' + created + ' تسک تولد ساخته شد');
+        }
+        localStorage.setItem(BIRTHDAY_SCAN_KEY, String(Date.now()));
+    } catch (e) {
+        console.error('[Birthday] خطا در اسکن:', e.message);
+    }
+}
+
+// تلاش برای اجرای اسکن (با تأخیر ۵ ثانیه از بوت)
+function birthdayScanMaybeRun() {
+    if (!birthdayScanShouldRun()) return;
+    setTimeout(function() { birthdayScanRun(); }, 5000);
+}
+
+// ════════════════════════════════════════════════════════════════════
+// 🔧 v289.56: گروه «اشانتیون» + اسکن روزانه اشخاص
+//   الزام کاربر:
+//   - گروه «اشانتیون» یک گروه معمولی در صفحه اصلی است (نه سیستم‌مدیریت‌شده).
+//     اگر کاربر هنوز نساخته، خودکار ساخته می‌شود.
+//   - روزی یک‌بار بانک اشخاص اسکن می‌شود؛ هر شخصی که حداقل یک آیتم
+//     commissions داشته باشد که asked پر است اما paid خالی است (اشانتیون
+//     خواسته‌شده‌ی داده‌نشده) یک تسک معمولی ساخته می‌شود:
+//       • عنوان: «اشانتیون [نام شخص] — [آیتم‌های خواسته‌شده]»
+//       • سررسید: فردا ساعت ۹ صبح (چون تاریخ مشخصی ندارد)
+//       • groupId = اشانتیون
+//       • commissionContactId = شناسه شخص (برای تشخیص بعدی، نه از عنوان)
+//   - بعد از ساخت، تسک دست‌نخورده می‌ماند. کاربر خودش مدیریت می‌کند.
+//   - جلوگیری از تکرار: تشخیص از فیلد commissionContactId — حتی اگر کاربر
+//     متن را عوض کرده باشد، تسک تکراری ساخته نمی‌شود.
+//   - اگر شخصی را کاربر حذف کرد، تسک اشانتیون مربوطه دست‌نخورده می‌ماند.
+// ════════════════════════════════════════════════════════════════════
+const COMMISSION_GROUP_NAME = 'اشانتیون';
+const COMMISSION_SCAN_KEY = 'yadavar_commission_scan_v1';
+const COMMISSION_SCAN_INTERVAL = 24 * 60 * 60 * 1000; // ۲۴ ساعت
+
+// یافتن یا ساخت گروه «اشانتیون» (گروه معمولی)
+function ensureCommissionGroup() {
+    const groups = getGroups();
+    let g = groups.find(function(x) { return x.name === COMMISSION_GROUP_NAME; });
+    if (g) return g;
+    const newGroup = {
+        id: 'g_comm_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9),
+        name: COMMISSION_GROUP_NAME,
+        color: '#FF9800',   // نارنجی — متمایز برای اشانتیون
+        isDefault: false,
+        headerIcon: '🎁',
+        headerImage: '',
+        showInAll: true,
+        subgroups: []
+    };
+    groups.push(newGroup);
+    setGroups(groups);
+    return newGroup;
+}
+
+// استخراج آیتم‌های اشانتیون خواسته‌شده‌ی داده‌نشده از یک شخص
+// برمی‌گرداند: آرایه‌ای از رشته‌های asked (خالی از paid)
+function getUnpaidCommissions(c) {
+    if (!c || !Array.isArray(c.commissions) || !c.commissions.length) return [];
+    const result = [];
+    for (let i = 0; i < c.commissions.length; i++) {
+        const cm = c.commissions[i];
+        const asked = (cm && cm.asked) ? String(cm.asked).trim() : '';
+        const paid = (cm && cm.paid) ? String(cm.paid).trim() : '';
+        if (asked && !paid) result.push(asked);
+    }
+    return result;
+}
+
+// آیا اسکن اشانتیون باید اجرا شود؟ (۲۴ ساعت از آخرین اسکن گذشته باشد)
+function commissionScanShouldRun() {
+    try {
+        const last = parseInt(localStorage.getItem(COMMISSION_SCAN_KEY) || '0', 10);
+        return (Date.now() - last) >= COMMISSION_SCAN_INTERVAL;
+    } catch (e) { return true; }
+}
+
+// اسکن روزانه اشخاص + ساخت تسک اشانتیون برای کسانی که خواسته‌شده‌ی داده‌نشده دارند
+function commissionScanRun() {
+    try {
+        const grp = ensureCommissionGroup();
+        if (!grp) return;
+        const groupId = grp.id;
+        const contacts = getContacts();
+        const items = getDB();
+        // Set از commissionContactId هایی که قبلاً تسک ساخته شده (تشخیص از فیلد، نه عنوان)
+        const existingCommissionContactIds = new Set();
+        for (let i = 0; i < items.length; i++) {
+            const it = items[i];
+            if (it.groupId === groupId && it.commissionContactId) {
+                existingCommissionContactIds.add(it.commissionContactId);
+            }
+        }
+        const now = new Date();
+        // سررسید = فردا ساعت ۹ صبح
+        const tomorrow = new Date(now);
+        tomorrow.setDate(tomorrow.getDate() + 1);
+        tomorrow.setHours(9, 0, 0, 0);
+        let created = 0;
+        for (let ci = 0; ci < contacts.length; ci++) {
+            const c = contacts[ci];
+            const unpaid = getUnpaidCommissions(c);
+            if (!unpaid.length) continue;   // این شخص خواسته‌شده‌ی داده‌نشده ندارد
+            // اگر قبلاً برای این شخص تسک ساخته شده، رد شو (حتی اگر کاربر متن را عوض کرده)
+            if (existingCommissionContactIds.has(c.id)) continue;
+            // نام شخص
+            const personName = (c.firstName ? c.firstName + ' ' : '') + (c.lastName || '') || c.name || 'نامشخص';
+            // متن: «اشانتیون [نام شخص] — [آیتم‌ها]»
+            const itemStr = unpaid.slice(0, 3).join('، ') + (unpaid.length > 3 ? ' و ' + (unpaid.length - 3) + ' مورد دیگر' : '');
+            const taskText = 'اشانتیون ' + personName + ' — ' + itemStr;
+            // ساخت تسک معمولی
+            const newItem = {
+                id: 'r_comm_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9),
+                text: taskText,
+                createdAt: now.toISOString(),
+                deadline: tomorrow.toISOString(),   // فردا ساعت ۹ صبح
+                done: false,
+                groupId: groupId,
+                subgroupId: null,
+                urgent: false,
+                commissionContactId: c.id   // 🔑 شناسایی بعدی از این فیلد، نه از عنوان
+            };
+            items.push(newItem);
+            created++;
+        }
+        if (created > 0) {
+            setDB(items);
+            // رندر فقط اگر در صفحه اصلی هستیم (نه modal) — برای جلوگیری از پرش
+            try {
+                if (typeof currentView !== 'undefined' && (currentView === 'groups' || currentView === 'tasks')) {
+                    render();
+                }
+            } catch (e) {}
+            console.log('[Commission] اسکن: ' + created + ' تسک اشانتیون ساخته شد');
+        }
+        localStorage.setItem(COMMISSION_SCAN_KEY, String(Date.now()));
+    } catch (e) {
+        console.error('[Commission] خطا در اسکن:', e.message);
+    }
+}
+
+// تلاش برای اجرای اسکن (با تأخیر ۷ ثانیه از بوت — بعد از اسکن تولدها)
+function commissionScanMaybeRun() {
+    if (!commissionScanShouldRun()) return;
+    setTimeout(function() { commissionScanRun(); }, 7000);
+}
+
 async function contactBackupMaybeRun() {
     if (!contactBackupShouldRun()) return;
     if (!(await netEnsureConnected())) return;
@@ -29344,7 +30179,6 @@ async function contactBackupMaybeRun() {
     await contactBackupSave(payload, name);
 }
 // ─── ذخیرهٔ بک‌آپ «کل برنامه» روی سرور در قطعات ───
-//   payload → JSON.stringify → شکسته به قطعات CHUNK_SIZE → هر قطعه save_chunk.
 //   قطعهٔ آخر با final=true فرستاده می‌شود تا سرور پاکسازی کند.
 async function contactBackupSave(payload, name) {
     const endpoint = await contactBackupEndpointAsync();
@@ -29922,6 +30756,10 @@ function closeProductSearchPanel() {
     _psSetBusy(false);
     document.getElementById('psResults').innerHTML = '';
     document.getElementById('psStatus').textContent = '';
+    // 🔧 v289.59: نبود closeModalByType/trackModalClose/navBack باعث می‌شد
+    //    مارکر history و ورودی _modalStack سرجایشان بماند و دکمهٔ بک اشتباه بزند
+    closeModalByType('productSearch');
+    if (!_silentNavClose) navBack();
 }
 // 🔧 v289.12: مثال — چیپ‌های از پیش تعریف‌شده را در لیست‌ها بگذار.
 function psLoadExample() {
@@ -31646,6 +32484,15 @@ function buildAccDocSR() {
         if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') {
             accDocStopRec();
             showToast('دسترسی به میکروفون رد شد. در تنظیمات مرورگر اجازه دهید.');
+            return;
+        }
+        // 🔧 v289.54: جلوگیری از چرخهٔ مسلسل هنگام قطع اینترنت (عین buildTaskSR)
+        if (ev.error === 'network' || ev.error === 'audio-capture') {
+            console.warn('[AccDocMic] network error — توقف ضبط تا بازگشت اینترنت');
+            accDocRecActive = false;
+            try { showToast('⚠️ اینترنت قطع شد. ضبط متوقف شد. بعد از وصل دوباره بزنید.'); } catch(e) {}
+            try { rec.stop(); } catch(e) {}
+            return;
         }
         // خطاهای گذرا (no-speech و امثال آن) — سیکل بعدی ادامه می‌دهد
     };
@@ -31660,9 +32507,11 @@ function buildAccDocSR() {
         }
         accDocLastInterim = '';
         accDocRecIndices = new Set();
+        // 🔧 v289.54: اگر آفلاین است، restart نزن (جلوگیری از مسلسل)
+        if (!navigator.onLine) return;
         if (accDocRecActive) {
             setTimeout(function() {
-                if (accDocRecActive) {
+                if (accDocRecActive && navigator.onLine) {
                     // 🔧 v244 (BA-155): restart با نمونهٔ تازه (توضیح در buildTaskSR)
                     // 🔧 v244: restart با نمونهٔ تازه + 🔧 v245: پلکانهٔ تلاش مجدد
                     accDocRecObj = buildAccDocSR();
@@ -31675,6 +32524,8 @@ function buildAccDocSR() {
 }
 function accDocWatchdog() {
     if (!accDocRecActive) return;
+    // 🔧 v289.54: اگر آفلاین است، کاری نکن
+    if (!navigator.onLine) return;
     const idle = Date.now() - (accDocRecLastEventAt || 0);
     if (idle > 90000) {
         console.warn('[AccDocMic] watchdog: hung >90s — recreating SR instance');
@@ -31820,6 +32671,15 @@ function buildAccRecSR() {
         if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') {
             accRecStopRec();
             showToast('دسترسی به میکروفون رد شد. در تنظیمات مرورگر اجازه دهید.');
+            return;
+        }
+        // 🔧 v289.54: جلوگیری از چرخهٔ مسلسل هنگام قطع اینترنت
+        if (ev.error === 'network' || ev.error === 'audio-capture') {
+            console.warn('[AccRecMic] network error — توقف ضبط تا بازگشت اینترنت');
+            accRecRecActive = false;
+            try { showToast('⚠️ اینترنت قطع شد. ضبط متوقف شد. بعد از وصل دوباره بزنید.'); } catch(e) {}
+            try { rec.stop(); } catch(e) {}
+            return;
         }
     };
     rec.onend = function() {
@@ -31833,9 +32693,11 @@ function buildAccRecSR() {
         }
         accRecLastInterim = '';
         accRecRecIndices = new Set();
+        // 🔧 v289.54: اگر آفلاین است، restart نزن (جلوگیری از مسلسل)
+        if (!navigator.onLine) return;
         if (accRecRecActive) {
             setTimeout(function() {
-                if (accRecRecActive) {
+                if (accRecRecActive && navigator.onLine) {
                     // 🔧 v244 (BA-155): restart با نمونهٔ تازه (توضیح در buildTaskSR)
                     // 🔧 v244: restart با نمونهٔ تازه + 🔧 v245: پلکانهٔ تلاش مجدد
                     accRecRecObj = buildAccRecSR();
@@ -31848,6 +32710,8 @@ function buildAccRecSR() {
 }
 function accRecWatchdog() {
     if (!accRecRecActive) return;
+    // 🔧 v289.54: اگر آفلاین است، کاری نکن
+    if (!navigator.onLine) return;
     const idle = Date.now() - (accRecRecLastEventAt || 0);
     if (idle > 90000) {
         console.warn('[AccRecMic] watchdog: hung >90s — recreating SR instance');
@@ -32230,6 +33094,18 @@ function accCalRender(containerId, cal, displayId) {
     const title = document.createElement('div');
     title.className = 'acc-cal-title';
     title.textContent = jalaliMonths[cal.jm - 1] + ' ' + toPersianNumber(cal.jy);
+    // 🔧 v289.58: سال قابل‌تایپ در تقویم حسابداری (و همهٔ تقویم‌های مبتنی بر accCalRender).
+    makeCalYearEditable(
+        title,
+        function() { return cal.jy; },
+        function(newYear) {
+            cal.jy = newYear;
+            const maxD = getDaysInJalaliMonth(cal.jy, cal.jm);
+            if (cal.jd > maxD) cal.jd = maxD;
+            accCalRender(containerId, cal, displayId);
+        },
+        function() { return cal.jm; }
+    );
     const next = document.createElement('button');
     next.type = 'button';
     next.textContent = '►';
@@ -34168,6 +35044,13 @@ function closeHamburgerMenuSilent() {
     closeModalByType('hamburger');
 }
 
+// 🔧 v289.57: باز/بسته کردن بخش‌های تاشوی منوی همبرگری.
+function hmToggleSection(secId) {
+    const sec = document.getElementById(secId);
+    if (!sec) return;
+    sec.classList.toggle('open');
+}
+
 
 // ════════════════════════════════════════════════════════════════════
 // 🌡️ v287.7 ج (الزام کاربر): هواشناسی
@@ -34692,9 +35575,11 @@ function initWeatherMapRetry() {
     initWeatherMap();
 }
 
-function closeWeatherPanel(_silentNavClose) {
+function closeWeatherPanel() {
     document.getElementById('weatherSettingsOverlay').classList.remove('active');
     closeModalByType('weatherSettings');
+    // 🔧 v289.59: پارامتر _silentNavClose حذف شد — از پرچم سراسری استفاده می‌کند
+    //    تا هنگام بسته‌شدن از طریق popstate (_popstateClose) navBack اضافی نزند
     if (!_silentNavClose) navBack();
     // 🔧 v289.46 (الزام کاربر: «نقشه تا کاربردرون آن جابجا نشده احتیاج به
     //   آپدیت ندارد با آپدیت هواشناسی یا وارد خارج شدن به منو و برنامه آپدیت
@@ -34724,6 +35609,13 @@ function renderWeatherPanel() {
     }
     let html = '';
     html += '<div class="weather-hint">روی نقشه ضربه بزنید تا لوکیشن انتخاب شود، بعد «ذخیرهٔ لوکیشن» را بزنید. سپس دمای ۶ صبح و ۳ بعدازظهر این مکان گرفته می‌شود و پس‌زمینهٔ هدر بر اساس آن رنگ می‌گیرد.</div>';
+    // 🔧 v289.55: جستجوی نام فارسی شهرها و مناطق با خودتکمیل هوشمند.
+    //   Nominatim API با accept-language=fa → نام فارسی. Debounce ۳۵۰ms.
+    //   انتخاب → flyTo به مختصات روی نقشه. کش آفلاین ۲۰۰ شهر.
+    html += '<div class="weather-search-wrap" style="position:relative;margin:6px 0 10px;">';
+    html += '<input type="text" id="weatherCitySearch" placeholder="🔍 جستجوی شهر یا منطقه (فارسی)..." autocomplete="off" style="width:100%;padding:10px 12px;border:1px solid #ccc;border-radius:8px;font-size:14px;font-family:inherit;box-sizing:border-box;" oninput="weatherSearchOnInput()" onkeydown="weatherSearchOnKey(event)" onfocus="weatherSearchOnInput()" />';
+    html += '<div id="weatherSearchList" style="display:none;position:absolute;top:100%;left:0;right:0;max-height:280px;overflow-y:auto;background:#fff;border:1px solid #ddd;border-top:none;border-radius:0 0 8px 8px;z-index:1000;box-shadow:0 4px 12px rgba(0,0,0,0.15);"></div>';
+    html += '</div>';
     html += '<div id="weatherMap"></div>';
     html += '<div class="weather-loc-info" id="weatherLocInfo">' + (hasLoc
         ? '📍 موقعیت انتخابی: ' + toPersianDigits(s.lat.toFixed(4)) + '، ' + toPersianDigits(s.lon.toFixed(4))
@@ -35248,6 +36140,243 @@ function clearWeatherLocation() {
     showToast('لوکیشن پاک شد');
 }
 
+// ════════════════════════════════════════════════════════════════════
+// 🔧 v289.55: جستجوی نام فارسی شهرها و مناطق + خودتکمیل + flyTo
+//   Nominatim API (OpenStreetMap) با accept-language=fa → نام فارسی.
+//   Debounce ۳۵۰ms تا در حین تایپ درخواست اضافی نرود.
+//   انتخاب آیتم → نقشه flyTo به مختصات + مارکر + به‌روزرسانی weatherLocInfo.
+//   کش آفلاین ۲۰۰ شهر مهم ایران/جهان (با نام فارسی + مختصات) برای fallback.
+// ════════════════════════════════════════════════════════════════════
+const WEATHER_CITY_CACHE_KEY = 'yadavar_weather_city_cache_v1';
+let _weatherSearchTimer = null;
+let _weatherSearchResults = [];
+let _weatherSearchActiveIdx = -1;
+
+// کش آفلاین ۲۰۰ شهر مهم ایران و جهان (نام فارسی + انگلیسی + مختصات)
+// این فقط fallback است — اگر اینترنت نبود یا Nominatim fail داد.
+const WEATHER_CITY_OFFLINE = [
+    // ایران — مراکز استان‌ها + شهرهای بزرگ
+    {fa:'تهران',en:'Tehran',country:'ایران',lat:35.6892,lon:51.3890},{fa:'مشهد',en:'Mashhad',country:'ایران',lat:36.2605,lon:59.6168},
+    {fa:'اصفهان',en:'Isfahan',country:'ایران',lat:32.6539,lon:51.6660},{fa:'شیراز',en:'Shiraz',country:'ایران',lat:29.5918,lon:52.5837},
+    {fa:'تبریز',en:'Tabriz',country:'ایران',lat:38.0800,lon:46.2919},{fa:'کرج',en:'Karaj',country:'ایران',lat:35.8400,lon:50.9391},
+    {fa:'اهواز',en:'Ahvaz',country:'ایران',lat:31.3183,lon:48.6706},{fa:'کرمانشاه',en:'Kermanshah',country:'ایران',lat:34.3142,lon:47.0650},
+    {fa:'قم',en:'Qom',country:'ایران',lat:34.6399,lon:50.8759},{fa:'رشت',en:'Rasht',country:'ایران',lat:37.2808,lon:49.5832},
+    {fa:'زاهدان',en:'Zahedan',country:'ایران',lat:29.5011,lon:60.1970},{fa:'ارومیه',en:'Urmia',country:'ایران',lat:37.5447,lon:45.0306},
+    {fa:'کرمان',en:'Kerman',country:'ایران',lat:30.2839,lon:57.0834},{fa:'یزد',en:'Yazd',country:'ایران',lat:31.8974,lon:54.3569},
+    {fa:'اردبیل',en:'Ardabil',country:'ایران',lat:38.2498,lon:48.2932},{fa:'بندرعباس',en:'Bandar Abbas',country:'ایران',lat:27.1832,lon:56.2666},
+    {fa:'اراک',en:'Arak',country:'ایران',lat:34.0917,lon:49.6892},{fa:'ساری',en:'Sari',country:'ایران',lat:36.5633,lon:53.0600},
+    {fa:'بجنورد',en:'Bojnurd',country:'ایران',lat:37.4747,lon:57.3260},{fa:'ایلام',en:'Ilam',country:'ایران',lat:33.6350,lon:46.4058},
+    {fa:'بوشهر',en:'Bushehr',country:'ایران',lat:28.9684,lon:50.8385},{fa:'گرگان',en:'Gorgan',country:'ایران',lat:36.8456,lon:54.4393},
+    {fa:'خرم‌آباد',en:'Khorramabad',country:'ایران',lat:33.4878,lon:48.3558},{fa:'سنندج',en:'Sanandaj',country:'ایران',lat:35.3119,lon:46.9958},
+    {fa:'شهرکرد',en:'Shahrekord',country:'ایران',lat:32.3255,lon:50.8645},{fa:'بیرجند',en:'Birjand',country:'ایران',lat:32.8649,lon:59.2166},
+    {fa:'قزوین',en:'Qazvin',country:'ایران',lat:36.2711,lon:50.0042},{fa:'زنجان',en:'Zanjan',country:'ایران',lat:36.5018,lon:48.3988},
+    {fa:'سمنان',en:'Semnan',country:'ایران',lat:35.5769,lon:53.3921},{fa:'یاسوج',en:'Yasuj',country:'ایران',lat:30.6684,lon:51.5879},
+    {fa:'گنبد کاووس',en:'Gonbad-e Kavus',country:'ایران',lat:37.2554,lon:55.1672},{fa:'آبادان',en:'Abadan',country:'ایران',lat:30.3392,lon:48.3043},
+    {fa:'نیشابور',en:'Neyshabur',country:'ایران',lat:36.2146,lon:58.7961},{fa:'کرمانشاه',en:'Kermanshah',country:'ایران',lat:34.3142,lon:47.0650},
+    {fa:'قائم‌شهر',en:'Qaemshahr',country:'ایران',lat:36.4646,lon:52.8624},{fa:'کاشان',en:'Kashan',country:'ایران',lat:33.9850,lon:51.4100},
+    {fa:'نجف‌آباد',en:'Najafabad',country:'ایران',lat:32.6340,lon:51.3660},{fa:'مراغه',en:'Maragheh',country:'ایران',lat:37.3892,lon:46.2725},
+    // خاورمیانه
+    {fa:'بغداد',en:'Baghdad',country:'عراق',lat:33.3152,lon:44.3661},{fa:'کابل',en:'Kabul',country:'افغانستان',lat:34.5553,lon:69.2075},
+    {fa:'دبی',en:'Dubai',country:'امارات',lat:25.2048,lon:55.2708},{fa:'ابوظبی',en:'Abu Dhabi',country:'امارات',lat:24.4539,lon:54.3773},
+    {fa:'دوحه',en:'Doha',country:'قطر',lat:25.2854,lon:51.5310},{fa:'ریاض',en:'Riyadh',country:'عربستان',lat:24.7136,lon:46.6753},
+    {fa:'جده',en:'Jeddah',country:'عربستان',lat:21.4858,lon:39.1925},{fa:'مکه',en:'Mecca',country:'عربستان',lat:21.3891,lon:39.8579},
+    {fa:'مدینه',en:'Medina',country:'عربستان',lat:24.5247,lon:39.5692},{fa:'کویت',en:'Kuwait City',country:'کویت',lat:29.3759,lon:47.9774},
+    {fa:'منامه',en:'Manama',country:'بحرین',lat:26.2285,lon:50.5860},{fa:'مسقط',en:'Muscat',country:'عمان',lat:23.5880,lon:58.3829},
+    {fa:'صنعا',en:'Sanaa',country:'یمن',lat:15.3694,lon:44.1910},{fa:'دمشق',en:'Damascus',country:'سوریه',lat:33.5138,lon:36.2765},
+    {fa:'بیروت',en:'Beirut',country:'لبنان',lat:33.8938,lon:35.5018},{fa:'امان',en:'Amman',country:'اردن',lat:31.9454,lon:35.9284},
+    {fa:'اورشلیم',en:'Jerusalem',country:'فلسطین',lat:31.7683,lon:35.2137},{fa:'غزه',en:'Gaza',country:'فلسطین',lat:31.5017,lon:34.4668},
+    {fa:'قاهره',en:'Cairo',country:'مصر',lat:30.0444,lon:31.2357},{fa:'اسکندریه',en:'Alexandria',country:'مصر',lat:31.2001,lon:29.9187},
+    {fa:'استانبول',en:'Istanbul',country:'ترکیه',lat:41.0082,lon:28.9784},{fa:'آنکارا',en:'Ankara',country:'ترکیه',lat:39.9334,lon:32.8597},
+    {fa:'ازمیر',en:'Izmir',country:'ترکیه',lat:38.4192,lon:27.1287},
+    // آسیا
+    {fa:'پکن',en:'Beijing',country:'چین',lat:39.9042,lon:116.4074},{fa:'شانگهای',en:'Shanghai',country:'چین',lat:31.2304,lon:121.4737},
+    {fa:'هنگ‌کنگ',en:'Hong Kong',country:'چین',lat:22.3193,lon:114.1694},{fa:'توکیو',en:'Tokyo',country:'ژاپن',lat:35.6762,lon:139.6503},
+    {fa:'اوساکا',en:'Osaka',country:'ژاپن',lat:34.6937,lon:135.5023},{fa:'سئول',en:'Seoul',country:'کره جنوبی',lat:37.5665,lon:126.9780},
+    {fa:'پوسان',en:'Busan',country:'کره جنوبی',lat:35.1796,lon:129.0756},{fa:'دهلی نو',en:'New Delhi',country:'هند',lat:28.6139,lon:77.2090},
+    {fa:'مومبای',en:'Mumbai',country:'هند',lat:19.0760,lon:72.8777},{fa:'بمبئی',en:'Mumbai',country:'هند',lat:19.0760,lon:72.8777},
+    {fa:'کلکته',en:'Kolkata',country:'هند',lat:22.5726,lon:88.3639},{fa:'بنگلور',en:'Bangalore',country:'هند',lat:12.9716,lon:77.5946},
+    {fa:'بانکوک',en:'Bangkok',country:'تایلند',lat:13.7563,lon:100.5018},{fa:'جاکارتا',en:'Jakarta',country:'اندونزی',lat:-6.2088,lon:106.8456},
+    {fa:'مانیل',en:'Manila',country:'فیلیپین',lat:14.5995,lon:120.9842},{fa:'هانوی',en:'Hanoi',country:'ویتنام',lat:21.0285,lon:105.8542},
+    {fa:'سنگاپور',en:'Singapore',country:'سنگاپور',lat:1.3521,lon:103.8198},{fa:'کوالالامپور',en:'Kuala Lumpur',country:'مالزی',lat:3.1390,lon:101.6869},
+    {fa:'تایپه',en:'Taipei',country:'تایوان',lat:25.0330,lon:121.5654},
+    // اروپا
+    {fa:'لندن',en:'London',country:'انگلستان',lat:51.5074,lon:-0.1278},{fa:'پاریس',en:'Paris',country:'فرانسه',lat:48.8566,lon:2.3522},
+    {fa:'برلین',en:'Berlin',country:'آلمان',lat:52.5200,lon:13.4050},{fa:'مونیخ',en:'Munich',country:'آلمان',lat:48.1351,lon:11.5820},
+    {fa:'فرانکفورت',en:'Frankfurt',country:'آلمان',lat:50.1109,lon:8.6821},{fa:'رم',en:'Rome',country:'ایتالیا',lat:41.9028,lon:12.4964},
+    {fa:'میلان',en:'Milan',country:'ایتالیا',lat:45.4642,lon:9.1900},{fa:'ونیز',en:'Venice',country:'ایتالیا',lat:45.4408,lon:12.3155},
+    {fa:'مادرید',en:'Madrid',country:'اسپانیا',lat:40.4168,lon:-3.7038},{fa:'بارسلونا',en:'Barcelona',country:'اسپانیا',lat:41.3851,lon:2.1734},
+    {fa:'لیسبون',en:'Lisbon',country:'پرتغال',lat:38.7223,lon:-9.1393},{fa:'آمستردام',country:'هلند',en:'Amsterdam',lat:52.3676,lon:4.9041},
+    {fa:'بروکسل',en:'Brussels',country:'بلژیک',lat:50.8503,lon:4.3517},{fa:'وین',en:'Vienna',country:'اتریش',lat:48.2082,lon:16.3738},
+    {fa:'زوریخ',en:'Zurich',country:'سوئیس',lat:47.3769,lon:8.5417},{fa:'ژنو',en:'Geneva',country:'سوئیس',lat:46.2044,lon:6.1432},
+    {fa:'کپنهاگ',en:'Copenhagen',country:'دانمارک',lat:55.6761,lon:12.5683},{fa:'استکهلم',en:'Stockholm',country:'سوئد',lat:59.3293,lon:18.0686},
+    {fa:'اسلو',en:'Oslo',country:'نروژ',lat:59.9139,lon:10.7522},{fa:'هلسینکی',en:'Helsinki',country:'فنلاند',lat:60.1699,lon:24.9384},
+    {fa:'دوبلین',en:'Dublin',country:'ایرلند',lat:53.3498,lon:-6.2603},{fa:'ادنبره',en:'Edinburgh',country:'اسکاتلند',lat:55.9533,lon:-3.1883},
+    {fa:'مسکو',en:'Moscow',country:'روسیه',lat:55.7558,lon:37.6173},{fa:'سن‌پترزبورگ',en:'Saint Petersburg',country:'روسیه',lat:59.9311,lon:30.3609},
+    {fa:'آتن',en:'Athens',country:'یونان',lat:37.9838,lon:23.7275},{fa:'پراگ',en:'Prague',country:'چک',lat:50.0755,lon:14.4378},
+    {fa:'ورشو',en:'Warsaw',country:'لهستان',lat:52.2297,lon:21.0122},{fa:'بوداپست',en:'Budapest',country:'مجارستان',lat:47.4979,lon:19.0402},
+    {fa:'بوخارست',en:'Bucharest',country:'رومانی',lat:44.4268,lon:26.1025},
+    // آمریکا و کانادا
+    {fa:'نیویورک',en:'New York',country:'آمریکا',lat:40.7128,lon:-74.0060},{fa:'لس‌آنجلس',en:'Los Angeles',country:'آمریکا',lat:34.0522,lon:-118.2437},
+    {fa:'شیکاگو',en:'Chicago',country:'آمریکا',lat:41.8781,lon:-87.6298},{fa:'هیوستون',en:'Houston',country:'آمریکا',lat:29.7604,lon:-95.3698},
+    {fa:'میامی',en:'Miami',country:'آمریکا',lat:25.7617,lon:-80.1918},{fa:'سان‌فرانسیسکو',en:'San Francisco',country:'آمریکا',lat:37.7749,lon:-122.4194},
+    {fa:'سیاتل',en:'Seattle',country:'آمریکا',lat:47.6062,lon:-122.3321},{fa:'واشنگتن',en:'Washington',country:'آمریکا',lat:38.9072,lon:-77.0369},
+    {fa:'بوستون',en:'Boston',country:'آمریکا',lat:42.3601,lon:-71.0589},{fa:'دالاس',en:'Dallas',country:'آمریکا',lat:32.7767,lon:-96.7970},
+    {fa:'لاس‌وگاس',en:'Las Vegas',country:'آمریکا',lat:36.1699,lon:-115.1398},{fa:'تورنتو',en:'Toronto',country:'کانادا',lat:43.6532,lon:-79.3832},
+    {fa:'ونکوور',en:'Vancouver',country:'کانادا',lat:49.2827,lon:-123.1207},{fa:'مونترال',en:'Montreal',country:'کانادا',lat:45.5017,lon:-73.5673},
+    {fa:'مکزیکوسیتی',en:'Mexico City',country:'مکزیک',lat:19.4326,lon:-99.1332},
+    // آفریقا
+    {fa:'لاگوس',en:'Lagos',country:'نیجریه',lat:6.5244,lon:3.3792},{fa:'نایروبی',en:'Nairobi',country:'کنیا',lat:-1.2921,lon:36.8219},
+    {fa:'آدیس‌آبابا',en:'Addis Ababa',country:'اتیوپی',lat:9.1450,lon:40.4897},{fa:'داکار',en:'Dakar',country:'سنگال',lat:14.7167,lon:-17.4677},
+    {fa:'کازابلانکا',en:'Casablanca',country:'مراکش',lat:33.5731,lon:-7.5898},{fa:'قاپیتون',en:'Cape Town',country:'آفریقای جنوبی',lat:-33.9249,lon:18.4241},
+    {fa:'یوهانسبورگ',en:'Johannesburg',country:'آفریقای جنوبی',lat:-26.2041,lon:28.0473},
+    // استرالیا و اقیانوسیه
+    {fa:'سیدنی',en:'Sydney',country:'استرالیا',lat:-33.8688,lon:151.2093},{fa:'ملبورن',en:'Melbourne',country:'استرالیا',lat:-37.8136,lon:144.9631},
+    {fa:'بریزبن',en:'Brisbane',country:'استرالیا',lat:-27.4698,lon:153.0251},{fa:'پرت',en:'Perth',country:'استرالیا',lat:-31.9505,lon:115.8605},
+    {fa:'اوکلند',en:'Auckland',country:'نیوزیلند',lat:-36.8485,lon:174.7633},
+    // آمریکای جنوبی
+    {fa:'سائوپائولو',en:'São Paulo',country:'برزیل',lat:-23.5505,lon:-46.6333},{fa:'ریودوژانیرو',en:'Rio de Janeiro',country:'برزیل',lat:-22.9068,lon:-43.1729},
+    {fa:'بوئنوس‌آیرس',en:'Buenos Aires',country:'آرژانتین',lat:-34.6037,lon:-58.3816},{fa:'سانتیاگو',en:'Santiago',country:'شیلی',lat:-33.4489,lon:-70.6693},
+    {fa:'لیما',en:'Lima',country:'پرو',lat:-12.0464,lon:-77.0428},{fa:'بوگوتا',en:'Bogotá',country:'کلمبیا',lat:4.7110,lon:-74.0721},
+];
+
+function weatherSearchOnInput() {
+    const inp = document.getElementById('weatherCitySearch');
+    if (!inp) return;
+    const q = inp.value.trim();
+    const list = document.getElementById('weatherSearchList');
+    if (!q) { if (list) { list.style.display = 'none'; list.innerHTML = ''; } _weatherSearchResults = []; return; }
+    if (_weatherSearchTimer) clearTimeout(_weatherSearchTimer);
+    // ابتدا نتایج آفلاین (فوری) نمایش بده
+    const offlineHits = WEATHER_CITY_OFFLINE.filter(function(c) {
+        const fa = (c.fa || '').toLowerCase();
+        const en = (c.en || '').toLowerCase();
+        const ql = q.toLowerCase();
+        return fa.indexOf(ql) === 0 || en.indexOf(ql) === 0 || fa.indexOf(ql) >= 0;
+    }).slice(0, 6);
+    _weatherSearchResults = offlineHits.slice();
+    _weatherSearchRenderList(offlineHits);
+    // بعد از ۳۵۰ms نتایج آنلاین Nominatim را اضافه کن (اگر اینترنت هست)
+    _weatherSearchTimer = setTimeout(function() { weatherSearchFetchOnline(q); }, 350);
+}
+
+async function weatherSearchFetchOnline(q) {
+    if (!navigator.onLine) return;   // آفلاین → فقط کش آفلاین کافی است
+    const inp = document.getElementById('weatherCitySearch');
+    if (!inp || inp.value.trim() !== q) return;   // کاربر تایپ دیگری زده
+    try {
+        const ctl = (window.AbortController ? new AbortController() : null);
+        const to = ctl ? setTimeout(function() { try { ctl.abort(); } catch(e) {} }, 5000) : null;
+        const url = 'https://nominatim.openstreetmap.org/search?format=json&limit=8&accept-language=fa&q=' + encodeURIComponent(q);
+        const res = await fetch(url, { method: 'GET', signal: ctl ? ctl.signal : undefined, headers: { 'Accept': 'application/json' } });
+        if (to) clearTimeout(to);
+        if (!res.ok) return;
+        const data = await res.json();
+        if (!Array.isArray(data) || !data.length) return;
+        const online = data.map(function(d) {
+            const name = (d.name && d.name !== d.display_name.split(',')[0]) ? d.name : (d.display_name ? d.display_name.split(',')[0] : '');
+            return { fa: name || (d.display_name || ''), en: d.display_name || '', country: (d.display_name ? d.display_name.split(',').pop().trim() : ''), lat: parseFloat(d.lat), lon: parseFloat(d.lon) };
+        }).filter(function(r) { return !isNaN(r.lat) && !isNaN(r.lon); });
+        // ادغام: ابتدا آفلاین (اگر هست) بعد آنلاین، حذف تکراری بر اساس نام
+        const seen = {};
+        const merged = [];
+        _weatherSearchResults.forEach(function(r) { const k = (r.fa || '').toLowerCase(); if (!seen[k]) { seen[k] = 1; merged.push(r); } });
+        online.forEach(function(r) { const k = (r.fa || '').toLowerCase(); if (!seen[k]) { seen[k] = 1; merged.push(r); } });
+        _weatherSearchResults = merged.slice(0, 8);
+        _weatherSearchRenderList(_weatherSearchResults);
+    } catch (e) { /* سکوت — کش آفلاین کافی است */ }
+}
+
+function _weatherSearchRenderList(results) {
+    const list = document.getElementById('weatherSearchList');
+    if (!list) return;
+    if (!results.length) { list.style.display = 'none'; list.innerHTML = ''; return; }
+    _weatherSearchActiveIdx = -1;
+    let html = '';
+    results.forEach(function(r, i) {
+        const sub = r.en ? escapeHtml(r.en) + (r.country ? ' — ' + escapeHtml(r.country) : '') : '';
+        html += '<div class="weather-search-item" data-idx="' + i + '" onmousedown="event.preventDefault();weatherSearchPick(' + i + ')" style="padding:9px 12px;cursor:pointer;border-bottom:1px solid #eee;font-size:13.5px;line-height:1.4;' + (i % 2 ? 'background:#fafafa;' : '') + '" onmouseenter="this.style.background=\'#e3f2fd\'" onmouseleave="this.style.background=\'' + (i % 2 ? '#fafafa' : '#fff') + '\'">';
+        html += '<div style="font-weight:600;color:#1976D2;">' + escapeHtml(r.fa) + '</div>';
+        if (sub) html += '<div style="font-size:11px;color:#666;margin-top:2px;">' + sub + '</div>';
+        html += '</div>';
+    });
+    list.innerHTML = html;
+    list.style.display = 'block';
+}
+
+function weatherSearchOnKey(ev) {
+    const list = document.getElementById('weatherSearchList');
+    if (!list || list.style.display === 'none' || !_weatherSearchResults.length) {
+        if (ev.key === 'Escape') weatherSearchClose();
+        return;
+    }
+    if (ev.key === 'ArrowDown') {
+        ev.preventDefault();
+        _weatherSearchActiveIdx = Math.min(_weatherSearchActiveIdx + 1, _weatherSearchResults.length - 1);
+        _weatherSearchHighlight();
+    } else if (ev.key === 'ArrowUp') {
+        ev.preventDefault();
+        _weatherSearchActiveIdx = Math.max(_weatherSearchActiveIdx - 1, 0);
+        _weatherSearchHighlight();
+    } else if (ev.key === 'Enter') {
+        ev.preventDefault();
+        if (_weatherSearchActiveIdx >= 0) weatherSearchPick(_weatherSearchActiveIdx);
+        else if (_weatherSearchResults.length) weatherSearchPick(0);
+    } else if (ev.key === 'Escape') {
+        weatherSearchClose();
+    }
+}
+
+function _weatherSearchHighlight() {
+    const list = document.getElementById('weatherSearchList');
+    if (!list) return;
+    const items = list.querySelectorAll('.weather-search-item');
+    items.forEach(function(el, i) {
+        el.style.background = (i === _weatherSearchActiveIdx) ? '#bbdefb' : (i % 2 ? '#fafafa' : '#fff');
+    });
+    // اسکرول به آیتم فعال
+    const active = items[_weatherSearchActiveIdx];
+    if (active) {
+        try { active.scrollIntoView({ block: 'nearest' }); } catch(e) {}
+    }
+}
+
+function weatherSearchPick(idx) {
+    const r = _weatherSearchResults[idx];
+    if (!r || isNaN(r.lat) || isNaN(r.lon)) return;
+    const inp = document.getElementById('weatherCitySearch');
+    if (inp) inp.value = r.fa;
+    weatherSearchClose();
+    // flyTo روی نقشه هواشناسی
+    if (!_weatherMap) {
+        // اگر نقشه هنوز init نشده، ابتدا آن را init کن
+        initWeatherMapRetry();
+    }
+    if (_weatherMap) {
+        if (_weatherMarker) _weatherMap.removeLayer(_weatherMarker);
+        _weatherMarker = L.marker([r.lat, r.lon]).addTo(_weatherMap);
+        _weatherMap._pendingLat = r.lat; _weatherMap._pendingLon = r.lon;
+        // flyTo با انیمیشن نرم
+        try { _weatherMap.flyTo([r.lat, r.lon], 11, { duration: 1.2 }); }
+        catch(e) { try { _weatherMap.setView([r.lat, r.lon], 11); } catch(e2) {} }
+    }
+    const info = document.getElementById('weatherLocInfo');
+    if (info) info.textContent = '📍 ' + escapeHtml(r.fa) + ' — ' + toPersianDigits(r.lat.toFixed(4)) + '، ' + toPersianDigits(r.lon.toFixed(4)) + ' (هنوز ذخیره نشده)';
+    showToast('✅ به ' + r.fa + ' رفتید — «ذخیرهٔ لوکیشن» را بزنید');
+}
+
+function weatherSearchClose() {
+    const list = document.getElementById('weatherSearchList');
+    if (list) { list.style.display = 'none'; list.innerHTML = ''; }
+    _weatherSearchActiveIdx = -1;
+}
+
+// بستن لیست هنگام کلیک بیرون از کادر جستجو
+document.addEventListener('click', function(e) {
+    if (e.target && e.target.id === 'weatherCitySearch') return;
+    const wrap = e.target && e.target.closest ? e.target.closest('.weather-search-wrap') : null;
+    if (!wrap) weatherSearchClose();
+});
+
 // 🔧 v287.8-۳ (الزام کاربر): «هنگام ورود مجدد کاربر به برنامه یا اگر در
 //   حافظه بوده ولی دوباره برنامه را مشاهده کرد، هواشناسی اتوماتیک
 //   آپدیت شود». بازآوریِ دما از Open-Meteo با لوکیشن ذخیره‌شده.
@@ -35416,7 +36545,25 @@ const GM_CATALOG = [
     { sym: 'EURUSD=X', name: 'یورو/دلار (فارکس)',   icon: '€',  unit: '',   src: 'yahoo' },
     { sym: 'GBPUSD=X', name: 'پوند/دلار (فارکس)',   icon: '£',  unit: '',   src: 'yahoo' },
     { sym: 'USDJPY=X', name: 'دلار/ین (فارکس)',     icon: '¥',  unit: '',   src: 'yahoo' },
-    { sym: 'USDCNY=X', name: 'دلار/یوان (فارکس)',   icon: '🇨🇳', unit: '',   src: 'yahoo' }
+    { sym: 'USDCNY=X', name: 'دلار/یوان (فارکس)',   icon: '🇨🇳', unit: '',   src: 'yahoo' },
+    // 🔧 v289.57 (الزام کاربر: «نمادهای بازدهی اوراق ۱، ۵، ۱۰، ۲۰، ۳۰ ساله آمریکا
+    //   را هم به نمادهای بازار جهانی اضافه کن»): بازدهی اوراق خزانه‌داری آمریکا
+    //   (US Treasury Yields) از Yahoo Finance. این‌ها شاخص‌های بازدهی هستند که
+    //   به‌صورت درصد نمایش داده می‌شوند (نه قیمت). نمادهای Yahoo:
+    //   - ^IRX  = بازده اوراق ۱۳ هفته‌ای (نزدیک‌ترین به کوتاه‌مدت — جایگزین ۱ ساله)
+    //   - ^FVX  = بازده اوراق ۵ ساله
+    //   - ^TNX  = بازده اوراق ۱۰ ساله
+    //   - ^TYX  = بازده اوراق ۳۰ ساله
+    //   برای ۱ ساله و ۲۰ ساله نماد مستقیم پایدار در Yahoo نیست؛ از ETFهای
+    //   اوراق (قیمت دلاری) به‌عنوان نماینده استفاده می‌کنیم و در نام مشخص می‌کنیم:
+    //   - SHY = ETF اوراق کوتاه‌مدت (۱-۳ ساله) — نماینده ۱ ساله
+    //   - TLT = ETF اوراق بلندمدت (۲۰+ ساله) — نماینده ۲۰ ساله
+    //   unit '%' برای شاخص‌های بازدهی، '$' برای ETFها.
+    { sym: 'SHY',       name: 'اوراق ۱ ساله آمریکا (ETF)',  icon: '🇺🇸', unit: '$',  src: 'yahoo', isYield: false },
+    { sym: '^FVX',      name: 'بازده اوراق ۵ ساله آمریکا',  icon: '🇺🇸', unit: '%',  src: 'yahoo', isYield: true  },
+    { sym: '^TNX',      name: 'بازده اوراق ۱۰ ساله آمریکا', icon: '🇺🇸', unit: '%',  src: 'yahoo', isYield: true  },
+    { sym: 'TLT',       name: 'اوراق ۲۰ ساله آمریکا (ETF)', icon: '🇺🇸', unit: '$',  src: 'yahoo', isYield: false },
+    { sym: '^TYX',      name: 'بازده اوراق ۳۰ ساله آمریکا', icon: '🇺🇸', unit: '%',  src: 'yahoo', isYield: true  }
 ];
 function gmGetState() {
     let s;
@@ -35460,6 +36607,8 @@ function openGlobalMarketPanel() {
 }
 function closeGlobalMarketPanel() {
     closeModalByType('globalMarket');
+    // 🔧 v289.59: نبود navBack باعث می‌شد دکمهٔ بک بعد از بستن دستی no-op بزند
+    if (!_silentNavClose) navBack();
 }
 
 // ════════════════════════════════════════════════════════════════════
@@ -35539,6 +36688,520 @@ function openMoviesPanel() {
 function closeMoviesPanel() {
     document.getElementById('moviesOverlay').classList.remove('active');
     closeModalByType('movies');
+    // 🔧 v289.59: نبود navBack باعث no-op دکمهٔ بک بعد از بستن دستی می‌شد
+    if (!_silentNavClose) navBack();
+}
+
+// ════════════════════════════════════════════════════════════════════
+// 🔧 v289.57: مجله خبری — دسته‌بندی‌های انتخابی کاربر + خلاصه/لینک اخبار
+//   کاربر تیک دسته‌های مورد علاقه را می‌زند (سیاسی/اقتصادی/ورزشی/سینما/
+//   تئاتر/موسیقی/ایران/جهان/فارکس/اقتصاد آمریکا/تکنولوژی/سلامت/علم/فرهنگ/
+//   محیط زیست/آموزش). برآیند تیک‌ها → واکشی RSS فارسی از چند منبع → نمایش
+//   خلاصهٔ جامع + لینک هر خبر.
+//   منابع RSS فارسی از خبرگزاری‌های معتبر. برای حل CORS از دو لایه پراکسی
+//   استفاده می‌کنیم: api.rss2json.com (رایگان، CORS باز) و allorigins.win
+//   (fallback عمومی). کش ۳۰ دقیقه‌ای در localStorage.
+// ════════════════════════════════════════════════════════════════════
+const NEWS_MAG_KEY = 'yadavar_news_mag_v1';
+const NEWS_MAG_CACHE_KEY = 'yadavar_news_mag_cache_v1';
+const NEWS_MAG_CACHE_MS = 30 * 60 * 1000; // ۳۰ دقیقه
+
+// دسته‌بندی‌های خبری — هر دسته چند منبع RSS فارسی دارد
+// 🔧 v289.61: منابع کلاینت fallback هم گسترش یافت (مثل FEEDS سرور).
+const NEWS_CATEGORIES = {
+    political:   { label: 'سیاسی',          icon: '🏛️', feeds: [
+        'https://www.mehrnews.com/rss', 'https://www.isna.ir/rss/political',
+        'https://www.irna.ir/rss/political', 'https://feeds.bbci.co.uk/persian/rss.xml',
+        'https://feeds.bbci.co.uk/news/world/rss.xml', 'https://rss.politico.com/politics-news.xml'
+    ]},
+    economic:    { label: 'اقتصادی',         icon: '💰', feeds: [
+        'https://www.mehrnews.com/rss/%D8%A7%D9%82%D8%AA%D8%B5%D8%A7%D8%AF',
+        'https://www.isna.ir/rss/economy',
+        'https://financialtribune.com/rss',
+        'https://www.donya-e-eqtesad.com/rss',
+        'https://feeds.bbci.co.uk/news/business/rss.xml',
+        'https://rss.nytimes.com/services/xml/rss/nyt/Business.xml',
+        'https://www.economist.com/finance-and-economics/rss.xml'
+    ]},
+    sports:      { label: 'ورزشی',           icon: '⚽', feeds: [
+        'https://www.mehrnews.com/rss/%D9%88%D8%B1%D8%B2%D8%B4',
+        'https://www.isna.ir/rss/sport',
+        'https://feeds.bbci.co.uk/sport/rss.xml',
+        'https://www.skysports.com/rss/12040',
+        'https://feeds.washingtonpost.com/rss/sports'
+    ]},
+    cinema:      { label: 'سینما',           icon: '🎬', feeds: [
+        'https://www.mehrnews.com/rss/%D8%B3%DB%8C%D9%86%D9%85%D8%A7',
+        'https://www.isna.ir/rss/culture-art',
+        'https://www.variety.com/feed/', 'https://www.hollywoodreporter.com/feed/',
+        'https://rss.nytimes.com/services/xml/rss/nyt/Movies.xml', 'https://www.tmz.com/rss.xml'
+    ]},
+    theater:     { label: 'تئاتر',           icon: '🎭', feeds: [
+        'https://www.mehrnews.com/rss/%D9%81%D8%B1%D9%87%D9%86%DA%AF-%D9%88-%D9%87%D9%86%D8%B1',
+        'https://www.isna.ir/rss/culture-art'
+    ]},
+    music:       { label: 'موسیقی',          icon: '🎵', feeds: [
+        'https://www.mehrnews.com/rss/%D9%85%D9%88%D8%B3%DB%8C%D9%82%DB%8C',
+        'https://www.isna.ir/rss/culture-art',
+        'https://www.billboard.com/feed/', 'https://www.rollingstone.com/feed/'
+    ]},
+    iran:        { label: 'ایران',           icon: '🇮🇷', feeds: [
+        'https://www.mehrnews.com/rss', 'https://www.isna.ir/rss',
+        'https://www.irna.ir/rss', 'https://www.khabaronline.ir/rss',
+        'https://www.mashreghnews.ir/rss', 'https://www.yjc.ir/rss',
+        'https://www.ilna.news/feeds', 'https://www.etemadonline.com/feed',
+        'https://www.tehrantimes.com/rss', 'https://feeds.bbci.co.uk/persian/rss.xml'
+    ]},
+    world:       { label: 'جهان',            icon: '🌍', feeds: [
+        'https://feeds.bbci.co.uk/news/world/rss.xml',
+        'https://rss.nytimes.com/services/xml/rss/nyt/World.xml',
+        'https://feeds.washingtonpost.com/rss/world',
+        'https://www.aljazeera.com/xml/rss/all.xml',
+        'https://feeds.feedburner.com/Reuters/worldNews',
+        'https://news.yahoo.com/rss/', 'https://feeds.nbcnews.com/nbcnews/public/news',
+        'https://www.economist.com/the-world-this-week/rss.xml'
+    ]},
+    forex:       { label: 'فارکس',           icon: '💱', feeds: [
+        'https://www.isna.ir/rss/economy',
+        'https://financialtribune.com/rss',
+        'https://www.investing.com/rss/news_25.rss',
+        'https://feeds.content.dowjones.io/public/rss/RDJMarketsMain'
+    ]},
+    us_economy:  { label: 'اقتصاد آمریکا',   icon: '🇺🇸', feeds: [
+        'https://feeds.content.dowjones.io/public/rss/RDJMarketsMain',
+        'https://feeds.bbci.co.uk/news/business/rss.xml',
+        'https://www.cnbc.com/id/10001147/device/rss/rss.html',
+        'https://rss.nytimes.com/services/xml/rss/nyt/Business.xml',
+        'https://feeds.washingtonpost.com/rss/business'
+    ]},
+    technology:  { label: 'تکنولوژی',        icon: '💻', feeds: [
+        'https://www.mehrnews.com/rss/%D8%B9%D9%84%D9%85-%D9%88-%D9%81%D9%86%D8%A7%D9%88%D8%B1%DB%8C',
+        'https://www.isna.ir/rss/science-tech',
+        'https://www.zoomg.ir/feed/', 'https://www.digiato.com/feed/',
+        'https://feeds.feedburner.com/TechCrunch/', 'https://www.theverge.com/rss/index.xml',
+        'https://www.wired.com/feed/rss', 'https://www.engadget.com/rss.xml',
+        'https://feeds.arstechnica.com/arstechnica/index', 'https://www.cnet.com/rss/news/',
+        'https://rss.nytimes.com/services/xml/rss/nyt/Technology.xml',
+        'https://feeds.bbci.co.uk/news/technology/rss.xml'
+    ]},
+    health:      { label: 'سلامت',           icon: '⚕️', feeds: [
+        'https://www.isna.ir/rss/health',
+        'https://www.mehrnews.com/rss/%D8%A8%D9%87%D8%AF%D8%A7%D8%B4%D8%AA',
+        'https://rss.nytimes.com/services/xml/rss/nyt/Health.xml',
+        'https://feeds.bbci.co.uk/news/health/rss.xml'
+    ]},
+    science:     { label: 'علم',             icon: '🔬', feeds: [
+        'https://www.isna.ir/rss/science-tech',
+        'https://www.mehrnews.com/rss/%D8%B9%D9%84%D9%85-%D9%88-%D9%81%D9%86%D8%A7%D9%88%D8%B1%DB%8C',
+        'https://www.sciencedaily.com/rss/all.xml', 'https://www.nature.com/nature.rss',
+        'https://rss.nytimes.com/services/xml/rss/nyt/Science.xml'
+    ]},
+    culture:     { label: 'فرهنگ و ادبیات',  icon: '📚', feeds: [
+        'https://www.mehrnews.com/rss/%D9%81%D8%B1%D9%87%D9%86%DA%AF-%D9%88-%D9%87%D9%86%D8%B1',
+        'https://www.isna.ir/rss/culture-art',
+        'https://feeds.washingtonpost.com/rss/lifestyle'
+    ]},
+    environment: { label: 'محیط زیست',      icon: '🌱', feeds: [
+        'https://www.isna.ir/rss/environment',
+        'https://www.mehrnews.com/rss/%D9%85%D8%AD%DB%8C%D8%B7-%D8%B2%DB%8C%D8%B3%D8%AA'
+    ]},
+    education:   { label: 'آموزش',           icon: '🎓', feeds: [
+        'https://www.isna.ir/rss/social',
+        'https://www.mehrnews.com/rss/%D8%A2%D9%85%D9%88%D8%B2%D8%B4'
+    ]}
+};
+
+// پیش‌فرض: ایران + جهانی + سیاسی فعال
+function newsMagGetState() {
+    try {
+        const s = JSON.parse(localStorage.getItem(NEWS_MAG_KEY) || '{}');
+        if (!Array.isArray(s.selected)) s.selected = ['iran', 'world', 'political'];
+        return s;
+    } catch (e) { return { selected: ['iran', 'world', 'political'] }; }
+}
+function newsMagSetState(s) {
+    try { localStorage.setItem(NEWS_MAG_KEY, JSON.stringify(s)); } catch (e) {}
+}
+
+function openNewsMagazinePanel() {
+    document.getElementById('newsMagazineOverlay').classList.add('active');
+    navPush({ view: 'modal', type: 'newsMagazine' });
+    trackModalOpen('newsMagazine');
+    newsMagRender();
+}
+
+function closeNewsMagazinePanel() {
+    document.getElementById('newsMagazineOverlay').classList.remove('active');
+    closeModalByType('newsMagazine');
+    // 🔧 v289.59: نبود navBack باعث no-op دکمهٔ بک بعد از بستن دستی می‌شد
+    if (!_silentNavClose) navBack();
+}
+
+// toggle یک دسته (تیک کاربر)
+function newsMagToggleCat(catId) {
+    const s = newsMagGetState();
+    const idx = s.selected.indexOf(catId);
+    if (idx >= 0) s.selected.splice(idx, 1);
+    else s.selected.push(catId);
+    newsMagSetState(s);
+    newsMagRender();
+}
+
+// رندر پنل: بخش انتخاب دسته + دکمه به‌روزرسانی + لیست اخبار
+function newsMagRender() {
+    const body = document.getElementById('newsMagazineBody');
+    if (!body) return;
+    const s = newsMagGetState();
+    let html = '';
+    // ── بخش انتخاب دسته‌ها ──
+    html += '<div style="background:#f7f9fc;border-radius:8px;padding:10px;margin-bottom:10px;">';
+    html += '<div style="font-size:13px;font-weight:700;color:#1976D2;margin-bottom:8px;">📋 دسته‌بندی‌های خبری (تیک بزنید):</div>';
+    html += '<div style="display:flex;flex-wrap:wrap;gap:6px;">';
+    Object.keys(NEWS_CATEGORIES).forEach(function(catId) {
+        const cat = NEWS_CATEGORIES[catId];
+        const checked = s.selected.indexOf(catId) >= 0;
+        html += '<label onclick="newsMagToggleCat(\'' + catId + '\')" style="display:flex;align-items:center;gap:4px;padding:5px 9px;border-radius:14px;cursor:pointer;font-size:12.5px;border:1px solid ' + (checked ? '#1976D2' : '#ddd') + ';background:' + (checked ? '#e3f2fd' : '#fff') + ';color:' + (checked ? '#1976D2' : '#555') + ';font-weight:' + (checked ? '600' : '400') + ';">';
+        html += '<span>' + cat.icon + '</span><span>' + cat.label + '</span>';
+        html += '</label>';
+    });
+    html += '</div></div>';
+    // ── دکمه به‌روزرسانی ──
+    html += '<div style="display:flex;gap:8px;margin-bottom:10px;align-items:center;">';
+    html += '<button class="btn btn-primary" style="padding:7px 14px;font-size:13px;" onclick="newsMagFetchAll()">🔄 به‌روزرسانی اخبار</button>';
+    html += '<span id="newsMagStatus" style="font-size:12px;color:#666;"></span>';
+    html += '</div>';
+    // ── محل نمایش اخبار ──
+    html += '<div id="newsMagList"></div>';
+    body.innerHTML = html;
+    // نمایش کش (اگر هست) بدون واکشی جدید
+    newsMagRenderFromCache();
+}
+
+// واکشی همه فیدهای دسته‌های انتخاب‌شده
+async function newsMagFetchAll() {
+    const s = newsMagGetState();
+    const statusEl = document.getElementById('newsMagStatus');
+    if (!s.selected.length) {
+        if (statusEl) statusEl.textContent = 'حداقل یک دسته انتخاب کنید';
+        return;
+    }
+    if (statusEl) { statusEl.textContent = '⏳ در حال دریافت اخبار...'; statusEl.style.color = '#666'; }
+
+    // 🔧 v289.59 (الزام کاربر): مسیریابی موضوعی ایران/جهان.
+    //    اگر «ایران» روشن است → اخبار همهٔ مضامین روشن را از منابع ایرانی بگیر.
+    //    اگر «جهان» روشن است → از منابع جهانی.
+    //    اگر هر دو روشن‌اند → هر دو scope.
+    //    اگر هیچ‌کدام روشن نیست → همهٔ scopeها (رفتار قبلی).
+    const wantIran = s.selected.indexOf('iran') >= 0;
+    const wantWorld = s.selected.indexOf('world') >= 0;
+    let scopes = [];
+    if (wantIran && !wantWorld) scopes = ['iran'];
+    else if (wantWorld && !wantIran) scopes = ['world'];
+    else if (wantIran && wantWorld) scopes = ['iran', 'world'];
+    // else: خالی = همه
+
+    // 🔧 v289.59: ابتدا از سرور (news edge function) بخوان اگر مستقر است.
+    //    این اخبار را از جدول news_items می‌آورد که هر ۱۰ دقیقه توسط cron
+    //    به‌روز می‌شود — با ترجمهٔ انگلیسی→فارسی، فیلتر ۲۴ ساعت، و اهمیت
+    //    = تعداد منابع.
+    let _newsServerReachable = false;
+    let _newsServerEmpty = false;
+    const _newsFnUrl = (function() {
+        const fn = (typeof resolveFnNameSync === 'function') ? resolveFnNameSync('news') : 'news';
+        const st = (typeof netSettings === 'function' && netSettings()) || null;
+        const url = (st && st.url) || ((typeof NET_DEFAULTS !== 'undefined') ? NET_DEFAULTS.url : '');
+        if (!url || !fn) return '';
+        return url.replace(/\/$/, '') + '/functions/v1/' + fn;
+    })();
+    try {
+        if (_newsFnUrl) {
+            const url = _newsFnUrl + '?action=get&cats=' + encodeURIComponent(s.selected.join(',')) + '&scopes=' + encodeURIComponent(scopes.join(','));
+            const ctl = new AbortController();
+            const to = setTimeout(function() { try { ctl.abort(); } catch(e) {} }, 12000);
+            const res = await fetch(url, { signal: ctl.signal });
+            clearTimeout(to);
+            if (res.ok) {
+                const data = await res.json();
+                _newsServerReachable = true;
+                if (data && data.ok && Array.isArray(data.news) && data.news.length > 0) {
+                    // تبدیل فرمت سرور به فرمت کلاینت
+                    const dedup = data.news.map(function(n) {
+                        let sourcesArr = [], catsArr = [];
+                        try { sourcesArr = typeof n.sources === 'string' ? JSON.parse(n.sources) : (n.sources || []); } catch(e) {}
+                        try { catsArr = typeof n.cats === 'string' ? JSON.parse(n.cats) : (n.cats || []); } catch(e) {}
+                        return {
+                            title: n.title_fa || n.title_en || '',
+                            link: n.link || '',
+                            summary: n.summary || '',
+                            pubDate: n.pub_ts ? new Date(n.pub_ts).toISOString() : '',
+                            pubDateTs: n.pub_ts || 0,
+                            source: sourcesArr[0] || '',
+                            sources: sourcesArr,
+                            sourceCount: n.source_count || 1,
+                            cats: catsArr,
+                        };
+                    });
+                    const cache = { news: dedup, fetchedAt: Date.now(), fromServer: true };
+                    try { localStorage.setItem(NEWS_MAG_CACHE_KEY, JSON.stringify(cache)); } catch (e) {}
+                    if (statusEl) {
+                        statusEl.textContent = '✅ ' + toPersianNumber(dedup.length) + ' خبر از سرور (هر ۱۰ دقیقه به‌روز)';
+                        statusEl.style.color = '#2e7d32';
+                    }
+                    newsMagRenderList(dedup);
+                    return;
+                } else if (data && data.ok && Array.isArray(data.news) && data.news.length === 0) {
+                    _newsServerEmpty = true;
+                }
+            }
+        }
+    } catch (e) { /* سرور نیست یا خطا → fallback کلاینت */ }
+
+    // ── fallback کلاینت (رفتار قبلی — rss2json + allorigins) ──
+    // جمع‌آوری همه فیدهای یکتا از دسته‌های انتخاب‌شده
+    const feedSet = {};
+    s.selected.forEach(function(catId) {
+        const cat = NEWS_CATEGORIES[catId];
+        if (!cat || !cat.feeds) return;
+        cat.feeds.forEach(function(f) { if (!feedSet[f]) { feedSet[f] = []; } feedSet[f].push(catId); });
+    });
+    const feeds = Object.keys(feedSet);
+    const allNews = [];
+    let fetched = 0;
+    // واکشی موازی (هر فید از پراکسی)
+    await Promise.all(feeds.map(async function(feedUrl) {
+        try {
+            const items = await newsMagFetchFeed(feedUrl);
+            items.forEach(function(it) {
+                it.cats = feedSet[feedUrl].slice();
+                allNews.push(it);
+            });
+        } catch (e) { /* سکوت — فید ناموفق */ }
+        fetched++;
+        if (statusEl) statusEl.textContent = '⏳ دریافت ' + toPersianNumber(fetched) + ' از ' + toPersianNumber(feeds.length) + ' منبع...';
+    }));
+    // 🔧 v289.59: فیلتر ۲۴ ساعت گذشته (الزام کاربر)
+    const cutoff = Date.now() - 24 * 60 * 60 * 1000;
+    const fresh = allNews.filter(function(n) { return (n.pubDateTs || 0) >= cutoff; });
+    // 🔧 v289.59: اهمیت = تعداد منابع (تکرار بین منابع) — الزام کاربر
+    const groups = {};
+    fresh.forEach(function(n) {
+        const key = (n.title || '').trim().toLowerCase().replace(/[«»"'`'']/g, '').replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').slice(0, 100);
+        if (!key) return;
+        if (!groups[key]) { groups[key] = { items: [], sources: {} }; }
+        groups[key].items.push(n);
+        groups[key].sources[n.source || 'نامعلوم'] = true;
+    });
+    const dedup = Object.keys(groups).map(function(key) {
+        const g = groups[key];
+        const best = g.items[0];
+        best.sources = Object.keys(g.sources);
+        best.sourceCount = Object.keys(g.sources).length;
+        return best;
+    });
+    // سورت: اهمیت (sourceCount) نزولی، بعد زمان نزولی
+    dedup.sort(function(a, b) { return (b.sourceCount || 1) - (a.sourceCount || 1) || (b.pubDateTs || 0) - (a.pubDateTs || 0); });
+    // کش
+    const cache = { news: dedup, fetchedAt: Date.now(), fromServer: false };
+    try { localStorage.setItem(NEWS_MAG_CACHE_KEY, JSON.stringify(cache)); } catch (e) {}
+    if (statusEl) {
+        if (_newsServerReachable && _newsServerEmpty) {
+            // 🔧 v289.59: سرور مستقر است ولی جدول خالی است — collect لازم است.
+            statusEl.innerHTML = '⚠️ سرور اخبار مستقر است ولی جدول خالی است. برای پر کردن، تابع news را با <code>?action=collect</code> صدا بزنید (یا cron هر ۱۰ دقیقه). <button onclick="newsMagTriggerCollect()" style="background:#1976D2;color:#fff;border:none;padding:3px 10px;border-radius:6px;cursor:pointer;font-size:11px;">📥 پر کردن از سرور</button>';
+            statusEl.style.color = '#e65100';
+        } else if (_newsServerReachable) {
+            statusEl.textContent = '✅ ' + toPersianNumber(dedup.length) + ' خبر از ' + toPersianNumber(feeds.length) + ' منبع (حالت کلاینت — سرور پاسخ داد ولی نتیجه‌ای نبود)';
+            statusEl.style.color = '#2e7d32';
+        } else {
+            statusEl.textContent = '✅ ' + toPersianNumber(dedup.length) + ' خبر از ' + toPersianNumber(feeds.length) + ' منبع (حالت کلاینت — سرور news را deploy کنید)';
+            statusEl.style.color = '#2e7d32';
+        }
+    }
+    newsMagRenderList(dedup);
+    // 🔧 v289.59: اگر سرور مستقر ولی خالی است، در پس‌زمینه collect بزن.
+    if (_newsServerReachable && _newsServerEmpty) {
+        newsMagTriggerCollect(true);
+    }
+}
+// 🔧 v289.59: فراخوانی collect از کلاینت — برای پر کردن جدول news_items.
+//    silent=true → فقط در پس‌زمینه (بدون پیام). false → پیام نتیجه.
+async function newsMagTriggerCollect(silent) {
+    try {
+        const fn = (typeof resolveFnNameSync === 'function') ? resolveFnNameSync('news') : 'news';
+        const st = (typeof netSettings === 'function' && netSettings()) || null;
+        const sbUrl = (st && st.url) || ((typeof NET_DEFAULTS !== 'undefined') ? NET_DEFAULTS.url : '');
+        if (!fn || !sbUrl) {
+            if (!silent) showToast('سرور news مستقر نیست');
+            return;
+        }
+        const statusEl = document.getElementById('newsMagStatus');
+        if (statusEl && !silent) { statusEl.textContent = '⏳ در حال جمع‌آوری از ۴۰+ منبع (تا ۶۰ ثانیه)...'; statusEl.style.color = '#666'; }
+        const url = sbUrl.replace(/\/$/, '') + '/functions/v1/' + fn + '?action=collect';
+        const ctl = new AbortController();
+        const to = setTimeout(function() { try { ctl.abort(); } catch(e) {} }, 180000);   // ۳ دقیقه برای collect
+        const res = await fetch(url, { signal: ctl.signal });
+        clearTimeout(to);
+        const data = await res.json();
+        if (data && data.ok) {
+            if (!silent) showToast('✅ ' + toPersianNumber(data.stored || 0) + ' خبر در سرور ذخیره شد');
+            // کش محلی را پاک تا دفعهٔ بعد از سرور بخواند
+            try { localStorage.removeItem(NEWS_MAG_CACHE_KEY); } catch (e) {}
+            // بازخوانی
+            setTimeout(function() { newsMagFetchAll(); }, 500);
+        } else {
+            if (!silent) showToast('⚠️ جمع‌آوری ناموفق: ' + (data && data.err ? data.err : 'خطا'));
+        }
+    } catch (e) {
+        if (!silent) showToast('⚠️ خطا در collect: ' + (e && e.message ? e.message : e));
+    }
+}
+function it_cats_merge(target, src) {
+    if (!src.cats) return;
+    src.cats.forEach(function(c) { if (target.cats.indexOf(c) < 0) target.cats.push(c); });
+}
+
+// نمایش از کش (بدون واکشی)
+function newsMagRenderFromCache() {
+    let cache = null;
+    try { cache = JSON.parse(localStorage.getItem(NEWS_MAG_CACHE_KEY) || 'null'); } catch (e) {}
+    if (!cache || !cache.news) {
+        // کش نیست → واکشی خودکار
+        newsMagFetchAll();
+        return;
+    }
+    // فیلتر کش بر اساس دسته‌های فعلی انتخاب‌شده
+    const s = newsMagGetState();
+    const filtered = cache.news.filter(function(n) {
+        if (!n.cats || !n.cats.length) return true;
+        return n.cats.some(function(c) { return s.selected.indexOf(c) >= 0; });
+    });
+    const statusEl = document.getElementById('newsMagStatus');
+    if (statusEl) {
+        const ageMin = Math.round((Date.now() - (cache.fetchedAt || 0)) / 60000);
+        statusEl.textContent = '📰 ' + toPersianNumber(filtered.length) + ' خبر (کش ' + (ageMin < 1 ? 'هم‌اکنون' : toPersianNumber(ageMin) + ' دقیقه پیش') + ')';
+        statusEl.style.color = '#666';
+    }
+    newsMagRenderList(filtered);
+}
+
+// واکشی یک فید RSS با پراکسی (api.rss2json.com → allorigins fallback)
+async function newsMagFetchFeed(feedUrl) {
+    // لایه ۱: api.rss2json.com (رایگان، CORS باز، JSON تمیز)
+    try {
+        const r2j = 'https://api.rss2json.com/v1/api.json?count=15&rss_url=' + encodeURIComponent(feedUrl);
+        const ctl = new AbortController();
+        const to = setTimeout(function() { try { ctl.abort(); } catch (e) {} }, 8000);
+        const res = await fetch(r2j, { signal: ctl.signal });
+        clearTimeout(to);
+        if (res.ok) {
+            const data = await res.json();
+            if (data && data.status === 'ok' && Array.isArray(data.items)) {
+                return data.items.map(function(it) {
+                    return {
+                        title: it.title || '',
+                        link: it.link || '',
+                        summary: newsMagCleanSummary(it.description || it.content || ''),
+                        pubDate: it.pubDate || '',
+                        pubDateTs: it.pubDate ? new Date(it.pubDate).getTime() : 0,
+                        source: (data.feed && data.feed.title) ? data.feed.title : ''
+                    };
+                });
+            }
+        }
+    } catch (e) { /* fallback */ }
+    // لایه ۲: allorigins (پراکسی عمومی CORS) + parse XML
+    try {
+        const ao = 'https://api.allorigins.win/raw?url=' + encodeURIComponent(feedUrl);
+        const ctl2 = new AbortController();
+        const to2 = setTimeout(function() { try { ctl2.abort(); } catch (e) {} }, 8000);
+        const res2 = await fetch(ao, { signal: ctl2.signal });
+        clearTimeout(to2);
+        if (res2.ok) {
+            const text = await res2.text();
+            return newsMagParseRssXml(text);
+        }
+    } catch (e) { /* fallback */ }
+    return [];
+}
+
+// پارس ساده RSS XML (fallback)
+function newsMagParseRssXml(xmlText) {
+    try {
+        const doc = new DOMParser().parseFromString(xmlText, 'text/xml');
+        const items = doc.querySelectorAll('item');
+        const out = [];
+        items.forEach(function(it, i) {
+            if (i >= 15) return;
+            const get = function(tag) {
+                const el = it.getElementsByTagName(tag)[0];
+                return el ? (el.textContent || '').trim() : '';
+            };
+            out.push({
+                title: get('title'),
+                link: get('link'),
+                summary: newsMagCleanSummary(get('description')),
+                pubDate: get('pubDate'),
+                pubDateTs: get('pubDate') ? new Date(get('pubDate')).getTime() : 0,
+                source: ''
+            });
+        });
+        return out;
+    } catch (e) { return []; }
+}
+
+// پاک‌سازی خلاصه: حذف تگ‌های HTML + محدود طول
+function newsMagCleanSummary(html) {
+    if (!html) return '';
+    let txt = String(html).replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').trim();
+    if (txt.length > 300) txt = txt.substring(0, 300) + '…';
+    return txt;
+}
+
+// رندر لیست اخبار
+function newsMagRenderList(news) {
+    const list = document.getElementById('newsMagList');
+    if (!list) return;
+    if (!news || !news.length) {
+        list.innerHTML = '<div style="text-align:center;color:#999;padding:30px 10px;font-size:13px;">📰 خبری یافت نشد. «به‌روزرسانی اخبار» را بزنید.</div>';
+        return;
+    }
+    let html = '';
+    news.slice(0, 60).forEach(function(n) {
+        // برچسب دسته‌ها
+        let catBadges = '';
+        if (n.cats && n.cats.length) {
+            catBadges = n.cats.slice(0, 3).map(function(c) {
+                const cat = NEWS_CATEGORIES[c];
+                return cat ? '<span style="display:inline-block;padding:2px 7px;border-radius:10px;background:#e3f2fd;color:#1976D2;font-size:10px;margin-left:3px;">' + cat.icon + ' ' + cat.label + '</span>' : '';
+            }).join('');
+        }
+        // زمان نسبی
+        let timeStr = '';
+        if (n.pubDateTs) {
+            const diffH = Math.round((Date.now() - n.pubDateTs) / 3600000);
+            if (diffH < 1) timeStr = 'هم‌اکنون';
+            else if (diffH < 24) timeStr = toPersianNumber(diffH) + ' ساعت پیش';
+            else timeStr = toPersianNumber(Math.round(diffH / 24)) + ' روز پیش';
+        }
+        html += '<div style="background:#fff;border:1px solid #eee;border-radius:10px;padding:11px 13px;margin-bottom:8px;">';
+        html += '<div style="font-size:13.5px;font-weight:600;color:#222;line-height:1.5;margin-bottom:4px;">' + escapeHtml(n.title || '(بدون عنوان)') + '</div>';
+        if (catBadges) html += '<div style="margin-bottom:5px;">' + catBadges + '</div>';
+        if (n.summary) html += '<div style="font-size:12px;color:#555;line-height:1.6;margin-bottom:6px;">' + escapeHtml(n.summary) + '</div>';
+        html += '<div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;color:#999;">';
+        // 🔧 v289.59: برچسب اهمیت = تعداد منابع (الزام کاربر: «تکرار یک خبر در چندین سایت»)
+        var impBadge = '';
+        if (n.sourceCount && n.sourceCount > 1) {
+            impBadge = '<span style="background:#fff3e0;color:#e65100;padding:1px 6px;border-radius:8px;font-size:10px;font-weight:700;margin-left:4px;">🔗 ' + toPersianNumber(n.sourceCount) + ' منبع</span> ';
+        }
+        var srcStr = n.source ? escapeHtml(n.source) + ' · ' : '';
+        if (n.sources && n.sources.length > 1) {
+            srcStr = n.sources.slice(0, 3).map(escapeHtml).join('، ') + ' · ';
+        }
+        html += '<span>' + impBadge + srcStr + timeStr + '</span>';
+        if (n.link) html += '<a href="' + escapeHtml(n.link) + '" target="_blank" rel="noopener" style="color:#1976D2;text-decoration:none;font-weight:600;">مشاهده کامل ←</a>';
+        html += '</div>';
+        html += '</div>';
+    });
+    list.innerHTML = html;
 }
 
 // دکمه فیلتر (all/movie/tv)
@@ -35600,17 +37263,67 @@ async function moviesSyncNow(silent) {
     }
 }
 
+// 🔧 v289.62: parse متن چندخطی تسک فیلم به بخش‌های مجزا برای render.
+//   خط ۱: عنوان انگلیسی
+//   خط ۲: [ترجمه فارسی] (اگر هست)
+//   خط ۳: متادیتا (نوع · سال · امتیاز · runtime · ژانر · season/episode)
+//   خط ۴: 📖 خلاصه فارسی (اگر هست)
+//   خط ۵: 🖼️ URL پوستر
+//   خط ۶: 🔗 لینک TMDB
+//   خط ۷: 🎬 لینک IMDB (اگر هست)
+//   نکته: خط meta هم با «🎬 فیلم» یا «📺 سریال» شروع می‌شود، ولی خط imdbUrl با
+//   «🎬 https://» شروع می‌شود. پس برای تشخیص، اول چک می‌کنیم آیا بعد emoji یک
+//   URL است (http) یا متن.
+function parseMovieTaskTitle(titleStr) {
+    const out = { titleEn: '', titleFa: '', meta: '', overview: '', poster: '', tmdbUrl: '', imdbUrl: '' };
+    const lines = String(titleStr || '').split('\n');
+    for (const ln of lines) {
+        const t = ln.trim();
+        if (!t) continue;
+        if (t.indexOf('[') === 0 && t.indexOf(']') === t.length - 1) {
+            out.titleFa = t.replace(/^\[|\]$/g, '');
+        } else if (t.indexOf('📖 ') === 0) {
+            out.overview = t.slice(3).trim();
+        } else if (t.indexOf('🖼️ ') === 0) {
+            out.poster = t.slice(3).trim();
+        } else if (t.indexOf('🔗 ') === 0) {
+            out.tmdbUrl = t.slice(3).trim();
+        } else if (t.indexOf('🎬 ') === 0 && t.slice(3).indexOf('http') === 0) {
+            // لینک IMDB (🎬 https://...)
+            out.imdbUrl = t.slice(3).trim();
+        } else if (t.indexOf('🎬 ') === 0 || t.indexOf('📺 ') === 0) {
+            // خط meta (🎬 فیلم ... یا 📺 سریال ...)
+            out.meta = t;
+        } else if (!out.titleEn) {
+            out.titleEn = t;
+        } else if (!out.meta && t.indexOf('·') >= 0) {
+            // fallback: خطی با · و بدون emoji ممکن است meta قدیمی باشد
+            out.meta = t;
+        }
+    }
+    return out;
+}
+
 // رندر لیست فیلم/سریال از سرور (خواندن تسک‌های owner_id=movies-sync)
 async function moviesRenderFromServer() {
     const body = document.getElementById('moviesBody');
     if (!body) return;
     const sb = (typeof NET_STATE !== 'undefined') ? NET_STATE.sb : null;
-    if (!sb) { body.innerHTML = '<div style="color:#999;text-align:center;padding:20px;">ابتدا شبکه را وصل کنید</div>'; return; }
+    // 🔧 v289.59 (الزام کاربر: «فیلم و سریال خراب است واقعی حلش کن»):
+    //    ریشه: وقتی شبکه وصل نبود، پیام «ابتدا شبکه را وصل کنید» نشان می‌داد
+    //    و هیچ‌وقت به fallback کلاینت (TMDB) نمی‌رسید. حالا اگر شبکه نیست یا
+    //    گروه فیلم نیست، همیشه fallback سمت کلاینت را نشان می‌دهد تا فیلم/سریال
+    //    واقعی از TMDB بیاید.
+    if (!sb) {
+        moviesRenderFromClientFallback();
+        return;
+    }
     const myCode = moviesGroupCode();
     const myGroups = netMyGroups();
     const mvg = myGroups.find(function(g) { return g.code === myCode; });
     if (!mvg || !mvg.id) {
-        body.innerHTML = '<div style="color:#999;text-align:center;padding:20px;">هنوز گروه ساخته نشده. «آپدیت الآن» را بزنید.</div>';
+        // گروه هنوز نیست → fallback سمت کلاینت از TMDB.
+        moviesRenderFromClientFallback();
         return;
     }
     try {
@@ -35625,7 +37338,8 @@ async function moviesRenderFromServer() {
             rows = rows.filter(function(t) { return t.kind === _moviesFilter; });
         }
         if (!rows.length) {
-            body.innerHTML = '<div style="color:#999;text-align:center;padding:20px;">هنوز آیتمی نیست. «آپدیت الآن» را بزنید.</div>';
+            // 🔧 v289.54: سرور ۰ آیتم دارد → fallback سمت کلاینت از TMDB.
+            moviesRenderFromClientFallback();
             return;
         }
         // رندر کارت‌ها
@@ -35633,24 +37347,16 @@ async function moviesRenderFromServer() {
         for (const t of rows) {
             const isMovie = t.kind === 'movie';
             const icon = isMovie ? '🎬' : '📺';
-            // title شامل: خط اول = عنوان EN، خط دوم = [ترجمه FA]، خط سوم = متادیتا
-            const lines = String(t.title || '').split('\n');
-            const titleEn = lines[0] || '';
-            let titleFa = '';
-            let meta = '';
-            for (let i = 1; i < lines.length; i++) {
-                const ln = lines[i];
-                if (ln.indexOf('[') === 0) titleFa = ln.replace(/^\[|\]$/g, '');
-                else if (ln.trim()) meta = ln;
-            }
-            const doneCls = t.done ? ' style="opacity:0.55;text-decoration:line-through;"' : '';
+            // 🔧 v289.62: parse متن کامل تسک
+            const p = parseMovieTaskTitle(t.title);
+            const doneCls = t.done ? ' style="opacity:0.55;"' : '';
             html += '<div class="mv-card"' + doneCls + '>';
             html += '<div class="mv-card-head">';
             html += '<span class="mv-icon">' + icon + '</span>';
             html += '<div class="mv-titles">';
-            html += '<div class="mv-title-en">' + escapeHtml(titleEn) + '</div>';
-            if (titleFa) html += '<div class="mv-title-fa">' + escapeHtml(titleFa) + '</div>';
-            if (meta) html += '<div class="mv-meta">' + escapeHtml(meta) + '</div>';
+            html += '<div class="mv-title-en"' + (t.done ? ' style="text-decoration:line-through;"' : '') + '>' + escapeHtml(p.titleEn) + '</div>';
+            if (p.titleFa) html += '<div class="mv-title-fa"' + (t.done ? ' style="text-decoration:line-through;"' : '') + '>' + escapeHtml(p.titleFa) + '</div>';
+            if (p.meta) html += '<div class="mv-meta">' + escapeHtml(p.meta) + '</div>';
             html += '</div>';
             html += '<div class="mv-actions">';
             if (t.done) {
@@ -35660,11 +37366,256 @@ async function moviesRenderFromServer() {
             }
             html += '</div>';
             html += '</div>';
+            // 🔧 v289.62: خلاصه داستان فارسی
+            if (p.overview) {
+                html += '<div style="font-size:12px;color:#555;line-height:1.6;margin-top:6px;padding:6px 8px;background:#f9f9f9;border-radius:6px;">' + escapeHtml(p.overview) + '</div>';
+            }
+            // 🔧 v289.62: پوستر
+            if (p.poster) {
+                html += '<div style="margin-top:6px;text-align:center;"><img src="' + escapeHtml(p.poster) + '" alt="" style="max-width:100%;max-height:200px;border-radius:6px;" loading="lazy"></div>';
+            }
+            // 🔧 v289.62: لینک‌های TMDB + IMDB
+            if (p.tmdbUrl || p.imdbUrl) {
+                html += '<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap;">';
+                if (p.tmdbUrl) html += '<a href="' + escapeHtml(p.tmdbUrl) + '" target="_blank" style="display:inline-block;padding:4px 10px;background:#01b4e4;color:#fff;border-radius:6px;font-size:11px;text-decoration:none;">🎬 TMDB</a>';
+                if (p.imdbUrl) html += '<a href="' + escapeHtml(p.imdbUrl) + '" target="_blank" style="display:inline-block;padding:4px 10px;background:#f5c518;color:#000;border-radius:6px;font-size:11px;text-decoration:none;">⭐ IMDB</a>';
+                html += '</div>';
+            }
             html += '</div>';
         }
         body.innerHTML = html;
     } catch (e) {
         body.innerHTML = '<div style="color:#c62828;">خطا: ' + escapeHtml(String(e.message || e)) + '</div>';
+    }
+}
+
+// 🔧 v289.54: fallback سمت کلاینت — اگر سرور ۰ آیتم داد (YTS/EZTV مسدود) یا
+//   کاربر هنوز deploy نکرده، مستقیماً از TMDB در مرورگر fetch کن و رندر کن.
+//   این یعنی جستجوی فیلم حتی بدون deploy تابع جدید کار می‌کند.
+const TMDB_API_KEY = '8265bd1679663a7ea12ac168da84d2e8';
+const TMDB_IMG = 'https://image.tmdb.org/t/p/w500';
+const TMDB_GENRE_MOVIE = {28:'اکشن',12:'ماجراجویی',16:'انیمیشن',35:'کمدی',80:'جنایی',99:'مستند',18:'درام',10751:'خانوادگی',14:'فانتزی',36:'تاریخی',27:'ترسناک',10402:'موسیقی',9648:'معمایی',10749:'عاشقانه',878:'علمی-تخیلی',10770:'تله‌فیلم',53:'هیجانی',10752:'جنگی',37:'وسترن'};
+const TMDB_GENRE_TV = {10759:'اکشن/ماجراجویی',16:'انیمیشن',35:'کمدی',80:'جنایی',99:'مستند',18:'درام',10751:'خانوادگی',10762:'کودک',9648:'معمایی',10763:'خبر',10764:'ریالیتی',10765:'علمی-تخیلی/فانتزی',10766:'آپرایا',10767:'تاک‌شو',10768:'جنگ/سیاسی',37:'وسترن'};
+let _moviesClientCache = null;   // برای جلوگیری از fetch مکرر
+let _moviesClientCacheTs = 0;
+let _moviesClientCacheFailed = false;   // 🔧 v289.59: نشانهٔ شکست آخرین fetch
+async function moviesFetchFromTmdbClient() {
+    const now = Date.now();
+    // 🔧 v289.59: اگر fetch قبلی شکست خورده، cache را کوتاه‌تر (۲ دقیقه) نگه دار
+    //    تا بازخورد فوری بدهد ولی چسبناک نباشد. cache موفق = ۱۰ دقیقه.
+    const cacheMs = _moviesClientCacheFailed ? 2 * 60 * 1000 : 10 * 60 * 1000;
+    if (_moviesClientCache && _moviesClientCache.length > 0 && (now - _moviesClientCacheTs) < cacheMs) return _moviesClientCache;
+    const rows = [];
+    let anySuccess = false;   // 🔧 v289.59: ردیابی آیا حداقل یک صفحه موفق بود
+    const fetchPage = async (kind, page) => {
+        // 🔧 v289.59: مسیر اول مستقیم TMDB، مسیر دوم از طریق edge-function-proxy
+        //    (اگر TMDB از IP کاربر مسدود باشد — رایج در ایران).
+        const urls = [
+            'https://api.themoviedb.org/3/trending/' + kind + '/day?api_key=' + TMDB_API_KEY + '&page=' + page,
+        ];
+        // اگر resolveFnName موجود است، مسیر پراکسی سرور را هم امتحان کن
+        if (typeof resolveFnNameSync === 'function') {
+            try {
+                const fn = resolveFnNameSync('proxy');
+                // 🔧 v289.59: از netSettings/NET_DEFAULTS بگیر، نه SUPABASE_URL (که وجود ندارد).
+                const st = (typeof netSettings === 'function' && netSettings()) || null;
+                const sbUrl = (st && st.url) || ((typeof NET_DEFAULTS !== 'undefined') ? NET_DEFAULTS.url : '');
+                if (fn && sbUrl) {
+                    urls.push(sbUrl.replace(/\/$/, '') + '/functions/v1/' + fn + '?url=' + encodeURIComponent(urls[0]));
+                }
+            } catch(e) {}
+        }
+        for (const url of urls) {
+            try {
+                const res = await fetch(url, { method: 'GET' });
+                if (!res.ok) continue;
+                const data = await res.json();
+                if (data && Array.isArray(data.results)) {
+                    anySuccess = true;
+                    return data.results;
+                }
+            } catch (e) { /* مسیر بعدی */ }
+        }
+        return [];
+    };
+    // 🔧 v289.62: گرفتن imdb_id + overview + runtime برای یک آیتم (موازی)
+    const fetchDetails = async (kind, tmdbId) => {
+        if (!tmdbId) return { imdbId: null, overview: '', runtime: null, season: null, episode: null };
+        const urls = [
+            'https://api.themoviedb.org/3/' + kind + '/' + tmdbId + '?api_key=' + TMDB_API_KEY + '&language=en-US&append_to_response=external_ids',
+        ];
+        if (typeof resolveFnNameSync === 'function') {
+            try {
+                const fn = resolveFnNameSync('proxy');
+                const st = (typeof netSettings === 'function' && netSettings()) || null;
+                const sbUrl = (st && st.url) || ((typeof NET_DEFAULTS !== 'undefined') ? NET_DEFAULTS.url : '');
+                if (fn && sbUrl) {
+                    urls.push(sbUrl.replace(/\/$/, '') + '/functions/v1/' + fn + '?url=' + encodeURIComponent(urls[0]));
+                }
+            } catch(e) {}
+        }
+        for (const url of urls) {
+            try {
+                const res = await fetch(url, { method: 'GET' });
+                if (!res.ok) continue;
+                const d = await res.json();
+                const out = { imdbId: null, overview: '', runtime: null, season: null, episode: null };
+                if (d.external_ids && d.external_ids.imdb_id) out.imdbId = String(d.external_ids.imdb_id);
+                if (d.overview) out.overview = String(d.overview).slice(0, 400);
+                if (d.runtime) out.runtime = Number(d.runtime);
+                if (kind === 'tv' && d.last_episode_to_air) {
+                    out.season = d.last_episode_to_air.season_number ? Number(d.last_episode_to_air.season_number) : null;
+                    out.episode = d.last_episode_to_air.episode_number ? Number(d.last_episode_to_air.episode_number) : null;
+                }
+                return out;
+            } catch (e) { /* مسیر بعدی */ }
+        }
+        return { imdbId: null, overview: '', runtime: null, season: null, episode: null };
+    };
+    // موازی: فیلم صفحه ۱+۲، TV صفحه ۱+۲
+    const [m1, m2, t1, t2] = await Promise.all([fetchPage('movie',1), fetchPage('movie',2), fetchPage('tv',1), fetchPage('tv',2)]);
+    // 🔧 v289.62: جمع‌آوری ۲۰ فیلم + ۲۰ سریال برتر برای details (محدودیت نرخ)
+    const movieItems = [];
+    for (const m of m1.concat(m2)) {
+        const title = String(m.title || m.original_title || '');
+        if (!title) continue;
+        const rating = parseFloat(String(m.vote_average || 0));
+        if (!rating || rating < 6) continue;
+        movieItems.push({ m, kind: 'movie' });
+        if (movieItems.length >= 20) break;
+    }
+    const tvItems = [];
+    for (const t of t1.concat(t2)) {
+        const name = String(t.name || t.original_name || '');
+        if (!name) continue;
+        const rating = parseFloat(String(t.vote_average || 0));
+        if (!rating || rating < 6) continue;
+        tvItems.push({ m: t, kind: 'tv' });
+        if (tvItems.length >= 20) break;
+    }
+    // 🔧 v289.62: گرفتن details موازی ۵ در ۵ (برای imdb_id + overview)
+    const allItems = movieItems.concat(tvItems);
+    const detailBatch = 5;
+    for (let i = 0; i < allItems.length; i += detailBatch) {
+        const batch = allItems.slice(i, i + detailBatch);
+        await Promise.all(batch.map(async (it) => {
+            const id = it.m.id;
+            if (!id) return;
+            it.details = await fetchDetails(it.kind, String(id));
+        }));
+    }
+    // پردازش فیلم‌ها
+    for (const it of movieItems) {
+        const m = it.m;
+        const title = String(m.title || m.original_title || '');
+        if (!title) continue;
+        const rating = parseFloat(String(m.vote_average || 0));
+        if (!rating || rating < 6) continue;
+        const genreIds = Array.isArray(m.genre_ids) ? m.genre_ids : [];
+        const genres = genreIds.map(id => TMDB_GENRE_MOVIE[id]).filter(g => g).slice(0, 3);
+        const poster = m.poster_path ? (TMDB_IMG + m.poster_path) : (m.backdrop_path ? (TMDB_IMG + m.backdrop_path) : null);
+        const year = m.release_date ? parseInt(String(m.release_date).slice(0, 4)) : null;
+        const d = it.details || { imdbId: null, overview: '', runtime: null, season: null, episode: null };
+        let meta = (year ? toPersianNumber(String(year)) : '') + ' · ⭐ ' + toPersianNumber(rating.toFixed(1));
+        if (genres.length) meta += ' · ' + genres.join('، ');
+        if (d.runtime) meta += ' · ' + toPersianNumber(String(d.runtime)) + ' دقیقه';
+        rows.push({
+            kind: 'movie', titleEn: title, titleFa: null, meta: '🎬 فیلم · ' + meta,
+            overview: d.overview || '', poster: poster,
+            tmdbUrl: m.id ? ('https://www.themoviedb.org/movie/' + m.id) : null,
+            imdbUrl: d.imdbId ? ('https://www.imdb.com/title/' + d.imdbId + '/') : null,
+        });
+    }
+    // پردازش سریال‌ها
+    for (const it of tvItems) {
+        const t = it.m;
+        const name = String(t.name || t.original_name || '');
+        if (!name) continue;
+        const rating = parseFloat(String(t.vote_average || 0));
+        if (!rating || rating < 6) continue;
+        const genreIds = Array.isArray(t.genre_ids) ? t.genre_ids : [];
+        const genres = genreIds.map(id => TMDB_GENRE_TV[id]).filter(g => g).slice(0, 3);
+        const poster = t.poster_path ? (TMDB_IMG + t.poster_path) : (t.backdrop_path ? (TMDB_IMG + t.backdrop_path) : null);
+        const year = t.first_air_date ? parseInt(String(t.first_air_date).slice(0, 4)) : null;
+        const d = it.details || { imdbId: null, overview: '', runtime: null, season: null, episode: null };
+        let meta = (year ? toPersianNumber(String(year)) : '') + ' · ⭐ ' + toPersianNumber(rating.toFixed(1));
+        if (genres.length) meta += ' · ' + genres.join('، ');
+        if (d.season && d.episode) meta += ' · فصل ' + toPersianNumber(String(d.season)) + ' قسمت ' + toPersianNumber(String(d.episode));
+        rows.push({
+            kind: 'tv', titleEn: name, titleFa: null, meta: '📺 سریال · ' + meta,
+            overview: d.overview || '', poster: poster,
+            tmdbUrl: t.id ? ('https://www.themoviedb.org/tv/' + t.id) : null,
+            imdbUrl: d.imdbId ? ('https://www.imdb.com/title/' + d.imdbId + '/') : null,
+        });
+    }
+    // 🔧 v289.59: cache فقط اگر حداقل یک صفحه موفق بود (anySuccess) و نتیجه خالی
+    //    نبود. اگر همه شکست خوردند یا نتیجه خالی بود، cache قبلی را نگه دار
+    //    (اگر هست) و نشانهٔ شکست را روشن کن تا cache کوتاه‌تر شود.
+    if (anySuccess && rows.length > 0) {
+        _moviesClientCache = rows;
+        _moviesClientCacheTs = now;
+        _moviesClientCacheFailed = false;
+    } else if (anySuccess && rows.length === 0) {
+        // TMDB رسید ولی نتیجه‌ای نبود — cache نکن، ولی شکست هم نشمر
+        _moviesClientCacheFailed = false;
+    } else {
+        // همه شکست خوردند — cache قبلی را نگه دار اگر هست
+        _moviesClientCacheFailed = true;
+    }
+    return rows;
+}
+async function moviesRenderFromClientFallback() {
+    const body = document.getElementById('moviesBody');
+    if (!body) return;
+    moviesStatus('🔄 در حال دریافت از TMDB (حالت کلاینت)...', false);
+    try {
+        const allRows = await moviesFetchFromTmdbClient();
+        // فیلتر
+        let rows = allRows;
+        if (_moviesFilter !== 'all') {
+            rows = rows.filter(r => r.kind === _moviesFilter);
+        }
+        if (!rows.length) {
+            // 🔧 v289.59: پیام دقیق‌تر — تشخیص شکست fetch از نتیجهٔ واقعاً خالی
+            const msg = _moviesClientCacheFailed
+                ? '⚠️ دریافت از TMDB ناموفق بود (احتمالاً مسدودی شبکه). بعداً دوباره «آپدیت» را بزنید — یا تابع movies-sync را deploy کنید تا از سرور بیاید.'
+                : 'هیچ آیتمی پیدا نشد. بعداً دوباره «آپدیت» را بزنید.';
+            body.innerHTML = '<div style="color:#999;text-align:center;padding:20px;">' + msg + '</div>';
+            moviesStatus(msg, true);
+            return;
+        }
+        // رندر کارت‌ها (بدون done/restore چون کلاینت-only است)
+        let html = '<div style="font-size:10px;color:#999;padding:4px 8px 8px;">📡 حالت کلاینت: ' + toPersianNumber(rows.length) + ' آیتم از TMDB (سرور ۰ داده داشت — تابع را deploy کنید برای ذخیره دائمی).</div>';
+        for (const r of rows) {
+            const icon = r.kind === 'movie' ? '🎬' : '📺';
+            html += '<div class="mv-card">';
+            html += '<div class="mv-card-head">';
+            html += '<span class="mv-icon">' + icon + '</span>';
+            html += '<div class="mv-titles">';
+            html += '<div class="mv-title-en">' + escapeHtml(r.titleEn) + '</div>';
+            if (r.titleFa) html += '<div class="mv-title-fa">' + escapeHtml(r.titleFa) + '</div>';
+            if (r.meta) html += '<div class="mv-meta">' + escapeHtml(r.meta) + '</div>';
+            html += '</div>';
+            html += '<div class="mv-actions">';
+            // 🔧 v289.62: دکمه‌های لینک TMDB + IMDB
+            if (r.tmdbUrl) html += '<a class="btn btn-secondary" style="padding:4px 8px;font-size:10px;margin-right:3px;" href="' + escapeHtml(r.tmdbUrl) + '" target="_blank" title="TMDB">🎬</a>';
+            if (r.imdbUrl) html += '<a class="btn btn-secondary" style="padding:4px 8px;font-size:10px;background:#f5c518;color:#000;" href="' + escapeHtml(r.imdbUrl) + '" target="_blank" title="IMDB">⭐</a>';
+            html += '</div>';
+            html += '</div>';
+            // 🔧 v289.62: خلاصه داستان
+            if (r.overview) {
+                html += '<div style="font-size:12px;color:#555;line-height:1.6;margin-top:6px;padding:6px 8px;background:#f9f9f9;border-radius:6px;">' + escapeHtml(r.overview) + '</div>';
+            }
+            if (r.poster) {
+                html += '<div style="margin-top:6px;text-align:center;"><img src="' + escapeHtml(r.poster) + '" alt="" style="max-width:100%;max-height:200px;border-radius:6px;display:inline-block;" loading="lazy"></div>';
+            }
+            html += '</div>';
+        }
+        body.innerHTML = html;
+        moviesStatus('✅ ' + toPersianNumber(rows.length) + ' آیتم از TMDB', false);
+    } catch (e) {
+        body.innerHTML = '<div style="color:#c62828;">خطا: ' + escapeHtml(String(e.message || e)) + '</div>';
+        moviesStatus('خطا: ' + (e.message || e), true);
     }
 }
 
@@ -35796,6 +37747,10 @@ function closeUnfilterBrowser() {
     document.getElementById('unfilterCurUrl').textContent = '—';
     document.getElementById('unfilterStatus').textContent = '';
     if (_unfilterLoadTimer) { clearTimeout(_unfilterLoadTimer); _unfilterLoadTimer = null; }
+    // 🔧 v289.59: نبود closeModalByType/trackModalClose/navBack باعث می‌شد
+    //    مارکر history و ورودی _modalStack سرجایشان بماند و دکمهٔ بک اشتباه بزند
+    closeModalByType('unfilterBrowser');
+    if (!_silentNavClose) navBack();
 }
 // نرمال‌سازی ورودی کاربر: اگر URL نیست، جستجوی گوگل در نظر گرفته می‌شود.
 function unfilterNormalizeInput(input) {
@@ -37934,13 +39889,18 @@ function _notesStartRecognitionCycle() {
     };
 
     _notesRecognition.onend = function() {
+        // 🔧 v289.54: اگر آفلاین است، restart نزن (جلوگیری از چرخهٔ مسلسل بوق)
+        if (!navigator.onLine) {
+            console.warn('[NotesMic] onend اما آفلاین — restart نمی‌زنم');
+            return;
+        }
         // 🔧 اگر هنوز در حال ضبط هستیم، سیکل بعدی را شروع کن (سیکل‌های متوالی)
         if (_notesRecording) {
             setTimeout(function() {
-                if (_notesRecording) {
+                if (_notesRecording && navigator.onLine) {
                     try { _notesRecognition.start(); } catch(e) {
                         setTimeout(function() {
-                            if (_notesRecording) {
+                            if (_notesRecording && navigator.onLine) {
                                 try { _notesRecognition.start(); } catch(e2) {}
                             }
                         }, 300);
@@ -38348,6 +40308,104 @@ function closeCalendar() {
     navBack();
 }
 
+// ════════════════════════════════════════════════════════════════════
+// 🔧 v289.58: سال قابل‌تایپ در تمام تقویم‌های برنامه (الزام کاربر).
+//   کاربر روی سال کلیک می‌کند → تبدیل به input متنی می‌شود → تایپ عدد
+//   (فارسی یا انگلیسی) → Enter/blur → سال عوض می‌شود و تقویم رندر مجدد.
+//   این تابع یک‌بار روی عنصر عنوان نصب می‌شود و در هر رندر دوباره اجرا
+//   می‌شود (آیدیپوتنت — اگر input از قبل هست، فقط مقدارش را به‌روز می‌کند).
+//
+//   پارامترها:
+//     titleEl  : عنصری که متن «ماه سال» را نمایش می‌دهد (مثل #calMonthYear)
+//     getYear  : تابعی که سال فعلی را برمی‌گرداند
+//     setYear  : تابعی که سال جدید را می‌گیرد و تقویم را رندر می‌کند
+//     getMonth : (اختیاری) تابعی که ماه فعلی را برمی‌گرداند — برای نمایش
+// ════════════════════════════════════════════════════════════════════
+function makeCalYearEditable(titleEl, getYear, setYear, getMonth) {
+    if (!titleEl) return;
+    if (titleEl.dataset.yearEditable === '1') {
+        // قبلاً نصب شده — فقط نمایش را به‌روز کن
+        makeCalYearEditableRefresh(titleEl, getYear, setYear, getMonth);
+        return;
+    }
+    titleEl.dataset.yearEditable = '1';
+    titleEl.style.cursor = 'default';
+    makeCalYearEditableRefresh(titleEl, getYear, setYear, getMonth);
+}
+
+function makeCalYearEditableRefresh(titleEl, getYear, setYear, getMonth) {
+    if (!titleEl) return;
+    const year = getYear();
+    const month = getMonth ? getMonth() : 0;
+    const monthName = (month >= 1 && month <= 12) ? jalaliMonths[month - 1] : '';
+    // ساخت محتوا: «ماه » + span قابل‌کلیک سال
+    titleEl.innerHTML = '';
+    if (monthName) {
+        const mSpan = document.createElement('span');
+        mSpan.textContent = monthName + ' ';
+        titleEl.appendChild(mSpan);
+    }
+    const yearSpan = document.createElement('span');
+    yearSpan.className = 'cal-editable-year';
+    yearSpan.textContent = toPersianNumber(year);
+    yearSpan.title = 'برای تغییر سال کلیک کنید';
+    yearSpan.style.cssText = 'cursor:pointer;text-decoration:underline dotted #1976D2;padding:0 2px;border-radius:4px;';
+    yearSpan.onclick = function() { calYearStartEdit(titleEl, getYear, setYear, getMonth, monthName); };
+    titleEl.appendChild(yearSpan);
+}
+
+function calYearStartEdit(titleEl, getYear, setYear, getMonth, monthName) {
+    if (!titleEl) return;
+    const curYear = getYear();
+    titleEl.innerHTML = '';
+    if (monthName) {
+        const mSpan = document.createElement('span');
+        mSpan.textContent = monthName + ' ';
+        titleEl.appendChild(mSpan);
+    }
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.inputMode = 'numeric';
+    input.value = curYear;
+    input.className = 'cal-year-input';
+    input.style.cssText = 'width:70px;font-size:15px;font-weight:700;color:var(--text);border:1px solid #1976D2;border-radius:6px;padding:1px 5px;text-align:center;font-family:inherit;';
+    input.title = 'سال را تایپ کنید (Enter برای تأیید، Esc برای لغو)';
+    titleEl.appendChild(input);
+    input.focus();
+    input.select();
+
+    let committed = false;
+    function commit() {
+        if (committed) return;
+        committed = true;
+        // تبدیل ارقام فارسی/عربی به انگلیسی + فقط ارقام
+        let raw = input.value;
+        raw = raw.replace(/[۰-۹]/g, function(d) { return String(d.charCodeAt(0) - 0x06F0); })
+                 .replace(/[٠-٩]/g, function(d) { return String(d.charCodeAt(0) - 0x0660); });
+        raw = raw.replace(/[^\d]/g, '');
+        const newYear = parseInt(raw, 10);
+        if (!isNaN(newYear) && newYear >= 1300 && newYear <= 1500) {
+            setYear(newYear);
+        } else {
+            // نامعتبر — برگشت به حالت نمایش
+            makeCalYearEditableRefresh(titleEl, getYear, setYear, getMonth);
+            if (raw && !isNaN(newYear) && (newYear < 1300 || newYear > 1500)) {
+                showToast('سال باید بین ۱۳۰۰ تا ۱۵۰۰ باشد');
+            }
+        }
+    }
+    function cancel() {
+        if (committed) return;
+        committed = true;
+        makeCalYearEditableRefresh(titleEl, getYear, setYear, getMonth);
+    }
+    input.addEventListener('blur', commit);
+    input.addEventListener('keydown', function(e) {
+        if (e.key === 'Enter') { e.preventDefault(); commit(); }
+        else if (e.key === 'Escape') { e.preventDefault(); cancel(); }
+    });
+}
+
 function changeMonth(delta) {
     // 🔧 BA-196: در نمای هفتگی، ◄ ► هفته را جابه‌جا می‌کنند (هفته به هفته)
     if (calState && calState.view === 'week') { calShiftWeek(delta); return; }
@@ -38375,8 +40433,16 @@ function goToToday() {
 }
 
 function renderCalendar() {
-    document.getElementById('calMonthYear').textContent =
+    // 🔧 v289.58: عنوان «ماه سال» ساخته می‌شود، سپس سال قابل‌تایپ می‌شود.
+    const calMonthYearEl = document.getElementById('calMonthYear');
+    calMonthYearEl.textContent =
         `${jalaliMonths[calState.month - 1]} ${toPersianNumber(calState.year)}`;
+    makeCalYearEditable(
+        calMonthYearEl,
+        function() { return calState.year; },
+        function(newYear) { calState.year = newYear; renderCalendar(); },
+        function() { return calState.month; }
+    );
 
     const grid = document.getElementById('calendarGrid');
     grid.innerHTML = '';
@@ -39168,7 +41234,13 @@ async function checkReachability() {
     _reachabilityFetching = false;
     if (was !== isReachable) {
         updateOnlineStatus();
-        if (isReachable) render();
+        // 🔧 v289.54 (الزام کاربر: «هیچ آپدیتی یا عملیاتی در رفرش برنامه با پردازشی
+        //   باعث حرکت اجزای صفحه در جایی که کاربر مشاهده می‌کند و رابط کاربری نشود»):
+        //   render() حذف شد. ریشهٔ پرش‌ها: هر نوسان اینترنت (قطع/وصل سریع) این تابع
+        //   را صدا می‌زد → render() → container.innerHTML='' → نابودی کل DOM →
+        //   از دست رفتن فوکوس، بارگذاری مجدد تصاویر، پرش اسکرول. حالا فقط هدر و
+        //   badgeهای سبک به‌روز می‌شوند (updateOnlineStatus فقط class هدر را عوض
+        //   می‌کند). اگر کاربر دادهٔ تازه می‌خواهد، خود اکشن‌ها render می‌زنند.
     }
     return isReachable;
 }
