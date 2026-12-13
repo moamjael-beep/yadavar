@@ -9618,6 +9618,15 @@ body.locked .header-actions button {
 //   قانون صفر: جریان WebRTC/سیگنالینگ دست نخورد؛ فقط نمایش، نوتیف و
 //      محل scrim تغییر کرد — پروب ۳۰/۳۰ + رگرسیون کامل سبز.
 // ════════════════════════════════════════════════════════════════════
+// 🔧 v289.75-2026-12-13 — فیلم/سریال دقیقاً مثل رویدادها (الزام کاربر):
+//   ۱) netRebuildLocalFromCache: تابع کمکی مشترک — از cache محلی، آیتم‌های محلی
+//      می‌سازد. هم netLoadTasks و هم netSyncGroupTasks از آن استفاده می‌کنند.
+//   ۲) netLoadTasks: در همهٔ مسیرهای آفلاین، cache را در DB_KEY بازسازی می‌کند
+//      و netSyncToMain را صدا می‌زند. آفلاین فیلم مثل رویدادها.
+//   ۳) isServerTaggedTask: تگ «🌐 سروری» هم برای رویدادها و هم فیلم‌ها.
+//      isServerEvTask فقط رویدادها (گارد فقط‌خواندنی). isServerMovieTask فیلم‌ها.
+//   • جستجوی روزانه: Deno.cron در edge-function-movies.ts از قبل فعال است.
+// ════════════════════════════════════════════════════════════════════
 // 🔧 v289.74-2026-12-13 — سه رفع (الزام کاربر):
 //   ۱) آفلاین فیلم (نهایی): netSyncGroupTasks برای EVSRV/MVSRV هیچ‌وقت orphan
 //      deletion نکن. moviesSaveCache هم net_tasks_cache_MVSRV-* را پر می‌کند.
@@ -10811,7 +10820,7 @@ body.locked .header-actions button {
 //
 // 🔧 v289.5-2026-12-04 — proxy + nettab + backup + search (نسخهٔ قبلی).
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v289.74-2026-12-13-offline-movies-assignee-allview';
+const APP_VERSION = 'v289.75-2026-12-13-movies-like-events';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -17393,7 +17402,23 @@ function renderGroupsView() {
 // باشند توسط کاربر در تمام کلیدها و محتوای جزییات تسک و فقط جزییات باز
 // بشود و کاربر بتواند ببیند. بعد از ۱۲ ساعت از آن انجام شد بشود».
 function isServerEvTask(item) {
+    // 🔧 v289.75: فقط رویدادهای سروری (ev-sync) — این تسک‌ها فقط‌خواندنی و
+    // ۱۲ ساعت بعد از شروع خودکار «انجام‌شده» می‌شوند. فیلم/سریال این رفتار را
+    // ندارد (کاربر آن‌ها را Done/Restore می‌کند) → در isServerEvTask نیست.
     return !!item && (item.netOwnerId === 'ev-sync' || item.netOwner === 'ev-sync');
+}
+// 🔧 v289.75 (الزام کاربر: «همه چیز این دو گروه ساختار عملکردشان روی برنامه
+//   و سرور شبیه هم شود»): فیلم/سریال (movies-sync) هم مثل رویدادها تگ کوتاه
+//   «🌐 سروری» می‌گیرد، ولی رفتار فقط‌خواندنیِ رویدادها را ندارد (قابل Done/Restore).
+function isServerMovieTask(item) {
+    return !!item && (item.netOwnerId === 'movies-sync' || item.netOwner === 'movies-sync'
+        || item.kind === 'movie' || item.kind === 'tv');
+}
+// 🔧 v289.75: تگ «🌐 سروری» هم برای رویدادها و هم برای فیلم‌ها نشان داده شود
+// (هر دو گروه سروری‌اند — فقط ساختار نمایش یکسان). ولی گارد فقط‌خواندنی فقط
+// برای رویدادهاست (isServerEvTask).
+function isServerTaggedTask(item) {
+    return isServerEvTask(item) || isServerMovieTask(item);
 }
 // سررسید آینهٔ سرور («YYYY-MM-DDTHH:MM» تهران‌محلی یا ISO) → epoch
 function evMirrorDeadlineTs(dl) {
@@ -17797,7 +17822,9 @@ function renderTasksView(groupId) {
         // تسک شبکه‌ایِ بدون مسئول فقط «🏷️ شبکه» می‌گیرد.
         // 🔧 v283.2 — الزام کاربر: «تگ رویدادهای سروری را به «سروری» خلاصه کن» —
         // به‌جای تگ «👤 ev-sync» فقط تگ کوتاه «🌐 سروری» روی ردیف می‌آید.
-        if (isServerEvTask(item)) { const st = document.createElement('span'); st.className='item-net-tag'; st.textContent='🌐 سروری'; row.appendChild(st); }
+        // 🔧 v289.75: تگ «🌐 سروری» هم برای رویدادها و هم برای فیلم‌ها (هر دو
+        // گروه سروری‌اند — ساختار نمایش یکسان). ولی گارد فقط‌خواندنی فقط رویدادها.
+        if (isServerTaggedTask(item)) { const st = document.createElement('span'); st.className='item-net-tag'; st.textContent='🌐 سروری'; row.appendChild(st); }
         else if (item.netAssignee) { const na = document.createElement('span'); na.className='item-net-tag'; na.textContent='👤 ' + item.netAssignee; row.appendChild(na); }
         else if (item.netOwner) { const no = document.createElement('span'); no.className='item-net-tag'; no.textContent='👤 ' + item.netOwner; row.appendChild(no); }
         else if (item.netCode) { const nt = document.createElement('span'); nt.className='item-net-tag'; nt.textContent='🏷️ شبکه'; row.appendChild(nt); }
@@ -27908,7 +27935,27 @@ async function netLoadTasks() {
     const g = NET_STATE.group || netActiveGroup();
     if (!g) return;
     if (ghEnabled()) { const gr = ghGroup(g.code); NET_STATE.tasks = (gr && gr.tasks) || []; netSyncToMain(); return; }
-    if (!NET_STATE.sb) return;
+    if (!NET_STATE.sb) {
+        // 🔧 v289.75: سرور نیست (آفلاین) — برای گروه‌های سیستمی، cache محلی را
+        // در DB_KEY بازسازی کن تا در صفحهٔ اصلی دیده شوند. دقیقاً مثل رویدادها.
+        try {
+            const cacheKey = 'net_tasks_cache_' + g.code;
+            const cached = localStorage.getItem(cacheKey);
+            if (cached) {
+                const cd = JSON.parse(cached);
+                const _pd = netPendLoad().filter(function(p) { return p.kind === 'del'; }).map(function(p) { return p.netId; });
+                NET_STATE.tasks = cd.filter(function(t) { return !t.deleted && _pd.indexOf(t.id) < 0; });
+                // 🔧 v289.75: بازسازی آیتم‌های محلی از cache (مثل رویدادها)
+                const items = JSON.parse(localStorage.getItem(DB_KEY) || '[]');
+                const rebuilt = netRebuildLocalFromCache(g, items, cacheKey);
+                if (rebuilt.length !== items.length) {
+                    localStorage.setItem(DB_KEY, JSON.stringify(rebuilt));
+                }
+                netSyncToMain();
+            }
+        } catch(e) {}
+        return;
+    }
     // 🔧 v289.69: در آفلاین، cache محلی را نمایش بده (اگر هست)
     const cacheKey = 'net_tasks_cache_' + g.code;
     try {
@@ -27927,6 +27974,16 @@ async function netLoadTasks() {
                     const cd = JSON.parse(cached);
                     const _pd2 = netPendLoad().filter(function(p) { return p.kind === 'del'; }).map(function(p) { return p.netId; });
                     NET_STATE.tasks = cd.filter(function(t) { return !t.deleted && _pd2.indexOf(t.id) < 0; });
+                    // 🔧 v289.75: بازسازی آیتم‌های محلی از cache (مثل رویدادها)
+                    // ریشه — قبلاً فقط NET_STATE.tasks را set می‌کرد ولی netSyncToMain
+                    // صدا نمی‌زد، پس آیتم‌ها در DB_KEY محلی قرار نمی‌گرفتند و
+                    // renderTasksView (که از getDB/DB_KEY می‌خواند) خالی می‌ماند.
+                    const items = JSON.parse(localStorage.getItem(DB_KEY) || '[]');
+                    const rebuilt = netRebuildLocalFromCache(g, items, cacheKey);
+                    if (rebuilt.length !== items.length) {
+                        localStorage.setItem(DB_KEY, JSON.stringify(rebuilt));
+                    }
+                    netSyncToMain();
                 } catch(e3) { /* cache خراب — دست نزن */ }
             }
             // اگر cache نیست، NET_STATE.tasks را دست نزن (پاک نکن)
@@ -27941,6 +27998,13 @@ async function netLoadTasks() {
                 const cd = JSON.parse(cached);
                 const _pd2 = netPendLoad().filter(function(p) { return p.kind === 'del'; }).map(function(p) { return p.netId; });
                 NET_STATE.tasks = cd.filter(function(t) { return !t.deleted && _pd2.indexOf(t.id) < 0; });
+                // 🔧 v289.75: بازسازی آیتم‌های محلی از cache (مثل رویدادها)
+                const items = JSON.parse(localStorage.getItem(DB_KEY) || '[]');
+                const rebuilt = netRebuildLocalFromCache(g, items, cacheKey);
+                if (rebuilt.length !== items.length) {
+                    localStorage.setItem(DB_KEY, JSON.stringify(rebuilt));
+                }
+                netSyncToMain();
             } catch(e3) {}
         }
     }
@@ -28448,6 +28512,48 @@ function netMirror12hPast(t) {
     const st = evMirrorDeadlineTs(t.deadline);
     return !isNaN(st) && Date.now() >= st + 12 * 3600 * 1000;
 }
+// 🔧 v289.75 (الزام کاربر: «چجوری یک تسک از گروه رویداد از سرور خوانده و در
+//   گروه نگهداری و وقتی نت قطع است کاری به سرور ندارد... ولی تسک گروه فیلم
+//   تا نت قطع می‌شود ناپدید می‌شود. همان مکانیزم را برای این هم به کار ببر.
+//   منو خسته کردی. خراب است خراب است خراب است»):
+//   ریشه — netLoadTasks در آفلاین فقط NET_STATE.tasks را از cache می‌خواند ولی
+//   netSyncToMain را صدا نمی‌زد و آیتم‌ها را در DB_KEY محلی قرار نمی‌داد. چون
+//   renderTasksView از getDB() (DB_KEY محلی) می‌خواند، نه از NET_STATE.tasks،
+//   تسک‌های فیلم در آفلاین دیده نمی‌شدند.
+//   راه‌حل: یک تابع کمکی مشترک (netRebuildLocalFromCache) که از cache محلی،
+//   آیتم‌های محلی می‌سازد و در DB_KEY می‌نویسد. هم netLoadTasks و هم
+//   netSyncGroupTasks از آن استفاده می‌کنند — آفلاین فیلم دقیقاً مثل رویدادها.
+function netRebuildLocalFromCache(g, items, cacheKey) {
+    try {
+        if (!g || !g.code) return items;
+        const _isSys = (typeof g.code === 'string') && (g.code.indexOf('EVSRV-') === 0 || g.code === 'EVSRV' || g.code.indexOf('MVSRV-') === 0 || g.code === 'MVSRV');
+        if (!_isSys) return items;
+        const cached = JSON.parse(localStorage.getItem(cacheKey) || '[]');
+        if (!Array.isArray(cached) || !cached.length) return items;
+        const gid = 'net_' + g.code;
+        const existing = new Set(items.filter(function(x) { return x.netCode === g.code && x.netId; }).map(function(x) { return x.netId; }));
+        let added = 0;
+        cached.forEach(function(t) {
+            if (t.deleted) return;
+            if (existing.has(t.id)) return;   // قبلاً هست — دست نزن
+            const _ad = netMirror12hPast(t);
+            items.push({
+                id: 'nt_' + t.id, netId: t.id, netCode: g.code, groupId: gid,
+                text: t.title, deadline: t.deadline || null,
+                done: (!!t.done || _ad),
+                completedAt: (t.done || _ad) ? (t.completed_at || t.created_at || new Date().toISOString()) : null,
+                cancelled: !!t.cancelled, suspended: !!t.suspended, urgent: !!t.urgent, pinned: !!t.pinned,
+                repeat: netParseRepeat(t.repeat),
+                subgroupId: t.subgroup_id || null,
+                netOwner: t.owner_name || '', netOwnerId: t.owner_id || '',
+                netAssignee: t.assignee_name || '', netAssigneeId: t.assignee_id || '',
+                createdAt: t.created_at || new Date().toISOString()
+            });
+            added++;
+        });
+        return items;
+    } catch(e) { return items; }
+}
 function netSyncGroupTasks(g, tasks) {
     if (!g || !g.code) return;
     if (!NET_STATE.sb && !NET_STATE.gh) return;
@@ -28488,33 +28594,13 @@ function netSyncGroupTasks(g, tasks) {
         //   قطعی است، نه حذف واقعی. مثل رویدادها.
         const _isSysNetGroup = (typeof g.code === 'string') && (g.code.indexOf('EVSRV-') === 0 || g.code === 'EVSRV' || g.code.indexOf('MVSRV-') === 0 || g.code === 'MVSRV');
         if (serverTasks.length === 0 && _isSysNetGroup && !ghEnabled()) {
-            // قطعی موقت برای گروه سیستمی — cache محلی را بازسازی کن اگر خالی است
-            if (!hasLocalTasks) {
-                try {
-                    const cached = JSON.parse(localStorage.getItem(cacheKey) || '[]');
-                    if (Array.isArray(cached) && cached.length) {
-                        // cache را به تسک‌های محلی تبدیل کن تا در آفلاین نمایش داده شوند
-                        const gid = 'net_' + g.code;
-                        cached.forEach(function(t) {
-                            if (t.deleted) return;
-                            const _ad = netMirror12hPast(t);
-                            items.push({
-                                id: 'nt_' + t.id, netId: t.id, netCode: g.code, groupId: gid,
-                                text: t.title, deadline: t.deadline || null,
-                                done: (!!t.done || _ad),
-                                completedAt: (t.done || _ad) ? (t.completed_at || t.created_at || new Date().toISOString()) : null,
-                                cancelled: !!t.cancelled, suspended: !!t.suspended, urgent: !!t.urgent, pinned: !!t.pinned,
-                                repeat: netParseRepeat(t.repeat),
-                                subgroupId: t.subgroup_id || null,
-                                netOwner: t.owner_name || '', netOwnerId: t.owner_id || '',
-                                netAssignee: t.assignee_name || '', netAssigneeId: t.assignee_id || '',
-                                createdAt: t.created_at || new Date().toISOString()
-                            });
-                        });
-                        localStorage.setItem(DB_KEY, JSON.stringify(items));
-                        if (typeof currentView !== 'undefined' && (currentView === 'tasks' || currentView === 'groups')) { try { render(); } catch(e) {} }
-                    }
-                } catch(e3) {}
+            // قطعی موقت برای گروه سیستمی — cache محلی را بازسازی کن (مثل رویدادها)
+            // 🔧 v289.75: حالا هم در hasLocalTasks=false و هم true بازسازی کن
+            // (تا آیتم‌های جدید cache اضافه شوند). تابع کمکی مشترک با netLoadTasks.
+            const _rebuilt = netRebuildLocalFromCache(g, items, cacheKey);
+            if (_rebuilt.length !== items.length) {
+                localStorage.setItem(DB_KEY, JSON.stringify(_rebuilt));
+                if (typeof currentView !== 'undefined' && (currentView === 'tasks' || currentView === 'groups')) { try { render(); } catch(e) {} }
             }
             // قطعی موقت — orphan deletion نکن، فقط برگرد
             return;
