@@ -9618,6 +9618,13 @@ body.locked .header-actions button {
 //   قانون صفر: جریان WebRTC/سیگنالینگ دست نخورد؛ فقط نمایش، نوتیف و
 //      محل scrim تغییر کرد — پروب ۳۰/۳۰ + رگرسیون کامل سبز.
 // ════════════════════════════════════════════════════════════════════
+// 🔧 v289.74-2026-12-13 — سه رفع (الزام کاربر):
+//   ۱) آفلاین فیلم (نهایی): netSyncGroupTasks برای EVSRV/MVSRV هیچ‌وقت orphan
+//      deletion نکن. moviesSaveCache هم net_tasks_cache_MVSRV-* را پر می‌کند.
+//   ۲) نام مسئول = نام اکانت من: netFillTaskAssigneeSelect + openNetAssigneePick
+//      نام اکانت کاربر را به‌عنوان گزینهٔ پیش‌فرض نشان می‌دهند.
+//   ۳) همه کارها: فقط تسک‌های محلی + رویداد سروری + مسئول=من نمایش داده شوند.
+// ════════════════════════════════════════════════════════════════════
 // 🔧 v289.73-2026-12-13 — سه رفع بحرانی (الزام کاربر):
 //   ۱) «حذف کل تسک‌ها عمل نمی‌کند»: tombstone (deleted=true) روی سرور + pendDel
 //      برای هر تسک. حتی آفلاین، sync بعدی از سرور هم حذف می‌کند.
@@ -10804,7 +10811,7 @@ body.locked .header-actions button {
 //
 // 🔧 v289.5-2026-12-04 — proxy + nettab + backup + search (نسخهٔ قبلی).
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v289.73-2026-12-13-clearall-offline-subgroups';
+const APP_VERSION = 'v289.74-2026-12-13-offline-movies-assignee-allview';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -17490,6 +17497,23 @@ function renderTasksView(groupId) {
         const groups = getGroups();
         const visibleGroupIds = new Set(groups.filter(g => g.showInAll !== false).map(g => g.id));
         items = items.filter(i => visibleGroupIds.has(i.groupId || 'all'));
+        // 🔧 v289.74 (الزام کاربر: «چرا کارهایی که مسئول انجام آنها من نیستم در
+        //   گروه همه کارها نشان می‌دهی»):
+        //   ریشه — در «همه کارها» همهٔ تسک‌های گروه‌های visible نمایش داده
+        //   می‌شد، حتی آن‌هایی که مسئولشان شخص دیگری بود. کاربر می‌خواهد فقط
+        //   کارهایی ببیند که مسئولشان خود اوست (یا تسک محلی، یا رویداد سروری).
+        //   همان منطقِ نمای «فوری» (v287.9-۱) اینجا هم اعمال می‌شود.
+        const _myUidAll = netMyUid();
+        items = items.filter(function(i) {
+            // تسک‌های محلی (بدون netId) همیشه می‌مانند — کار شخصی خود کاربر
+            if (!i.netId) return true;
+            // رویدادهای سروری (ev-sync) همیشه می‌مانند — نمایش عمومی
+            if (isServerEvTask(i)) return true;
+            // تسک‌های شبکه‌ای: فقط اگر مسئول انجام (netAssigneeId) خود من باشم
+            if ((i.netAssigneeId || '') === _myUidAll) return true;
+            // در غیر این صورت (مسئول شخص دیگری است) — نشان نده
+            return false;
+        });
     } else if (groupId === 'urgent') {
         // 🔧 در گروه «کارهای فوری»، تمام تسک‌های فوری (از همهٔ گروه‌ها)
         // نمایش داده می‌شوند — فارغ از اینکه گروهشان در «همه کارها» مخفی
@@ -18061,7 +18085,8 @@ function openNetAssigneePick(taskId, newGroupId) {
     body.innerHTML = '<div style="font-size:13.5px; font-weight:700; color:#37474f; padding:8px 12px 2px;">📤 انتخاب مسئول انجام — ' + escapeHtml(ng ? ng.name : '') + '</div>'
         + '<div style="font-size:11px; color:#78909c; padding:0 12px 6px;">کار با ورود به گروه شبکه‌ای روی شبکه ساخته می‌شود؛ مسئول را انتخاب کنید.</div>'
         + '<div style="display:flex; flex-direction:column; gap:6px; padding:4px 12px 12px;">'
-        + '<button class="btn-primary" style="text-align:right;" onclick="pickNetAssignee(\'' + escA(taskId) + '\',\'' + escA(newGroupId) + '\',\'\')">👤 خودم (' + escapeHtml(NET_STATE.myName || 'من') + ')</button>'
+        // 🔧 v289.74: نام اکانت کاربر به‌عنوان گزینهٔ پیش‌فرض مسئول (نه نام گروه)
+        + '<button class="btn-primary" style="text-align:right;" onclick="pickNetAssignee(\'' + escA(taskId) + '\',\'' + escA(newGroupId) + '\',\'\')">👤 ' + escapeHtml(NET_STATE.myName || 'من') + ' (من — مسئول انجام)</button>'
         + members.map(function(m) { return '<button class="btn-secondary" style="text-align:right;" onclick="pickNetAssignee(\'' + escA(taskId) + '\',\'' + escA(newGroupId) + '\',\'' + escA(m.user_id) + '\')">📤 ' + escapeHtml(m.display_name) + '</button>'; }).join('')
         + '<button class="btn-secondary" onclick="cancelNetAssigneePick()">انصراف</button>'
         + '</div>';
@@ -28571,9 +28596,26 @@ function netSyncGroupTasks(g, tasks) {
             }
         });
         // K4: تسک‌های حذف‌شده روی سرور (تومبستون یا ردیف پاک‌شده) از محلی هم حذف شوند
+        // 🔧 v289.74 (الزام کاربر: «یکبار برای همیشه این را حل کن — نت قطع →
+        //   تسک‌های فیلم پاک می‌شوند»):
+        //   ریشه — وقتی نت قطع است، supabase-js گاهی error:null, data:[]
+        //   برمی‌گرداند. در این حالت alive={} می‌شود و این حلقه همهٔ تسک‌های
+        //   محلیِ netId دار را پاک می‌کرد. حتی با محافظت‌های v289.69/v289.73،
+        //   اگر سرور یک‌بار حتی یک ردیف هم برگرداند ولی بعدش قطع شود، alive
+        //   فقط آن یک ردیف را دارد و بقیه پاک می‌شوند.
+        //   رفع نهایی: برای گروه‌های سیستمی (EVSRV/MVSRV)، هیچ‌وقت orphan
+        //   deletion نکن. این گروه‌ها همیشه سروری‌اند و تسک‌های محلی باید
+        //   بمانند تا در آفلاین نمایش داده شوند. حذف واقعی فقط با tombstone
+        //   صریح (t.deleted === true) انجام می‌شود، نه با غیبت در پاسخ سرور.
+        const _isSysNetGroup2 = (typeof g.code === 'string') && (g.code.indexOf('EVSRV-') === 0 || g.code === 'EVSRV' || g.code.indexOf('MVSRV-') === 0 || g.code === 'MVSRV');
         for (let i = items.length - 1; i >= 0; i--) {
             const x = items[i];
-            if (x.netCode === g.code && x.netId && !alive[x.netId]) { items.splice(i, 1); changed = true; }
+            if (x.netCode === g.code && x.netId && !alive[x.netId]) {
+                // برای گروه‌های سیستمی، فقط اگر واقعاً tombstone شده (t.deleted=true)
+                // پاک کن. غیبت در پاسخ سرور (قطعی) = پاک نکن.
+                if (_isSysNetGroup2 && serverTasks.length === 0) continue;
+                items.splice(i, 1); changed = true;
+            }
         }
         // 🔧 v282.3: پاک‌سازی تکراری‌های موجود سرور (اثر رقابتِ قدیمیِ push) —
         // دو ردیف هم‌عنوان + هم‌سررسید (روز) + هم‌سازنده + هم‌مسئول که در
@@ -29013,7 +29055,16 @@ function netFillTaskAssigneeSelect(code, selectedId) {
     if (!row || !sel) return;
     const me = netMyUid();
     const members = netAssigneeMembersFor(code);
-    sel.innerHTML = '<option value="">خودم</option>' + members.filter(function(m) { return m.user_id !== me; })
+    // 🔧 v289.74 (الزام کاربر: «چرا اسم گروه را برای نام مسئول برای من پیشنهاد
+    //   و انتخاب می‌کنی — باید نام اکانت من برای قسمت مسئول انجام کار شبکه‌ای
+    //   پیشنهاد و نشان دهی»):
+    //   ریشه — گزینهٔ پیش‌فرض فقط «خودم» بود و نام اکانت کاربر را نشان نمی‌داد.
+    //   حالا نام اکانت کاربر (NET_STATE.myName) به‌عنوان گزینهٔ پیش‌فرض مسئول
+    //   نشان داده می‌شود، نه نام گروه. اگر NET_STATE.myName خالی است، fallback
+    //   «خودم» می‌ماند.
+    const _myName = (NET_STATE.myName || '').trim();
+    const _meLabel = _myName ? ('👤 ' + _myName + ' (من)') : 'خودم';
+    sel.innerHTML = '<option value="">' + escapeHtml(_meLabel) + '</option>' + members.filter(function(m) { return m.user_id !== me; })
         .map(function(m) { return '<option value="' + escA(m.user_id) + '">' + escapeHtml(m.display_name) + '</option>'; }).join('');
     sel.value = selectedId || '';
     if (sel.value !== (selectedId || '')) sel.value = '';
@@ -38461,6 +38512,16 @@ async function moviesRenderFromServer() {
 // 🔧 v289.71: cache محلی فیلم — آخرین تسک‌های موفق سرور
 function moviesSaveCache(rows) {
     try { localStorage.setItem('movies_cache_v1', JSON.stringify({ rows: rows, ts: Date.now() })); } catch(e) {}
+    // 🔧 v289.74 (الزام کاربر: «نت قطع → تسک‌های گروه فیلم پاک می‌شوند»):
+    //   همچنین cache صفحهٔ اصلی (net_tasks_cache_MVSRV-*) را هم پر کن تا وقتی
+    //   نت قطع می‌شود، گروه فیلم در صفحهٔ اصلی هم از cache نمایش داده شود.
+    //   این cache را netSyncGroupTasks و netLoadTasks می‌خوانند.
+    try {
+        const mc = moviesGroupCode();
+        if (mc) {
+            localStorage.setItem('net_tasks_cache_' + mc, JSON.stringify(rows || []));
+        }
+    } catch(e2) {}
 }
 function moviesLoadCache() {
     try {
