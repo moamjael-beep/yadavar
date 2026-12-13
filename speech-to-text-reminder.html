@@ -7386,6 +7386,17 @@ body.locked .header-actions button {
 </div>
 
 <!-- ════════════════════════════════════════════════════════════════════
+     🔧 v289.72: مودال «حذف همه تسک‌های گروه» (۴ تأیید) — حتی گروه‌های شبکه‌ای
+     ════════════════════════════════════════════════════════════════════ -->
+<div class="modal-overlay" id="clearAllTasksOverlay">
+    <div class="modal group-delete-modal">
+        <h2 id="clearAllTasksTitle">حذف همه تسک‌ها</h2>
+        <div class="group-delete-body" id="clearAllTasksBody"></div>
+        <div class="modal-buttons" id="clearAllTasksButtons"></div>
+    </div>
+</div>
+
+<!-- ════════════════════════════════════════════════════════════════════
      📋 مودال انتخاب فرمت گزارش (HTML / PDF / JSON)
      ════════════════════════════════════════════════════════════════════ -->
 <div class="modal-overlay" id="reportFormatOverlay" style="z-index: 12000;">
@@ -9607,6 +9618,16 @@ body.locked .header-actions button {
 //   قانون صفر: جریان WebRTC/سیگنالینگ دست نخورد؛ فقط نمایش، نوتیف و
 //      محل scrim تغییر کرد — پروب ۳۰/۳۰ + رگرسیون کامل سبز.
 // ════════════════════════════════════════════════════════════════════
+// 🔧 v289.72-2026-12-13 — سه رفع (الزام کاربر):
+//   ۱) «اگر قبلاً اضافه شده تکراری دوباره اضافه نشود»: UNIQUE INDEX روی
+//      (group_id, subgroup_id) در SQL + resolution=ignore-duplicates در
+//      edge-function-movies.ts و edge-function-ev-sync.ts.
+//   ۲) «کلیدهای حذف و ویرایش گروه فیلم در منوی شبکه حذف شود»: _isSysNet
+//      در netGroupsHtml — گروه‌های سیستمی شبکه‌ای فقط برچسب «سیستمی».
+//   ۳) «کلید حذف کلی همه تسک‌های گروه با ۴ تأیید در همه گروه‌ها حتی
+//      شبکه‌ای»: startClearAllTasksFlow + مودال clearAllTasksOverlay.
+//      گروه‌های سیستمی شبکه‌ای حالا منوی ☰ با فقط «🧹 حذف همه تسک‌ها».
+// ════════════════════════════════════════════════════════════════════
 // 🔧 v289.71-2026-12-12 — هفت رفع بر اساس بازخورد کاربر (v289.70):
 //   ۱) «چرا عکس و لینک‌ها را از منو فیلم حذف کردی؟ گفتم از متن تسک‌های
 //      گروه فقط حذف کن»: عکس/لینک به متن تسک برگشت. در صفحهٔ اصلی،
@@ -10774,7 +10795,7 @@ body.locked .header-actions button {
 //
 // 🔧 v289.5-2026-12-04 — proxy + nettab + backup + search (نسخهٔ قبلی).
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v289.71-2026-12-12-seven-fixes';
+const APP_VERSION = 'v289.72-2026-12-13-dedupe-netmenu-clearall';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -14773,6 +14794,141 @@ function finishGroupDelete() {
     _groupDeleteStep = 0;
 }
 
+// ════════════════════════════════════════════════════════════════════
+// 🔧 v289.72 (الزام کاربر: «یک کلید حذف کلی همه تسک‌های یک گروه با چهار بار
+//   پرسیدن در منوی همبرگری همه گروه‌ها حتی گروه‌های شبکه‌ای بگذار»):
+//   فلوی ۴ مرحله‌ای «حذف همه تسک‌های گروه» — خود گروه می‌ماند، فقط تسک‌ها.
+// ════════════════════════════════════════════════════════════════════
+let _clearAllTasksTargetId = null;
+let _clearAllTasksStep = 0;
+
+function startClearAllTasksFlow(groupId) {
+    const group = getGroupById(groupId);
+    if (!group || group.id === 'all') return;
+    _clearAllTasksTargetId = groupId;
+    _clearAllTasksStep = 1;
+    showClearAllTasksStep();
+    document.getElementById('clearAllTasksOverlay').classList.add('active');
+    navPush({ view: 'modal', type: 'clearAllTasks' });
+    trackModalOpen('clearAllTasks');
+}
+
+function showClearAllTasksStep() {
+    const group = getGroupById(_clearAllTasksTargetId);
+    if (!group) { cancelClearAllTasks(); return; }
+    const taskCount = getDB().filter(i => i.groupId === _clearAllTasksTargetId).length;
+    const titleEl = document.getElementById('clearAllTasksTitle');
+    const bodyEl = document.getElementById('clearAllTasksBody');
+    const btnsEl = document.getElementById('clearAllTasksButtons');
+
+    if (_clearAllTasksStep === 1) {
+        titleEl.textContent = 'حذف همه تسک‌ها';
+        bodyEl.innerHTML = `
+            <div class="gdb-step">مرحله ۱ از ۴</div>
+            <div>همهٔ تسک‌های گروه «<b>${escapeHtml(group.name)}</b>» حذف شوند؟</div>
+            ${taskCount > 0 ? `<div class="gdb-warning">${toPersianNumber(taskCount)} تسک پاک می‌شود. خود گروه می‌ماند.</div>` : '<div class="gdb-warning">این گروه تسکی ندارد.</div>'}
+        `;
+        btnsEl.className = 'modal-buttons';
+        btnsEl.innerHTML = `
+            <button class="btn btn-secondary" onclick="cancelClearAllTasks()">انصراف</button>
+            <button class="btn btn-danger" onclick="advanceClearAllTasksStep()">تأیید</button>
+        `;
+    } else if (_clearAllTasksStep === 2) {
+        titleEl.textContent = 'تأیید دوم';
+        bodyEl.innerHTML = `
+            <div class="gdb-step">مرحله ۲ از ۴</div>
+            <div>آیا مطمئن هستید؟</div>
+            <div class="gdb-warning">این عمل قابل بازگشت نیست — تسک‌ها برای همیشه حذف می‌شوند.</div>
+        `;
+        btnsEl.className = 'modal-buttons';
+        btnsEl.innerHTML = `
+            <button class="btn btn-secondary" onclick="cancelClearAllTasks()">انصراف</button>
+            <button class="btn btn-danger" onclick="advanceClearAllTasksStep()">بله، مطمئنم</button>
+        `;
+    } else if (_clearAllTasksStep === 3) {
+        titleEl.textContent = 'تأیید سوم';
+        bodyEl.innerHTML = `
+            <div class="gdb-step">مرحله ۳ از ۴</div>
+            <div>آیا <b>واقعاً</b> مطمئن هستید؟</div>
+            <div class="gdb-warning">${toPersianNumber(taskCount)} تسک برای همیشه پاک می‌شود.</div>
+        `;
+        btnsEl.className = 'modal-buttons';
+        btnsEl.innerHTML = `
+            <button class="btn btn-secondary" onclick="cancelClearAllTasks()">انصراف</button>
+            <button class="btn btn-danger" onclick="advanceClearAllTasksStep()">بله، ادامه ده</button>
+        `;
+    } else if (_clearAllTasksStep === 4) {
+        titleEl.textContent = 'تأیید نهایی';
+        bodyEl.innerHTML = `
+            <div class="gdb-step">مرحله ۴ از ۴ — آخرین فرصت</div>
+            <div>برای حذف قطعی، دکمهٔ زیر را بزنید.</div>
+            <div class="gdb-warning">گروه «<b>${escapeHtml(group.name)}</b>» می‌ماند ولی همهٔ ${toPersianNumber(taskCount)} تسک آن پاک می‌شود.</div>
+        `;
+        btnsEl.className = 'modal-buttons';
+        btnsEl.innerHTML = `
+            <button class="btn btn-secondary" onclick="cancelClearAllTasks()">انصراف</button>
+            <button class="btn btn-danger" onclick="executeClearAllTasks()">🗑 حذف قطعی همه تسک‌ها</button>
+        `;
+    }
+}
+
+function advanceClearAllTasksStep() {
+    _clearAllTasksStep++;
+    if (_clearAllTasksStep > 4) return;
+    showClearAllTasksStep();
+}
+
+function cancelClearAllTasks() {
+    closeModalByType('clearAllTasks');
+    navBack();
+    _clearAllTasksTargetId = null;
+    _clearAllTasksStep = 0;
+    try { validateCurrentViewAfterDataChange(); } catch(e) {}
+}
+
+async function executeClearAllTasks() {
+    const groupId = _clearAllTasksTargetId;
+    const group = getGroupById(groupId);
+    if (!group) { cancelClearAllTasks(); return; }
+    const db = getDB();
+    const tasks = db.filter(i => i.groupId === groupId);
+    if (!tasks.length) {
+        showToast('این گروه تسکی برای حذف ندارد');
+        cancelClearAllTasks();
+        return;
+    }
+    // 🔧 v289.72: اگر گروه شبکه‌ای است، تسک‌های سروری را هم از سرور حذف کن.
+    //   برای EVSRV/MVSRV، owner_id=ev-sync/movies-sync است.
+    let netDeleted = 0;
+    const nc = group.netCode;
+    const isNetGroup = nc && typeof nc === 'string' && (nc.indexOf('EVSRV-') === 0 || nc.indexOf('MVSRV-') === 0);
+    if (isNetGroup && NET_STATE.sb) {
+        const ownerIds = (nc.indexOf('EVSRV-') === 0) ? ['ev-sync'] : ['movies-sync'];
+        try {
+            // ابتدا عضویت گروه را پیدا کن تا group_id سرور را داشته باشیم
+            const myGroups = netMyGroups();
+            const ng = myGroups.find(g => g.code === nc);
+            if (ng && ng.id) {
+                const r = await NET_STATE.sb.from('net_tasks')
+                    .delete()
+                    .eq('group_id', ng.id)
+                    .in('owner_id', ownerIds);
+                if (!r.error) netDeleted = tasks.length;
+            }
+        } catch(e) {}
+    }
+    // حذف محلی همه تسک‌های این گروه
+    const newDb = db.filter(i => i.groupId !== groupId);
+    saveDB(newDb);
+    // بستن مودال
+    closeModalByType('clearAllTasks');
+    navBack();
+    _clearAllTasksTargetId = null;
+    _clearAllTasksStep = 0;
+    showToast('✅ ' + toPersianNumber(tasks.length) + ' تسک از گروه «' + (group.name || '') + '» حذف شد' + (netDeleted > 0 ? ' (از سرور هم)' : ''));
+    try { render(); } catch(e) {}
+}
+
 // Internal: delete a group record (without touching tasks — the caller
 // handles task relocation separately).
 function deleteGroupRecord(id) {
@@ -16352,6 +16508,8 @@ function closeModalByType(type) {
         'datetimePicker': 'datetimePickerOverlay',
         'groupPicker': 'groupPickerOverlay',
         'groupDeleteConfirm': 'groupDeleteConfirmOverlay',
+        // 🔧 v289.72: مودال «حذف همه تسک‌های گروه» (۴ تأیید)
+        'clearAllTasks': 'clearAllTasksOverlay',
         'contacts': 'contactsOverlay',
         'contactForm': 'contactFormOverlay',
         'contactSearch': 'contactSearchOverlay',
@@ -17449,8 +17607,26 @@ function renderTasksView(groupId) {
                     <span class="menu-icon">↩</span> بازگردانی ترتیب اصلی تسک‌ها
                 </button>
                 <div class="group-menu-divider"></div>
+                <button class="group-menu-item danger" onclick="closeGroupMenu(); startClearAllTasksFlow('${group.id}')">
+                    <span class="menu-icon">🧹</span> حذف همه تسک‌های این گروه
+                </button>
+                <div class="group-menu-divider"></div>
                 <button class="group-menu-item danger" onclick="closeGroupMenu(); startGroupDeleteFlow('${group.id}')">
                     <span class="menu-icon">🗑</span> حذف گروه
+                </button>
+            </div>
+        `;
+    } else if (!isDefaultGroup && _isSystemNetGroup) {
+        // 🔧 v289.72 (الزام کاربر: «یک کلید حذف کلی همه تسک‌های یک گروه با
+        //   چهار بار پرسیدن در منوی همبرگری همه گروه‌ها حتی گروه‌های شبکه‌ای
+        //   بگذار»): گروه‌های سیستمی شبکه‌ای (EVSRV/MVSRV) فقط آیتم «حذف همه
+        //   تسک‌های گروه» را دارند — نه تنظیمات، نه حذف گروه. خود گروه می‌ماند
+        //   (اجباری مثل رویدادها) ولی تسک‌هایش قابل پاک‌کردن هستند.
+        menuHtml = `<button class="group-menu-btn" title="منوی گروه" onclick="event.stopPropagation(); toggleGroupMenu('${group.id}', this)">☰</button>`;
+        dropdownHtml = `
+            <div class="group-menu-dropdown" id="group-menu-${group.id}">
+                <button class="group-menu-item danger" onclick="closeGroupMenu(); startClearAllTasksFlow('${group.id}')">
+                    <span class="menu-icon">🧹</span> حذف همه تسک‌های این گروه
                 </button>
             </div>
         `;
@@ -27378,15 +27554,23 @@ function netGroupsHtml() {
     if (!mine.length) h += '<div class="net-empty">هنوز گروهی ندارید — گروه بسازید یا با کد دعوت عضو شوید</div>';
     mine.forEach(function(m) {
         const active = g && g.code === m.code;
+        // 🔧 v289.72 (الزام کاربر: «هنوز کلیدهای حذف و ویرایش برای گروه فیلم
+        //   و سریال در گروه‌های منوی شبکه موجود است. حذف شود. این یک گروه
+        //   اجباری مثل رویدادها است»): گروه‌های سیستمی شبکه‌ای (EVSRV-/MVSRV-)
+        //   در پنل شبکه هم مثل رویدادها هیچ دکمه‌ای ندارند — نه ویرایش، نه حذف،
+        //   نه خروج. فقط لمس برای فعال‌کردن.
+        const _isSysNet = (typeof m.code === 'string') && (m.code.indexOf('EVSRV-') === 0 || m.code === 'EVSRV' || m.code.indexOf('MVSRV-') === 0 || m.code === 'MVSRV');
         // K1 (BA-249): کلید «✅ فعال» کاملاً برداشته شد — لمس خودِ ردیف گروه
         // آن را فعال می‌کند و به بالای لیست می‌آورد (netTouchGroup).
         h += '<div class="net-member-row" style="cursor:pointer;" onclick="netTouchGroup(\'' + escA(m.code) + '\')">'
             + '<span class="net-member-name">' + escapeHtml(m.name) + (m.isOwner ? ' <span class="net-chip owner">سازنده</span>' : '') + (active ? ' <span class="net-online">فعال</span>' : '') + ((NET_STATE.unreadByGroup[m.code] || 0) > 0 ? ' <span class="net-unread">' + toPersianNumber(NET_STATE.unreadByGroup[m.code]) + '</span>' : '') + '</span>'
             + '<span class="net-badge">' + escapeHtml(m.code) + '</span>'
-            + (m.isOwner
-                ? '<button class="net-btn small secondary" onclick="event.stopPropagation(); netEditGroupName(\'' + escA(m.code) + '\')">✏️ ویرایش</button>'
-                    + '<button class="net-btn small danger" onclick="event.stopPropagation(); netDeleteGroup(\'' + escA(m.code) + '\')">🗑 حذف گروه</button>'
-                : '<button class="net-btn small secondary" onclick="event.stopPropagation(); netLeaveMyGroup(\'' + escA(m.code) + '\')">🚪 خروج</button>')
+            + (_isSysNet
+                ? '<span class="net-chip" style="background:#e3f2fd;color:#1976D2;font-size:10px;">سیستمی</span>'
+                : (m.isOwner
+                    ? '<button class="net-btn small secondary" onclick="event.stopPropagation(); netEditGroupName(\'' + escA(m.code) + '\')">✏️ ویرایش</button>'
+                        + '<button class="net-btn small danger" onclick="event.stopPropagation(); netDeleteGroup(\'' + escA(m.code) + '\')">🗑 حذف گروه</button>'
+                    : '<button class="net-btn small secondary" onclick="event.stopPropagation(); netLeaveMyGroup(\'' + escA(m.code) + '\')">🚪 خروج</button>'))
             + '</div>';
     });
     h += '</div>';
