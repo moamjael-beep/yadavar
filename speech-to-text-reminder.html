@@ -9618,6 +9618,15 @@ body.locked .header-actions button {
 //   قانون صفر: جریان WebRTC/سیگنالینگ دست نخورد؛ فقط نمایش، نوتیف و
 //      محل scrim تغییر کرد — پروب ۳۰/۳۰ + رگرسیون کامل سبز.
 // ════════════════════════════════════════════════════════════════════
+// 🔧 v289.73-2026-12-13 — سه رفع بحرانی (الزام کاربر):
+//   ۱) «حذف کل تسک‌ها عمل نمی‌کند»: tombstone (deleted=true) روی سرور + pendDel
+//      برای هر تسک. حتی آفلاین، sync بعدی از سرور هم حذف می‌کند.
+//   ۲) «آفلاین شدن گروه فیلم خالی می‌شود»: netSyncGroupTasks برای EVSRV/MVSRV
+//      اگر serverTasks خالی است، cache محلی را بازسازی کن و orphan deletion نکن.
+//      netLoadTasksAll هم برای گروه‌های سیستمی، rows.length===0 را قطعی تلقی کن.
+//   ۳) «زیرگروه پاک شد و تسک‌ها به روت منتقل شدند»: backup گلوبال زیرگروه‌ها
+//      (netSaveSubgroupsBackup) + بازیابی در netEnsureGroupInMain.
+// ════════════════════════════════════════════════════════════════════
 // 🔧 v289.72-2026-12-13 — سه رفع (الزام کاربر):
 //   ۱) «اگر قبلاً اضافه شده تکراری دوباره اضافه نشود»: UNIQUE INDEX روی
 //      (group_id, subgroup_id) در SQL + resolution=ignore-duplicates در
@@ -10795,7 +10804,7 @@ body.locked .header-actions button {
 //
 // 🔧 v289.5-2026-12-04 — proxy + nettab + backup + search (نسخهٔ قبلی).
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v289.72-2026-12-13-dedupe-netmenu-clearall';
+const APP_VERSION = 'v289.73-2026-12-13-clearall-offline-subgroups';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -12639,6 +12648,24 @@ function getGroups() {
 function setGroups(groups) {
     try { localStorage.setItem(GROUPS_KEY, JSON.stringify(groups)); }
     catch(e) { console.error('Groups write error', e); }
+    // 🔧 v289.73: backup زیرگروه‌های گروه‌های شبکه‌ای را به‌روز کن — تا اگر
+    //   گروهی پاک شد و بازسازی شد، زیرگروه‌هایش گم نشوند.
+    try {
+        if (Array.isArray(groups)) {
+            groups.forEach(function(g) {
+                if (g && g.netCode && Array.isArray(g.subgroups) && g.subgroups.length) {
+                    const nc = g.netCode;
+                    if (typeof nc === 'string' && (nc.indexOf('EVSRV-') === 0 || nc === 'EVSRV' || nc.indexOf('MVSRV-') === 0 || nc === 'MVSRV')) {
+                        // فقط گروه‌های سیستمی شبکه‌ای backup شوند (گروه‌های دستی هم backup
+                        // می‌شوند چون ممکن است در قطعی پاک شوند)
+                        if (typeof netSaveSubgroupsBackup === 'function') {
+                            try { netSaveSubgroupsBackup(nc, g.subgroups); } catch(e2) {}
+                        }
+                    }
+                }
+            });
+        }
+    } catch(e3) {}
 }
 
 function addGroup(name, color) {
@@ -14891,42 +14918,79 @@ async function executeClearAllTasks() {
     const group = getGroupById(groupId);
     if (!group) { cancelClearAllTasks(); return; }
     const db = getDB();
-    const tasks = db.filter(i => i.groupId === groupId);
+    // 🔧 v289.73: تسک‌های این گروه را پیدا کن — هم با groupId مستقیم، هم با
+    //   netCode (تسک‌های شبکه‌ای groupId='net_'+code دارند ولی بعضی قدیمی‌ها
+    //   ممکن است groupId متفاوت داشته باشند). مهم همهٔ تسک‌های این گروه است.
+    const nc = group.netCode;
+    const isNetGroup = nc && typeof nc === 'string' && (nc.indexOf('EVSRV-') === 0 || nc.indexOf('MVSRV-') === 0 || nc === 'EVSRV' || nc === 'MVSRV');
+    const tasks = db.filter(function(i) {
+        if (i.groupId === groupId) return true;
+        if (isNetGroup && i.netCode === nc) return true;
+        return false;
+    });
     if (!tasks.length) {
         showToast('این گروه تسکی برای حذف ندارد');
         cancelClearAllTasks();
         return;
     }
-    // 🔧 v289.72: اگر گروه شبکه‌ای است، تسک‌های سروری را هم از سرور حذف کن.
-    //   برای EVSRV/MVSRV، owner_id=ev-sync/movies-sync است.
+    // 🔧 v289.73 (الزام کاربر: «کلید حذف کل تسک‌ها تا مرحله آخر می‌رود ولی عمل
+    //   نمی‌کند مخصوصاً در گروه فیلم و سریال»):
+    //   ریشه — قبلا فقط saveDB(newDb) می‌زدیم. تسک‌ها محلی پاک می‌شدند ولی:
+    //   ① tombstone روی سرور زده نمی‌شد → sync بعدی (هر ۱۲ ثانیه) دوباره همه
+    //      را از سرور می‌خواند و اضافه می‌کرد.
+    //   ② صف pendDel اضافه نمی‌شد → netSyncGroupTasks آن‌ها را «زنده» می‌دید.
+    //   رفع: برای هر تسک شبکه‌ای، ① deleted=true روی سرور (tombstone) ② pendDel
+    //   اضافه کن تا sync بعدی آن‌ها را «زنده» نبیند و از سرور هم حذف شوند.
     let netDeleted = 0;
-    const nc = group.netCode;
-    const isNetGroup = nc && typeof nc === 'string' && (nc.indexOf('EVSRV-') === 0 || nc.indexOf('MVSRV-') === 0);
+    let netDeleteFailed = 0;
     if (isNetGroup && NET_STATE.sb) {
-        const ownerIds = (nc.indexOf('EVSRV-') === 0) ? ['ev-sync'] : ['movies-sync'];
+        const ownerIds = (nc.indexOf('EVSRV-') === 0 || nc === 'EVSRV') ? ['ev-sync'] : ['movies-sync'];
         try {
-            // ابتدا عضویت گروه را پیدا کن تا group_id سرور را داشته باشیم
             const myGroups = netMyGroups();
-            const ng = myGroups.find(g => g.code === nc);
+            const ng = myGroups.find(function(g) { return g.code === nc; });
             if (ng && ng.id) {
+                // حذف دسته‌ای با tombstone (deleted=true) — نه DELETE فیزیکی، تا
+                // sync بعدی آن‌ها را «زنده» نبیند و از همه دستگاه‌ها هم پاک شوند.
                 const r = await NET_STATE.sb.from('net_tasks')
-                    .delete()
+                    .update({ deleted: true, updated_at: new Date().toISOString() })
                     .eq('group_id', ng.id)
-                    .in('owner_id', ownerIds);
+                    .in('owner_id', ownerIds)
+                    .eq('deleted', false);
                 if (!r.error) netDeleted = tasks.length;
+                else netDeleteFailed = 1;
+            } else {
+                netDeleteFailed = 1;
             }
-        } catch(e) {}
+        } catch(e) { netDeleteFailed = 1; }
+        // ② برای هر تسک محلی، pendDel اضافه کن — حتی اگر سرور در دسترس نبود
+        //   (آفلاین)، sync بعدی وقتی اینترنت برگشت، آن‌ها را از سرور هم حذف می‌کند.
+        tasks.forEach(function(t) {
+            if (t.netId) {
+                try { netPendAdd({ kind: 'del', netId: t.netId, code: nc }); } catch(e) {}
+            }
+        });
     }
     // حذف محلی همه تسک‌های این گروه
-    const newDb = db.filter(i => i.groupId !== groupId);
+    const newDb = db.filter(function(i) {
+        if (i.groupId === groupId) return false;
+        if (isNetGroup && i.netCode === nc) return false;
+        return true;
+    });
     saveDB(newDb);
     // بستن مودال
     closeModalByType('clearAllTasks');
     navBack();
     _clearAllTasksTargetId = null;
     _clearAllTasksStep = 0;
-    showToast('✅ ' + toPersianNumber(tasks.length) + ' تسک از گروه «' + (group.name || '') + '» حذف شد' + (netDeleted > 0 ? ' (از سرور هم)' : ''));
+    let msg = '✅ ' + toPersianNumber(tasks.length) + ' تسک از گروه «' + (group.name || '') + '» حذف شد';
+    if (isNetGroup) {
+        if (netDeleted > 0) msg += ' (از سرور هم — روی همه دستگاه‌ها)';
+        else if (netDeleteFailed) msg += ' (محلی — به‌محض وصل شدن اینترنت از سرور هم حذف می‌شود)';
+    }
+    showToast(msg);
     try { render(); } catch(e) {}
+    // 🔧 v289.73: sync فوری تا UI بلافاصله تمیز شود
+    if (isNetGroup && NET_STATE.sb) { try { netLoadTasksAll(); } catch(e) {} }
 }
 
 // Internal: delete a group record (without touching tasks — the caller
@@ -28126,10 +28190,70 @@ function netEnsureGroupInMain(g, isOwner) {
         netGroupsSave(list);
         const groups = JSON.parse(localStorage.getItem(GROUPS_KEY) || '[]');
         const mg = groups.find(function(x) { return x.netCode === g.code; });
-        if (!mg) groups.push({ id: 'net_' + g.code, name: g.name, color: '#00897B', headerIcon: '🛰️', netCode: g.code, showInAll: true });
-        else mg.name = g.name;
+        if (!mg) {
+            // 🔧 v289.73 (الزام کاربر: «IP Company که حذف شده بود برگشت ولی زیرگروه
+            //   آن پاک شده و تسک‌هایش به روت آن منتقل شدند»):
+            //   ریشه — وقتی گروهی (به هر دلیلی: قطعی، broadcast، حذف دستی اشتباه)
+            //   پاک می‌شد و بعد بازسازی می‌شد، زیرگروه‌هایش گم می‌شدند چون
+            //   netEnsureGroupInMain یک گروه جدید با subgroups:[] می‌ساخت.
+            //   رفع: قبل از ساختن گروه جدید، backup گلوبال زیرگروه‌ها را چک کن.
+            //   اگر این گروه قبلاً زیرگروه داشته، آن‌ها را بازیابی کن. همچنین
+            //   تسک‌های این گروه که subgroupId داشتند، حالا دوباره زیرگروهشان را
+            //   پیدا می‌کنند (نه اینکه به روت منتقل شوند).
+            const _gid = 'net_' + g.code;
+            const _backupSubgroups = netLoadSubgroupsBackup(g.code);
+            const _newGroup = { id: _gid, name: g.name, color: '#00897B', headerIcon: '🛰️', netCode: g.code, showInAll: true, subgroups: _backupSubgroups || [] };
+            groups.push(_newGroup);
+        } else {
+            mg.name = g.name;
+            // 🔧 v289.73: مطمئن شو subgroups وجود دارد (migration قدیمی)
+            if (!Array.isArray(mg.subgroups)) mg.subgroups = [];
+            // اگر زیرگروه‌های backup هست و گروه خالی است، بازیابی کن
+            if ((!mg.subgroups || mg.subgroups.length === 0)) {
+                const _backupSubgroups = netLoadSubgroupsBackup(g.code);
+                if (_backupSubgroups && _backupSubgroups.length) mg.subgroups = _backupSubgroups;
+            }
+        }
         localStorage.setItem(GROUPS_KEY, JSON.stringify(groups));
         if (typeof currentView !== 'undefined' && currentView === 'groups') { try { renderGroupsView(); } catch(e) {} }
+    } catch(e) {}
+}
+
+// 🔧 v289.73: backup گلوبال زیرگروه‌های هر گروه شبکه‌ای — تا اگر گروه پاک شد
+//   و بازسازی شد، زیرگروه‌هایش گم نشوند.
+function netSaveSubgroupsBackup(code, subgroups) {
+    if (!code || !Array.isArray(subgroups)) return;
+    try {
+        const key = 'net_subgroups_backup';
+        const all = JSON.parse(localStorage.getItem(key) || '{}');
+        all[code] = { subgroups: subgroups, ts: Date.now() };
+        // فقط ۵۰ گروه آخر را نگه دار (جلوگیری از پر شدن localStorage)
+        const codes = Object.keys(all);
+        if (codes.length > 50) {
+            codes.sort(function(a, b) { return (all[a].ts || 0) - (all[b].ts || 0); });
+            for (let i = 0; i < codes.length - 50; i++) delete all[codes[i]];
+        }
+        localStorage.setItem(key, JSON.stringify(all));
+    } catch(e) {}
+}
+function netLoadSubgroupsBackup(code) {
+    if (!code) return null;
+    try {
+        const all = JSON.parse(localStorage.getItem('net_subgroups_backup') || '{}');
+        const entry = all[code];
+        if (entry && Array.isArray(entry.subgroups) && entry.subgroups.length) return entry.subgroups;
+    } catch(e) {}
+    return null;
+}
+// 🔧 v289.73: قبل از پاک کردن گروه، زیرگروه‌هایش را backup کن
+function netBackupSubgroupsBeforeRemove(code) {
+    if (!code) return;
+    try {
+        const groups = JSON.parse(localStorage.getItem(GROUPS_KEY) || '[]');
+        const mg = groups.find(function(x) { return x.netCode === code; });
+        if (mg && Array.isArray(mg.subgroups) && mg.subgroups.length) {
+            netSaveSubgroupsBackup(code, mg.subgroups);
+        }
     } catch(e) {}
 }
 // 🔧 v289.31: پاک‌سازی نام گروه‌های EVSRV موجود که ممکن است اعداد/uid داشته باشند.
@@ -28321,6 +28445,55 @@ function netSyncGroupTasks(g, tasks) {
         const cacheKey = 'net_tasks_cache_' + g.code;
         const serverTasks = (tasks || []);
         const hasLocalTasks = items.some(function(x) { return x.netCode === g.code; });
+        // 🔧 v289.73 (الزام کاربر: «هنوز به محض اینکه نت گوشی قطع می‌شود گروه
+        //   فیلم و سریال خالی و بدون تسک می‌شود. چرا احمق نمی‌تونی مثل گروه
+        //   رویدادهاش کنی — نت قطع میشه رویدادهای ورزشی که قبلاً پیدا شده
+        //   کامل می‌ماند در گروه رویدادها و تا نت وصل نشود دنبال آپدیت آن‌ها
+        //   نیست»):
+        //   ریشه — وقتی اینترنت قطع است، supabase-js گاهی error:null, data:[]
+        //   برمی‌گرداند (نه error). در این حالت خط 28527 در netLoadTasksAll فقط
+        //   اگر hasLocalForGroup باشد skip می‌کند. ولی اگر cache محلی پاک شده
+        //   (مثلاً بعد از reload صفحه)، hasLocalForGroup=false و
+        //   netSyncGroupTasks(g, []) صدا زده می‌شود → orphan deletion همهٔ
+        //   تسک‌های محلی را پاک می‌کند.
+        //   راه‌حل: برای گروه‌های سیستمی (EVSRV/MVSRV)، اگر serverTasks خالی
+        //   است، حتی اگر hasLocalTasks=false هم هست، cache محلی را بازسازی کن
+        //   (از net_tasks_cache_* بخوان و به تسک محلی تبدیل کن) و orphan
+        //   deletion نکن. این گروه‌ها همیشه سروری‌اند — خالی بودن سرور به‌معنای
+        //   قطعی است، نه حذف واقعی. مثل رویدادها.
+        const _isSysNetGroup = (typeof g.code === 'string') && (g.code.indexOf('EVSRV-') === 0 || g.code === 'EVSRV' || g.code.indexOf('MVSRV-') === 0 || g.code === 'MVSRV');
+        if (serverTasks.length === 0 && _isSysNetGroup && !ghEnabled()) {
+            // قطعی موقت برای گروه سیستمی — cache محلی را بازسازی کن اگر خالی است
+            if (!hasLocalTasks) {
+                try {
+                    const cached = JSON.parse(localStorage.getItem(cacheKey) || '[]');
+                    if (Array.isArray(cached) && cached.length) {
+                        // cache را به تسک‌های محلی تبدیل کن تا در آفلاین نمایش داده شوند
+                        const gid = 'net_' + g.code;
+                        cached.forEach(function(t) {
+                            if (t.deleted) return;
+                            const _ad = netMirror12hPast(t);
+                            items.push({
+                                id: 'nt_' + t.id, netId: t.id, netCode: g.code, groupId: gid,
+                                text: t.title, deadline: t.deadline || null,
+                                done: (!!t.done || _ad),
+                                completedAt: (t.done || _ad) ? (t.completed_at || t.created_at || new Date().toISOString()) : null,
+                                cancelled: !!t.cancelled, suspended: !!t.suspended, urgent: !!t.urgent, pinned: !!t.pinned,
+                                repeat: netParseRepeat(t.repeat),
+                                subgroupId: t.subgroup_id || null,
+                                netOwner: t.owner_name || '', netOwnerId: t.owner_id || '',
+                                netAssignee: t.assignee_name || '', netAssigneeId: t.assignee_id || '',
+                                createdAt: t.created_at || new Date().toISOString()
+                            });
+                        });
+                        localStorage.setItem(DB_KEY, JSON.stringify(items));
+                        if (typeof currentView !== 'undefined' && (currentView === 'tasks' || currentView === 'groups')) { try { render(); } catch(e) {} }
+                    }
+                } catch(e3) {}
+            }
+            // قطعی موقت — orphan deletion نکن، فقط برگرد
+            return;
+        }
         // 🔧 v289.69: اگر tasks خالی است ولی تسک محلی داریم → قطعی موقت، پاک نکن
         if (serverTasks.length === 0 && hasLocalTasks && !ghEnabled()) {
             // این قطعی موقت است — cache را دست‌نزن، رندر را به‌روز نکن، فقط برگرد
@@ -28524,7 +28697,12 @@ async function netLoadTasksAll() {
             const hasLocalForGroup = (function() {
                 try { const it = JSON.parse(localStorage.getItem(DB_KEY) || '[]'); return it.some(function(x) { return x.netCode === gm.code; }); } catch(e4) { return false; }
             })();
-            if (rows.length === 0 && hasLocalForGroup) continue;   // قطعی موقت — پاک نکن
+            // 🔧 v289.73: برای گروه‌های سیستمی (EVSRV/MVSRV)، خالی بودن سرور
+            //   همیشه به‌معنای قطعی است (این گروه‌ها همیشه تسک دارند). حتی اگر
+            //   hasLocalForGroup=false، netSyncGroupTasks(g, []) صدا نزن چون
+            //   آنجا orphan deletion می‌کند. cache محلی را نگه دار.
+            const _isSysNet = (typeof gm.code === 'string') && (gm.code.indexOf('EVSRV-') === 0 || gm.code === 'EVSRV' || gm.code.indexOf('MVSRV-') === 0 || gm.code === 'MVSRV');
+            if (rows.length === 0 && (hasLocalForGroup || _isSysNet)) continue;   // قطعی موقت — پاک نکن
             netSyncGroupTasks(g, rows);
         } catch(e) {}
     }
@@ -28712,6 +28890,11 @@ function netRemoveGroupEverywhere(code, name, msg) {
     }
     window._forceEvsrvDelete = false;   // پرچم یک‌بارمصرف
     try {
+        // 🔧 v289.73: قبل از پاک کردن گروه، زیرگروه‌هایش را backup کن تا اگر
+        //   گروه بعداً بازسازی شد (مثلاً از سرور برگشت)، زیرگروه‌ها گم نشوند.
+        if (typeof netBackupSubgroupsBeforeRemove === 'function') {
+            try { netBackupSubgroupsBeforeRemove(code); } catch(e9) {}
+        }
         netGroupsSave(netMyGroups().filter(function(x) { return x.code !== code; }));
         localStorage.setItem(GROUPS_KEY, JSON.stringify(JSON.parse(localStorage.getItem(GROUPS_KEY) || '[]').filter(function(x) { return x.netCode !== code; })));
         localStorage.setItem(DB_KEY, JSON.stringify(JSON.parse(localStorage.getItem(DB_KEY) || '[]').filter(function(x) { return x.netCode !== code; })));
