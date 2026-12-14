@@ -6818,7 +6818,7 @@ body.locked .header-actions button {
         </div>
         <div style="display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap;">
             <button class="btn btn-primary" style="padding:6px 12px;font-size:12px;" onclick="moviesSyncNow()">🔄 آپدیت الآن</button>
-            <button class="btn btn-secondary" style="padding:6px 12px;font-size:12px;" onclick="moviesToggleFilter()">🎭 فقط فیلم</button>
+            <button id="mvFilterBtn" class="btn btn-secondary" style="padding:6px 12px;font-size:12px;" onclick="moviesToggleFilter()">🎭 همه</button>
             <span id="moviesStatus" style="font-size:11px;color:#666;align-self:center;flex:1;">—</span>
         </div>
         <div id="moviesBody" style="font-size:13px;line-height:1.6;max-height:60vh;overflow-y:auto;"></div>
@@ -9618,6 +9618,30 @@ body.locked .header-actions button {
 //   قانون صفر: جریان WebRTC/سیگنالینگ دست نخورد؛ فقط نمایش، نوتیف و
 //      محل scrim تغییر کرد — پروب ۳۰/۳۰ + رگرسیون کامل سبز.
 // ════════════════════════════════════════════════════════════════════
+// 🔧 v289.81-2026-12-14 — فیلتر آمریکا/انگلیسی + نام انگلیسی کنار فارسی:
+//   ① /discover/movie و /discover/tv با with_origin_country=US و
+//   with_original_language=en (به‌جای /trending که origin_country خالی برمی‌گرداند).
+//   ② خط اول تسک: «عنوان فارسی (عنوان انگلیسی)».
+//   ③ سررسید: فیلم = ۹۰ روز بعد از اکران (پنجرهٔ VOD/digital)؛ سریال = همان روز پخش.
+// ════════════════════════════════════════════════════════════════════
+// 🔧 v289.80-2026-12-13 — رفع پرشِ آفلاین فیلم (الزام کاربر):
+//   «تا نت قطع میشه در کسری از ثانیه گروه خالی و تا نت وصل میشود در کسری
+//   از ثانیه گروه پر میشود». ریشه: netLoadTasks در آفلاین فقط اگر cache بود
+//   کاری می‌کرد. حالا در هر سه شاخه آفلاین (!sb, r.error, catch):
+//   ① cache هست → بازسازی از cache. ② cache نیست ولی گروه سیستمی + آیتم محلی
+//   در DB_KEY هست → حفظ + self-heal cache + رندر. ③ حتماً render() بزن.
+//   هرگز آیتم محلیِ گروه سیستمی را پاک نکن.
+// ════════════════════════════════════════════════════════════════════
+// 🔧 v289.76-2026-12-13 — سه رفع اساسی (الزام کاربر):
+//   ۱) آفلاین فیلم/رویدادها: orphan-deletion فقط با tombstone صریح (نه غیبت)؛
+//      cache-rebuild قبل از !sb guard؛ openGroupView حالا netLoadTasks صدا می‌زند؛
+//      cache از آیتم‌های محلی self-heal می‌شود.
+//   ۲) تاریخ فیلم → release_date (فیلم: +۹۰ روز برای نسخه باکیفیت، سریال: همان روز).
+//   ۳) netLoadMembers + netRenderMembersList + netAssigneeMembersFor: نام نمایشی
+//      خودِ من از NET_STATE.myName (نه نام گروه). self-heal با net_join.
+//   • SQL: net_create_group پارامتر p_creator_name گرفت؛ net_join display_name را
+//     refresh می‌کند. در Supabase dashboard اجرا کن.
+// ════════════════════════════════════════════════════════════════════
 // 🔧 v289.75-2026-12-13 — فیلم/سریال دقیقاً مثل رویدادها (الزام کاربر):
 //   ۱) netRebuildLocalFromCache: تابع کمکی مشترک — از cache محلی، آیتم‌های محلی
 //      می‌سازد. هم netLoadTasks و هم netSyncGroupTasks از آن استفاده می‌کنند.
@@ -10820,7 +10844,7 @@ body.locked .header-actions button {
 //
 // 🔧 v289.5-2026-12-04 — proxy + nettab + backup + search (نسخهٔ قبلی).
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v289.75-2026-12-13-movies-like-events';
+const APP_VERSION = 'v289.87-2026-12-14-allorigins-proxy-fallback-sync-now';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -16459,6 +16483,21 @@ function openGroupView(groupId) {
     fullRender();
     // 🔧 اسکرول به بالای صفحه تا هدر داخلی گروه کاملاً مشخص و زیر هدر اصلی قرار گیرد
     window.scrollTo({ top: 0, behavior: 'auto' });
+    // 🔧 v289.76 (الزام کاربر: «بازهم گروه خالی می‌شود تا اتصال به سرور را
+    //   برنامه از دست می‌دهد»): ریشه — این تابع netLoadTasks را صدا نمی‌زد،
+    //   پس وقتی کاربر وارد گروه فیلم/رویداد می‌شد، اگر cache محلی هم بود،
+    //   بازسازی آفلاین اجرا نمی‌شد. حالا برای گروه‌های شبکه‌ای، netLoadTasks
+    //   را صدا می‌زنیم (هم online sync، هم offline cache-rebuild را پوشش می‌دهد).
+    try {
+        const g = getGroupById(groupId);
+        if (g && g.netCode && typeof netLoadTasks === 'function') {
+            // گروه فعال را تنظیم کن تا netLoadTasks کد درست را بردارد
+            if (typeof netSetActiveGroup === 'function') {
+                netSetActiveGroup({ id: g.id, code: g.netCode, name: g.name });
+            }
+            netLoadTasks();
+        }
+    } catch(e) {}
 }
 
 // 🔧 O (v262): باز کردن صفحهٔ داخلی زیرگروه — دقیقاً مثل openGroupView.
@@ -23265,7 +23304,7 @@ const NET_DEFAULTS = {
     url: 'https://uuedqototmxgzoltwdxc.supabase.co',
     key: 'sb_publishable_SrK_j002xlTRy58VAl3v3Q_XEB0aAsi'
 };
-const NET_SQL_HELP = '-- ════════════════════════════════════════════════════════════════════\n-- یادآور صوتی — امن‌سازی سرور v286.0 (RLS اعضا-فقط + ورود بی‌صدا)\n-- ════════════════════════════════════════════════════════════════════\n-- ▶ این فایل هم «مهاجرتِ» سرور فعلی است و هم «بازیابیِ» کامل بعد از ریست\n--   (idempotent — اجرای چندباره بی‌خطاست).\n--\n-- ▶ پیش‌نیاز در داشبورد (دو کلید، هر دو لازم است):\n--   ۱) Authentication → Sign In / Up → Anonymous sign-ins = ON\n--      (ورود بی‌صدا؛ هر دستگاه بدون ایمیل/رمز یک هویت واقعی می‌گیرد)\n--   ۲) Realtime → Settings → Private channels = ON (اگر در پروژه هست)\n--      (کانال‌های گفتگو فقط برای اعضای همان گروه باز می‌شوند)\n--\n-- ▶ بعد از اجرا، نسخهٔ جدید برنامه (v286.0) را روی همهٔ گوشی‌ها ببرید؛\n--   نسخه‌های قدیمی بعد از این اسکریپت دیگر به داده نمی‌رسند (طبیعی است).\n--\n-- ▶ مدل امنیتی از این پس:\n--   • هر دستگاه با ورود بی‌صدا یک هویت سروری (auth.uid) می‌گیرد و یک‌بار\n--     عضویت‌های قدیمی‌اش با RPC «net_bind» به همان هویت گره می‌خورد.\n--   • گروه‌ها/اعضا/پیام‌ها/تسک‌ها/رویدادها فقط برای اعضای همان گروه دیده\n--     می‌شوند؛ چت شخصی (کانال net-sig) فقط برای اعضای مشترکِ گروه باز است.\n--   • باکت net-chat خصوصی می‌شود؛ پیوست‌ها فقط با URL امضاشدهٔ کوتاه‌عمر\n--     (۷ روز) برای اعضای هم‌گروه باز می‌شوند — لینک‌های عمومی قدیمی می‌میرند.\n--   • تابع ev-sync با service_role کار می‌کند و از این قوانین مستثناست.\n-- ════════════════════════════════════════════════════════════════════\n\ncreate extension if not exists pgcrypto;\n\n-- ─── ۱) جدول‌ها (برای بازیابی از صفر؛ روی دیتابیس موجود بی‌اثر) ─────\ncreate table if not exists net_groups (\n  id uuid primary key default gen_random_uuid(),\n  code text unique not null,\n  name text not null,\n  created_by text not null,\n  created_at timestamptz default now()\n);\ninsert into net_groups (code, name, created_by) values (\'EVSRV\', \'رویدادها\', \'system\') on conflict (code) do nothing;\n\ncreate table if not exists net_members (\n  group_id uuid references net_groups(id) on delete cascade,\n  user_id text not null,\n  display_name text not null,\n  joined_at timestamptz default now(),\n  primary key (group_id, user_id)\n);\n\ncreate table if not exists net_tasks (\n  id uuid primary key default gen_random_uuid(),\n  group_id uuid references net_groups(id) on delete cascade,\n  title text not null,\n  deadline text,\n  owner_id text not null,\n  owner_name text not null,\n  assignee_id text,\n  assignee_name text,\n  done boolean not null default false,\n  completed_at timestamptz,\n  cancelled boolean default false,\n  suspended boolean default false,\n  urgent boolean default false,\n  pinned boolean default false,\n  repeat text,\n  deleted boolean default false,\n  subgroup_id text,\n  subgroup_name text,\n  created_at timestamptz default now(),\n  updated_at timestamptz default now()\n);\n\ncreate table if not exists net_messages (\n  id uuid primary key default gen_random_uuid(),\n  group_id uuid references net_groups(id) on delete cascade,\n  sender_id text not null,\n  sender_name text not null,\n  text text not null,\n  created_at timestamptz default now()\n);\n\ncreate table if not exists net_msg_hides (\n  msg_id uuid references net_messages(id) on delete cascade,\n  user_id text not null,\n  hidden_at timestamptz default now(),\n  primary key (msg_id, user_id)\n);\n\ncreate table if not exists net_events (\n  id uuid primary key default gen_random_uuid(),\n  ev_key text unique not null,\n  group_code text not null default \'EVSRV\',\n  title text not null,\n  sub text,\n  src text not null,\n  ev_date date,\n  ev_time text,\n  date_j text,\n  starts_at timestamptz,\n  created_at timestamptz default now()\n);\n\n-- ─── ۲) ستون‌های تاریخی ──────────────────────────────────────────────\nalter table net_tasks alter column deadline type text;\nalter table net_events add column if not exists query text;\nalter table net_messages add column if not exists img text;\nalter table net_messages add column if not exists kind text default \'text\';\nalter table net_messages add column if not exists url text;\nalter table net_messages add column if not exists fname text;\nalter table net_messages add column if not exists fsize bigint;\nalter table net_messages add column if not exists dur int;\nalter table net_messages add column if not exists edited_at timestamptz;\nalter table net_messages add column if not exists deleted boolean default false;\nalter table net_tasks add column if not exists completed_at timestamptz;\nalter table net_tasks add column if not exists cancelled boolean default false;\nalter table net_tasks add column if not exists suspended boolean default false;\nalter table net_tasks add column if not exists urgent boolean default false;\nalter table net_tasks add column if not exists pinned boolean default false;\nalter table net_tasks add column if not exists repeat text;\nalter table net_tasks add column if not exists deleted boolean default false;\nalter table net_tasks add column if not exists subgroup_id text;\nalter table net_tasks add column if not exists subgroup_name text;\n\n-- 🔧 v286: گره زدن عضویت به هویت سروری دستگاه\nalter table net_members add column if not exists auth_id uuid;\ncreate index if not exists net_members_auth_idx on net_members (auth_id);\n\n-- ─── ۳) RPCهای امن (security definer — چون عضوِ نه‌شده حق دیدن گروه را\n--     ندارد، جوین باید سمت سرور با کد دعوت انجام شود) ─────────────────\ncreate or replace function public.net_bind(p_local_uid text)\nreturns integer language plpgsql security definer set search_path = public as $$\ndeclare n int;\nbegin\n  if auth.uid() is null then raise exception \'AUTH_REQUIRED\'; end if;\n  update net_members set auth_id = auth.uid()\n   where user_id = p_local_uid and auth_id is null;\n  get diagnostics n = row_count;\n  return n;\nend $$;\n\ncreate or replace function public.net_join(p_code text, p_local_uid text, p_name text)\nreturns json language plpgsql security definer set search_path = public as $$\ndeclare g record; already boolean;\nbegin\n  if auth.uid() is null then raise exception \'AUTH_REQUIRED\'; end if;\n  select * into g from net_groups where code = upper(btrim(coalesce(p_code, \'\'))) limit 1;\n  if not found then return json_build_object(\'ok\', false, \'error\', \'NOT_FOUND\'); end if;\n  select count(*) > 0 into already from net_members\n   where group_id = g.id and user_id = p_local_uid;\n  if already then\n    update net_members set auth_id = coalesce(auth_id, auth.uid())\n     where group_id = g.id and user_id = p_local_uid;\n    return json_build_object(\'ok\', true, \'id\', g.id, \'name\', g.name,\n                             \'creator\', (g.created_by = p_local_uid), \'already\', true);\n  end if;\n  insert into net_members (group_id, user_id, display_name, auth_id)\n   values (g.id, p_local_uid, coalesce(nullif(btrim(coalesce(p_name, \'\')), \'\'), \'کاربر\'), auth.uid());\n  return json_build_object(\'ok\', true, \'id\', g.id, \'name\', g.name,\n                           \'creator\', (g.created_by = p_local_uid), \'already\', false);\nend $$;\n\ncreate or replace function public.net_leave(p_group_id uuid, p_local_uid text)\nreturns integer language plpgsql security definer set search_path = public as $$\ndeclare n int;\nbegin\n  if auth.uid() is null then raise exception \'AUTH_REQUIRED\'; end if;\n  delete from net_members\n   where group_id = p_group_id and user_id = p_local_uid and auth_id = auth.uid();\n  get diagnostics n = row_count;\n  return n;\nend $$;\n\n-- 🔧 v286: خروج با «کد دعوت» — برای وقتی کلاینت فقط کد دارد و اجازهٔ دیدن\n-- ردیف گروه را ندارد (overload با امضای متفاوت؛ PostgREST با نام آرگومان‌ها\n-- نسخهٔ درست را انتخاب می‌کند)\ncreate or replace function public.net_leave(p_code text, p_local_uid text)\nreturns integer language plpgsql security definer set search_path = public as $$\ndeclare n int;\nbegin\n  if auth.uid() is null then raise exception \'AUTH_REQUIRED\'; end if;\n  delete from net_members\n   using net_groups g\n   where g.id = net_members.group_id and g.code = upper(btrim(coalesce(p_code, \'\')))\n     and net_members.user_id = p_local_uid and net_members.auth_id = auth.uid();\n  get diagnostics n = row_count;\n  return n;\nend $$;\n\nrevoke execute on function public.net_bind(text) from public, anon;\nrevoke execute on function public.net_join(text, text, text) from public, anon;\nrevoke execute on function public.net_leave(uuid, text) from public, anon;\nrevoke execute on function public.net_leave(text, text) from public, anon;\ngrant execute on function public.net_bind(text) to authenticated;\ngrant execute on function public.net_join(text, text, text) to authenticated;\ngrant execute on function public.net_leave(uuid, text) to authenticated;\ngrant execute on function public.net_leave(text, text) to authenticated;\n\n-- ─── ۴) RLS روی همهٔ جدول‌ها ─────────────────────────────────────────\nalter table net_groups    enable row level security;\nalter table net_members   enable row level security;\nalter table net_tasks     enable row level security;\nalter table net_messages  enable row level security;\nalter table net_msg_hides enable row level security;\nalter table net_events    enable row level security;\n\n-- ─── ۵) حذف سیاست‌های باز قدیمی (idempotent) ────────────────────────\ndo $$ declare p record;\nbegin\n  for p in select policyname, tablename from pg_policies\n           where schemaname = \'public\' and tablename like \'net_%\'\n           -- v286: همهٔ سیاست‌های قدیمی «باز» حذف می‌شوند؛ فقط سیاست‌های\n           -- امنِ همین اسکریپت (نامشان با net-sec شروع می‌شود) می‌مانند\n             and policyname not like \'net-sec-%\'\n  loop\n    execute format(\'drop policy if exists %I on public.%I\', p.policyname, p.tablename);\n  end loop;\nend $$;\n\n-- ─── ۶) سیاست‌های امن اعضا-فقط (to authenticated) ───────────────────\ndo $$ begin\n  -- گروه‌ها: فقط عضو، خودش را می‌بیند؛ ساخت گروه برای هر کاربر وارد‌شده باز است\n  if not exists (select 1 from pg_policies where policyname = \'net-sec-groups-select\') then\n    create policy "net-sec-groups-select" on net_groups for select to authenticated using (\n      exists (select 1 from net_members m\n               where m.group_id = net_groups.id and m.auth_id = (select auth.uid())));\n  end if;\n  if not exists (select 1 from pg_policies where policyname = \'net-sec-groups-insert\') then\n    create policy "net-sec-groups-insert" on net_groups for insert to authenticated\n      with check ((select auth.uid()) is not null);\n  end if;\n  if not exists (select 1 from pg_policies where policyname = \'net-sec-groups-update\') then\n    create policy "net-sec-groups-update" on net_groups for update to authenticated using (\n      exists (select 1 from net_members m\n               where m.group_id = net_groups.id and m.auth_id = (select auth.uid())));\n  end if;\n  if not exists (select 1 from pg_policies where policyname = \'net-sec-groups-delete\') then\n    create policy "net-sec-groups-delete" on net_groups for delete to authenticated using (\n      exists (select 1 from net_members mc\n               where mc.group_id = net_groups.id and mc.auth_id = (select auth.uid())\n                 and mc.user_id = net_groups.created_by));\n  end if;\n\n  -- اعضا: فقط هم‌گروهی‌ها دیده می‌شوند؛ درج/ویرایش فقط با RPC (definer)؛\n  -- حذف = خودِ من یا سازندهٔ گروه (حذف کل گروه)\n  if not exists (select 1 from pg_policies where policyname = \'net-sec-members-select\') then\n    create policy "net-sec-members-select" on net_members for select to authenticated using (\n      exists (select 1 from net_members me\n               where me.group_id = net_members.group_id and me.auth_id = (select auth.uid())));\n  end if;\n  if not exists (select 1 from pg_policies where policyname = \'net-sec-members-delete\') then\n    create policy "net-sec-members-delete" on net_members for delete to authenticated using (\n      net_members.auth_id = (select auth.uid())\n      or exists (select 1 from net_groups g join net_members mc on mc.group_id = g.id\n                 where g.id = net_members.group_id and mc.auth_id = (select auth.uid())\n                   and mc.user_id = g.created_by));\n  end if;\n\n  -- پیام‌ها: خواندن = عضو گروه؛ نوشتن/ویرایش/حذف = فرستندهٔ خودِ من در گروه عضو\n  if not exists (select 1 from pg_policies where policyname = \'net-sec-messages-select\') then\n    create policy "net-sec-messages-select" on net_messages for select to authenticated using (\n      exists (select 1 from net_members m\n               where m.group_id = net_messages.group_id and m.auth_id = (select auth.uid())));\n  end if;\n  if not exists (select 1 from pg_policies where policyname = \'net-sec-messages-insert\') then\n    create policy "net-sec-messages-insert" on net_messages for insert to authenticated with check (\n      exists (select 1 from net_members m\n               where m.group_id = net_messages.group_id and m.auth_id = (select auth.uid()))\n      and exists (select 1 from net_members s\n               where s.user_id = net_messages.sender_id and s.auth_id = (select auth.uid())));\n  end if;\n  if not exists (select 1 from pg_policies where policyname = \'net-sec-messages-update\') then\n    create policy "net-sec-messages-update" on net_messages for update to authenticated using (\n      exists (select 1 from net_members m\n               where m.group_id = net_messages.group_id and m.auth_id = (select auth.uid()))\n      and exists (select 1 from net_members s\n               where s.user_id = net_messages.sender_id and s.auth_id = (select auth.uid())));\n  end if;\n  if not exists (select 1 from pg_policies where policyname = \'net-sec-messages-delete\') then\n    create policy "net-sec-messages-delete" on net_messages for delete to authenticated using (\n      exists (select 1 from net_members s\n               where s.user_id = net_messages.sender_id and s.auth_id = (select auth.uid()))\n      or exists (select 1 from net_groups g join net_members mc on mc.group_id = g.id\n               where g.id = net_messages.group_id and mc.auth_id = (select auth.uid())\n                 and mc.user_id = g.created_by));\n  end if;\n\n  -- مخفی‌سازی پیام: فقط ردیف‌های خودِ من\n  if not exists (select 1 from pg_policies where policyname = \'net-sec-hides-select\') then\n    create policy "net-sec-hides-select" on net_msg_hides for select to authenticated using (\n      exists (select 1 from net_members m\n               where m.user_id = net_msg_hides.user_id and m.auth_id = (select auth.uid())));\n  end if;\n  if not exists (select 1 from pg_policies where policyname = \'net-sec-hides-insert\') then\n    create policy "net-sec-hides-insert" on net_msg_hides for insert to authenticated with check (\n      exists (select 1 from net_members m\n               where m.user_id = net_msg_hides.user_id and m.auth_id = (select auth.uid())));\n  end if;\n  if not exists (select 1 from pg_policies where policyname = \'net-sec-hides-delete\') then\n    create policy "net-sec-hides-delete" on net_msg_hides for delete to authenticated using (\n      exists (select 1 from net_members m\n               where m.user_id = net_msg_hides.user_id and m.auth_id = (select auth.uid())));\n  end if;\n\n  -- تسک‌ها: هر عضوِ گروه، داخل همان گروه (مطابق رفتار فعلی برنامه)\n  if not exists (select 1 from pg_policies where policyname = \'net-sec-tasks-select\') then\n    create policy "net-sec-tasks-select" on net_tasks for select to authenticated using (\n      exists (select 1 from net_members m\n               where m.group_id = net_tasks.group_id and m.auth_id = (select auth.uid())));\n  end if;\n  if not exists (select 1 from pg_policies where policyname = \'net-sec-tasks-insert\') then\n    create policy "net-sec-tasks-insert" on net_tasks for insert to authenticated with check (\n      exists (select 1 from net_members m\n               where m.group_id = net_tasks.group_id and m.auth_id = (select auth.uid())));\n  end if;\n  if not exists (select 1 from pg_policies where policyname = \'net-sec-tasks-update\') then\n    create policy "net-sec-tasks-update" on net_tasks for update to authenticated using (\n      exists (select 1 from net_members m\n               where m.group_id = net_tasks.group_id and m.auth_id = (select auth.uid())));\n  end if;\n  if not exists (select 1 from pg_policies where policyname = \'net-sec-tasks-delete\') then\n    create policy "net-sec-tasks-delete" on net_tasks for delete to authenticated using (\n      exists (select 1 from net_members m\n               where m.group_id = net_tasks.group_id and m.auth_id = (select auth.uid())));\n  end if;\n\n  -- رویدادهای سروری: فقط اعضای گروه EVSRV؛ نوشتن فقط با service_role (ev-sync)\n  if not exists (select 1 from pg_policies where policyname = \'net-sec-events-select\') then\n    create policy "net-sec-events-select" on net_events for select to authenticated using (\n      exists (select 1 from net_groups g join net_members m on m.group_id = g.id\n               where g.code = net_events.group_code and m.auth_id = (select auth.uid())));\n  end if;\nend $$;\n\n-- ─── ۷) GRANTهای جدول (RLS خودش سد است) ─────────────────────────────\ngrant usage on schema public to anon, authenticated, service_role;\ngrant select, insert, update, delete on all tables in schema public to anon, authenticated, service_role;\nalter default privileges in schema public grant all on tables to anon, authenticated, service_role;\n\n-- ─── ۸) باکت پیوست‌ها: خصوصی + سیاست‌های اعضا-فقط ───────────────────\ninsert into storage.buckets (id, name, public) values (\'net-chat\', \'net-chat\', false)\n  on conflict (id) do update set public = false;\ndo $$ begin\n  if not exists (select 1 from pg_policies where schemaname=\'storage\' and policyname=\'net-sec-chat-read\') then\n    create policy "net-sec-chat-read" on storage.objects for select to authenticated using (\n      bucket_id = \'net-chat\' and exists (\n        select 1 from public.net_members a join public.net_members b on a.group_id = b.group_id\n         where a.auth_id = (select auth.uid()) and b.user_id = split_part(name, \'/\', 2)));\n  end if;\n  if not exists (select 1 from pg_policies where schemaname=\'storage\' and policyname=\'net-sec-chat-insert\') then\n    create policy "net-sec-chat-insert" on storage.objects for insert to authenticated with check (\n      bucket_id = \'net-chat\' and exists (\n        select 1 from public.net_members m\n         where m.user_id = split_part(name, \'/\', 2) and m.auth_id = (select auth.uid())));\n  end if;\n  if not exists (select 1 from pg_policies where schemaname=\'storage\' and policyname=\'net-sec-chat-update\') then\n    create policy "net-sec-chat-update" on storage.objects for update to authenticated using (\n      bucket_id = \'net-chat\' and exists (\n        select 1 from public.net_members m\n         where m.user_id = split_part(name, \'/\', 2) and m.auth_id = (select auth.uid())));\n  end if;\n  if not exists (select 1 from pg_policies where schemaname=\'storage\' and policyname=\'net-sec-chat-delete\') then\n    create policy "net-sec-chat-delete" on storage.objects for delete to authenticated using (\n      bucket_id = \'net-chat\' and exists (\n        select 1 from public.net_members m\n         where m.user_id = split_part(name, \'/\', 2) and m.auth_id = (select auth.uid())));\n  end if;\nend $$;\n\n-- ─── ۹) کانال‌های خصوصی Realtime (اگر جدول realtime.channels هست) ───\ndo $$ begin\n  if to_regclass(\'realtime.channels\') is not null then\n    grant select on realtime.channels to authenticated;\n    if not exists (select 1 from pg_policies where schemaname=\'realtime\' and policyname=\'net-sec-channels\') then\n      create policy "net-sec-channels" on realtime.channels for select to authenticated using (\n        (topic like \'net-group-%\' and exists (\n            select 1 from public.net_groups g join public.net_members m on m.group_id = g.id\n             where m.auth_id = (select auth.uid()) and \'net-group-\' || g.code = topic))\n        or (topic like \'net-side-%\' and exists (\n            select 1 from public.net_groups g join public.net_members m on m.group_id = g.id\n             where m.auth_id = (select auth.uid()) and \'net-side-\' || g.code = topic))\n        or (topic like \'net-sig-%\' and exists (\n            select 1 from public.net_members a join public.net_members b on a.group_id = b.group_id\n             where a.auth_id = (select auth.uid())\n               and b.user_id = substr(topic, length(\'net-sig-\') + 1))));\n    end if;\n  end if;\nend $$;\n\n-- ─── ۱۰) نگهداری — v283.3: پاک‌سازی سنی برداشته شد ──────────────────\n-- درخواست کاربر: «تسک‌های سروری بعد از ۲۴ ساعت حذف نشود». هیچ delete سنی\n-- وجود ندارد — رویدادها و تسک‌های آینه می‌مانند و فقط ۱۲ ساعت بعد از پخش\n-- «انجام‌شده» می‌شوند (تابع ev-sync). حذف فقط با تغییر نام بازیکن (مغایرت‌ها).\n\n-- ─── ۱۱) به‌روزرسانی فوری کشِ schema ────────────────────────────────\nnotify pgrst, \'reload schema\';\n\n-- ═══ پایان — «Success. No rows returned» یعنی موفق.\n-- سپس: همهٔ گوشی‌ها → نسخهٔ v286.0 برنامه. ورود و گره‌زدن عضویت‌ها بی‌صدا است.\n-- ═══\n';
+const NET_SQL_HELP = '-- ════════════════════════════════════════════════════════════════════\n-- یادآور صوتی — امن‌سازی سرور v286.0 (RLS اعضا-فقط + ورود بی‌صدا)\n-- ════════════════════════════════════════════════════════════════════\n-- ▶ این فایل هم «مهاجرتِ» سرور فعلی است و هم «بازیابیِ» کامل بعد از ریست\n--   (idempotent — اجرای چندباره بی‌خطاست).\n--\n-- ▶ پیش‌نیاز در داشبورد (دو کلید، هر دو لازم است):\n--   ۱) Authentication → Sign In / Up → Anonymous sign-ins = ON\n--      (ورود بی‌صدا؛ هر دستگاه بدون ایمیل/رمز یک هویت واقعی می‌گیرد)\n--   ۲) Realtime → Settings → Private channels = ON (اگر در پروژه هست)\n--      (کانال‌های گفتگو فقط برای اعضای همان گروه باز می‌شوند)\n--\n-- ▶ بعد از اجرا، نسخهٔ جدید برنامه (v286.0) را روی همهٔ گوشی‌ها ببرید؛\n--   نسخه‌های قدیمی بعد از این اسکریپت دیگر به داده نمی‌رسند (طبیعی است).\n--\n-- ▶ مدل امنیتی از این پس:\n--   • هر دستگاه با ورود بی‌صدا یک هویت سروری (auth.uid) می‌گیرد و یک‌بار\n--     عضویت‌های قدیمی‌اش با RPC «net_bind» به همان هویت گره می‌خورد.\n--   • گروه‌ها/اعضا/پیام‌ها/تسک‌ها/رویدادها فقط برای اعضای همان گروه دیده\n--     می‌شوند؛ چت شخصی (کانال net-sig) فقط برای اعضای مشترکِ گروه باز است.\n--   • باکت net-chat خصوصی می‌شود؛ پیوست‌ها فقط با URL امضاشدهٔ کوتاه‌عمر\n--     (۷ روز) برای اعضای هم‌گروه باز می‌شوند — لینک‌های عمومی قدیمی می‌میرند.\n--   • تابع ev-sync با service_role کار می‌کند و از این قوانین مستثناست.\n-- ════════════════════════════════════════════════════════════════════\n\ncreate extension if not exists pgcrypto;\n\n-- ─── ۱) جدول‌ها (برای بازیابی از صفر؛ روی دیتابیس موجود بی‌اثر) ─────\ncreate table if not exists net_groups (\n  id uuid primary key default gen_random_uuid(),\n  code text unique not null,\n  name text not null,\n  created_by text not null,\n  created_at timestamptz default now()\n);\ninsert into net_groups (code, name, created_by) values (\'EVSRV\', \'رویدادها\', \'system\') on conflict (code) do nothing;\n\ncreate table if not exists net_members (\n  group_id uuid references net_groups(id) on delete cascade,\n  user_id text not null,\n  display_name text not null,\n  joined_at timestamptz default now(),\n  primary key (group_id, user_id)\n);\n\ncreate table if not exists net_tasks (\n  id uuid primary key default gen_random_uuid(),\n  group_id uuid references net_groups(id) on delete cascade,\n  title text not null,\n  deadline text,\n  owner_id text not null,\n  owner_name text not null,\n  assignee_id text,\n  assignee_name text,\n  done boolean not null default false,\n  completed_at timestamptz,\n  cancelled boolean default false,\n  suspended boolean default false,\n  urgent boolean default false,\n  pinned boolean default false,\n  repeat text,\n  deleted boolean default false,\n  subgroup_id text,\n  subgroup_name text,\n  created_at timestamptz default now(),\n  updated_at timestamptz default now()\n);\n\ncreate table if not exists net_messages (\n  id uuid primary key default gen_random_uuid(),\n  group_id uuid references net_groups(id) on delete cascade,\n  sender_id text not null,\n  sender_name text not null,\n  text text not null,\n  created_at timestamptz default now()\n);\n\ncreate table if not exists net_msg_hides (\n  msg_id uuid references net_messages(id) on delete cascade,\n  user_id text not null,\n  hidden_at timestamptz default now(),\n  primary key (msg_id, user_id)\n);\n\ncreate table if not exists net_events (\n  id uuid primary key default gen_random_uuid(),\n  ev_key text unique not null,\n  group_code text not null default \'EVSRV\',\n  title text not null,\n  sub text,\n  src text not null,\n  ev_date date,\n  ev_time text,\n  date_j text,\n  starts_at timestamptz,\n  created_at timestamptz default now()\n);\n\n-- ─── ۲) ستون‌های تاریخی ──────────────────────────────────────────────\nalter table net_tasks alter column deadline type text;\nalter table net_events add column if not exists query text;\nalter table net_messages add column if not exists img text;\nalter table net_messages add column if not exists kind text default \'text\';\nalter table net_messages add column if not exists url text;\nalter table net_messages add column if not exists fname text;\nalter table net_messages add column if not exists fsize bigint;\nalter table net_messages add column if not exists dur int;\nalter table net_messages add column if not exists edited_at timestamptz;\nalter table net_messages add column if not exists deleted boolean default false;\nalter table net_tasks add column if not exists completed_at timestamptz;\nalter table net_tasks add column if not exists cancelled boolean default false;\nalter table net_tasks add column if not exists suspended boolean default false;\nalter table net_tasks add column if not exists urgent boolean default false;\nalter table net_tasks add column if not exists pinned boolean default false;\nalter table net_tasks add column if not exists repeat text;\nalter table net_tasks add column if not exists deleted boolean default false;\nalter table net_tasks add column if not exists subgroup_id text;\nalter table net_tasks add column if not exists subgroup_name text;\n\n-- 🔧 v286: گره زدن عضویت به هویت سروری دستگاه\nalter table net_members add column if not exists auth_id uuid;\ncreate index if not exists net_members_auth_idx on net_members (auth_id);\n\n-- ─── ۳) RPCهای امن (security definer — چون عضوِ نه‌شده حق دیدن گروه را\n--     ندارد، جوین باید سمت سرور با کد دعوت انجام شود) ─────────────────\ncreate or replace function public.net_bind(p_local_uid text)\nreturns integer language plpgsql security definer set search_path = public as $$\ndeclare n int;\nbegin\n  if auth.uid() is null then raise exception \'AUTH_REQUIRED\'; end if;\n  update net_members set auth_id = auth.uid()\n   where user_id = p_local_uid and auth_id is null;\n  get diagnostics n = row_count;\n  return n;\nend $$;\n\ncreate or replace function public.net_join(p_code text, p_local_uid text, p_name text)\nreturns json language plpgsql security definer set search_path = public as $$\ndeclare g record; already boolean;\nbegin\n  if auth.uid() is null then raise exception \'AUTH_REQUIRED\'; end if;\n  select * into g from net_groups where code = upper(btrim(coalesce(p_code, \'\'))) limit 1;\n  if not found then return json_build_object(\'ok\', false, \'error\', \'NOT_FOUND\'); end if;\n  select count(*) > 0 into already from net_members\n   where group_id = g.id and user_id = p_local_uid;\n  if already then\n    -- v289.76: refresh display_name (self-heal)\n    update net_members\n       set auth_id = coalesce(auth_id, auth.uid()),\n           display_name = coalesce(nullif(btrim(coalesce(p_name, \'\')), \'\'), display_name)\n     where group_id = g.id and user_id = p_local_uid;\n    return json_build_object(\'ok\', true, \'id\', g.id, \'name\', g.name,\n                             \'creator\', (g.created_by = p_local_uid), \'already\', true);\n  end if;\n  insert into net_members (group_id, user_id, display_name, auth_id)\n   values (g.id, p_local_uid, coalesce(nullif(btrim(coalesce(p_name, \'\')), \'\'), \'کاربر\'), auth.uid());\n  return json_build_object(\'ok\', true, \'id\', g.id, \'name\', g.name,\n                           \'creator\', (g.created_by = p_local_uid), \'already\', false);\nend $$;\n\ncreate or replace function public.net_leave(p_group_id uuid, p_local_uid text)\nreturns integer language plpgsql security definer set search_path = public as $$\ndeclare n int;\nbegin\n  if auth.uid() is null then raise exception \'AUTH_REQUIRED\'; end if;\n  delete from net_members\n   where group_id = p_group_id and user_id = p_local_uid and auth_id = auth.uid();\n  get diagnostics n = row_count;\n  return n;\nend $$;\n\n-- 🔧 v286: خروج با «کد دعوت» — برای وقتی کلاینت فقط کد دارد و اجازهٔ دیدن\n-- ردیف گروه را ندارد (overload با امضای متفاوت؛ PostgREST با نام آرگومان‌ها\n-- نسخهٔ درست را انتخاب می‌کند)\ncreate or replace function public.net_leave(p_code text, p_local_uid text)\nreturns integer language plpgsql security definer set search_path = public as $$\ndeclare n int;\nbegin\n  if auth.uid() is null then raise exception \'AUTH_REQUIRED\'; end if;\n  delete from net_members\n   using net_groups g\n   where g.id = net_members.group_id and g.code = upper(btrim(coalesce(p_code, \'\')))\n     and net_members.user_id = p_local_uid and net_members.auth_id = auth.uid();\n  get diagnostics n = row_count;\n  return n;\nend $$;\n\nrevoke execute on function public.net_bind(text) from public, anon;\nrevoke execute on function public.net_join(text, text, text) from public, anon;\nrevoke execute on function public.net_leave(uuid, text) from public, anon;\nrevoke execute on function public.net_leave(text, text) from public, anon;\ngrant execute on function public.net_bind(text) to authenticated;\ngrant execute on function public.net_join(text, text, text) to authenticated;\ngrant execute on function public.net_leave(uuid, text) to authenticated;\ngrant execute on function public.net_leave(text, text) to authenticated;\n\n-- ─── ۴) RLS روی همهٔ جدول‌ها ─────────────────────────────────────────\nalter table net_groups    enable row level security;\nalter table net_members   enable row level security;\nalter table net_tasks     enable row level security;\nalter table net_messages  enable row level security;\nalter table net_msg_hides enable row level security;\nalter table net_events    enable row level security;\n\n-- ─── ۵) حذف سیاست‌های باز قدیمی (idempotent) ────────────────────────\ndo $$ declare p record;\nbegin\n  for p in select policyname, tablename from pg_policies\n           where schemaname = \'public\' and tablename like \'net_%\'\n           -- v286: همهٔ سیاست‌های قدیمی «باز» حذف می‌شوند؛ فقط سیاست‌های\n           -- امنِ همین اسکریپت (نامشان با net-sec شروع می‌شود) می‌مانند\n             and policyname not like \'net-sec-%\'\n  loop\n    execute format(\'drop policy if exists %I on public.%I\', p.policyname, p.tablename);\n  end loop;\nend $$;\n\n-- ─── ۶) سیاست‌های امن اعضا-فقط (to authenticated) ───────────────────\ndo $$ begin\n  -- گروه‌ها: فقط عضو، خودش را می‌بیند؛ ساخت گروه برای هر کاربر وارد‌شده باز است\n  if not exists (select 1 from pg_policies where policyname = \'net-sec-groups-select\') then\n    create policy "net-sec-groups-select" on net_groups for select to authenticated using (\n      exists (select 1 from net_members m\n               where m.group_id = net_groups.id and m.auth_id = (select auth.uid())));\n  end if;\n  if not exists (select 1 from pg_policies where policyname = \'net-sec-groups-insert\') then\n    create policy "net-sec-groups-insert" on net_groups for insert to authenticated\n      with check ((select auth.uid()) is not null);\n  end if;\n  if not exists (select 1 from pg_policies where policyname = \'net-sec-groups-update\') then\n    create policy "net-sec-groups-update" on net_groups for update to authenticated using (\n      exists (select 1 from net_members m\n               where m.group_id = net_groups.id and m.auth_id = (select auth.uid())));\n  end if;\n  if not exists (select 1 from pg_policies where policyname = \'net-sec-groups-delete\') then\n    create policy "net-sec-groups-delete" on net_groups for delete to authenticated using (\n      exists (select 1 from net_members mc\n               where mc.group_id = net_groups.id and mc.auth_id = (select auth.uid())\n                 and mc.user_id = net_groups.created_by));\n  end if;\n\n  -- اعضا: فقط هم‌گروهی‌ها دیده می‌شوند؛ درج/ویرایش فقط با RPC (definer)؛\n  -- حذف = خودِ من یا سازندهٔ گروه (حذف کل گروه)\n  if not exists (select 1 from pg_policies where policyname = \'net-sec-members-select\') then\n    create policy "net-sec-members-select" on net_members for select to authenticated using (\n      exists (select 1 from net_members me\n               where me.group_id = net_members.group_id and me.auth_id = (select auth.uid())));\n  end if;\n  if not exists (select 1 from pg_policies where policyname = \'net-sec-members-delete\') then\n    create policy "net-sec-members-delete" on net_members for delete to authenticated using (\n      net_members.auth_id = (select auth.uid())\n      or exists (select 1 from net_groups g join net_members mc on mc.group_id = g.id\n                 where g.id = net_members.group_id and mc.auth_id = (select auth.uid())\n                   and mc.user_id = g.created_by));\n  end if;\n\n  -- پیام‌ها: خواندن = عضو گروه؛ نوشتن/ویرایش/حذف = فرستندهٔ خودِ من در گروه عضو\n  if not exists (select 1 from pg_policies where policyname = \'net-sec-messages-select\') then\n    create policy "net-sec-messages-select" on net_messages for select to authenticated using (\n      exists (select 1 from net_members m\n               where m.group_id = net_messages.group_id and m.auth_id = (select auth.uid())));\n  end if;\n  if not exists (select 1 from pg_policies where policyname = \'net-sec-messages-insert\') then\n    create policy "net-sec-messages-insert" on net_messages for insert to authenticated with check (\n      exists (select 1 from net_members m\n               where m.group_id = net_messages.group_id and m.auth_id = (select auth.uid()))\n      and exists (select 1 from net_members s\n               where s.user_id = net_messages.sender_id and s.auth_id = (select auth.uid())));\n  end if;\n  if not exists (select 1 from pg_policies where policyname = \'net-sec-messages-update\') then\n    create policy "net-sec-messages-update" on net_messages for update to authenticated using (\n      exists (select 1 from net_members m\n               where m.group_id = net_messages.group_id and m.auth_id = (select auth.uid()))\n      and exists (select 1 from net_members s\n               where s.user_id = net_messages.sender_id and s.auth_id = (select auth.uid())));\n  end if;\n  if not exists (select 1 from pg_policies where policyname = \'net-sec-messages-delete\') then\n    create policy "net-sec-messages-delete" on net_messages for delete to authenticated using (\n      exists (select 1 from net_members s\n               where s.user_id = net_messages.sender_id and s.auth_id = (select auth.uid()))\n      or exists (select 1 from net_groups g join net_members mc on mc.group_id = g.id\n               where g.id = net_messages.group_id and mc.auth_id = (select auth.uid())\n                 and mc.user_id = g.created_by));\n  end if;\n\n  -- مخفی‌سازی پیام: فقط ردیف‌های خودِ من\n  if not exists (select 1 from pg_policies where policyname = \'net-sec-hides-select\') then\n    create policy "net-sec-hides-select" on net_msg_hides for select to authenticated using (\n      exists (select 1 from net_members m\n               where m.user_id = net_msg_hides.user_id and m.auth_id = (select auth.uid())));\n  end if;\n  if not exists (select 1 from pg_policies where policyname = \'net-sec-hides-insert\') then\n    create policy "net-sec-hides-insert" on net_msg_hides for insert to authenticated with check (\n      exists (select 1 from net_members m\n               where m.user_id = net_msg_hides.user_id and m.auth_id = (select auth.uid())));\n  end if;\n  if not exists (select 1 from pg_policies where policyname = \'net-sec-hides-delete\') then\n    create policy "net-sec-hides-delete" on net_msg_hides for delete to authenticated using (\n      exists (select 1 from net_members m\n               where m.user_id = net_msg_hides.user_id and m.auth_id = (select auth.uid())));\n  end if;\n\n  -- تسک‌ها: هر عضوِ گروه، داخل همان گروه (مطابق رفتار فعلی برنامه)\n  if not exists (select 1 from pg_policies where policyname = \'net-sec-tasks-select\') then\n    create policy "net-sec-tasks-select" on net_tasks for select to authenticated using (\n      exists (select 1 from net_members m\n               where m.group_id = net_tasks.group_id and m.auth_id = (select auth.uid())));\n  end if;\n  if not exists (select 1 from pg_policies where policyname = \'net-sec-tasks-insert\') then\n    create policy "net-sec-tasks-insert" on net_tasks for insert to authenticated with check (\n      exists (select 1 from net_members m\n               where m.group_id = net_tasks.group_id and m.auth_id = (select auth.uid())));\n  end if;\n  if not exists (select 1 from pg_policies where policyname = \'net-sec-tasks-update\') then\n    create policy "net-sec-tasks-update" on net_tasks for update to authenticated using (\n      exists (select 1 from net_members m\n               where m.group_id = net_tasks.group_id and m.auth_id = (select auth.uid())));\n  end if;\n  if not exists (select 1 from pg_policies where policyname = \'net-sec-tasks-delete\') then\n    create policy "net-sec-tasks-delete" on net_tasks for delete to authenticated using (\n      exists (select 1 from net_members m\n               where m.group_id = net_tasks.group_id and m.auth_id = (select auth.uid())));\n  end if;\n\n  -- رویدادهای سروری: فقط اعضای گروه EVSRV؛ نوشتن فقط با service_role (ev-sync)\n  if not exists (select 1 from pg_policies where policyname = \'net-sec-events-select\') then\n    create policy "net-sec-events-select" on net_events for select to authenticated using (\n      exists (select 1 from net_groups g join net_members m on m.group_id = g.id\n               where g.code = net_events.group_code and m.auth_id = (select auth.uid())));\n  end if;\nend $$;\n\n-- ─── ۷) GRANTهای جدول (RLS خودش سد است) ─────────────────────────────\ngrant usage on schema public to anon, authenticated, service_role;\ngrant select, insert, update, delete on all tables in schema public to anon, authenticated, service_role;\nalter default privileges in schema public grant all on tables to anon, authenticated, service_role;\n\n-- ─── ۸) باکت پیوست‌ها: خصوصی + سیاست‌های اعضا-فقط ───────────────────\ninsert into storage.buckets (id, name, public) values (\'net-chat\', \'net-chat\', false)\n  on conflict (id) do update set public = false;\ndo $$ begin\n  if not exists (select 1 from pg_policies where schemaname=\'storage\' and policyname=\'net-sec-chat-read\') then\n    create policy "net-sec-chat-read" on storage.objects for select to authenticated using (\n      bucket_id = \'net-chat\' and exists (\n        select 1 from public.net_members a join public.net_members b on a.group_id = b.group_id\n         where a.auth_id = (select auth.uid()) and b.user_id = split_part(name, \'/\', 2)));\n  end if;\n  if not exists (select 1 from pg_policies where schemaname=\'storage\' and policyname=\'net-sec-chat-insert\') then\n    create policy "net-sec-chat-insert" on storage.objects for insert to authenticated with check (\n      bucket_id = \'net-chat\' and exists (\n        select 1 from public.net_members m\n         where m.user_id = split_part(name, \'/\', 2) and m.auth_id = (select auth.uid())));\n  end if;\n  if not exists (select 1 from pg_policies where schemaname=\'storage\' and policyname=\'net-sec-chat-update\') then\n    create policy "net-sec-chat-update" on storage.objects for update to authenticated using (\n      bucket_id = \'net-chat\' and exists (\n        select 1 from public.net_members m\n         where m.user_id = split_part(name, \'/\', 2) and m.auth_id = (select auth.uid())));\n  end if;\n  if not exists (select 1 from pg_policies where schemaname=\'storage\' and policyname=\'net-sec-chat-delete\') then\n    create policy "net-sec-chat-delete" on storage.objects for delete to authenticated using (\n      bucket_id = \'net-chat\' and exists (\n        select 1 from public.net_members m\n         where m.user_id = split_part(name, \'/\', 2) and m.auth_id = (select auth.uid())));\n  end if;\nend $$;\n\n-- ─── ۹) کانال‌های خصوصی Realtime (اگر جدول realtime.channels هست) ───\ndo $$ begin\n  if to_regclass(\'realtime.channels\') is not null then\n    grant select on realtime.channels to authenticated;\n    if not exists (select 1 from pg_policies where schemaname=\'realtime\' and policyname=\'net-sec-channels\') then\n      create policy "net-sec-channels" on realtime.channels for select to authenticated using (\n        (topic like \'net-group-%\' and exists (\n            select 1 from public.net_groups g join public.net_members m on m.group_id = g.id\n             where m.auth_id = (select auth.uid()) and \'net-group-\' || g.code = topic))\n        or (topic like \'net-side-%\' and exists (\n            select 1 from public.net_groups g join public.net_members m on m.group_id = g.id\n             where m.auth_id = (select auth.uid()) and \'net-side-\' || g.code = topic))\n        or (topic like \'net-sig-%\' and exists (\n            select 1 from public.net_members a join public.net_members b on a.group_id = b.group_id\n             where a.auth_id = (select auth.uid())\n               and b.user_id = substr(topic, length(\'net-sig-\') + 1))));\n    end if;\n  end if;\nend $$;\n\n-- ─── ۱۰) نگهداری — v283.3: پاک‌سازی سنی برداشته شد ──────────────────\n-- درخواست کاربر: «تسک‌های سروری بعد از ۲۴ ساعت حذف نشود». هیچ delete سنی\n-- وجود ندارد — رویدادها و تسک‌های آینه می‌مانند و فقط ۱۲ ساعت بعد از پخش\n-- «انجام‌شده» می‌شوند (تابع ev-sync). حذف فقط با تغییر نام بازیکن (مغایرت‌ها).\n\n-- ─── ۱۱) به‌روزرسانی فوری کشِ schema ────────────────────────────────\nnotify pgrst, \'reload schema\';\n\n-- ═══ پایان — «Success. No rows returned» یعنی موفق.\n-- سپس: همهٔ گوشی‌ها → نسخهٔ v286.0 برنامه. ورود و گره‌زدن عضویت‌ها بی‌صدا است.\n-- ═══\n';
 let NET_STATE = {
     sb: null,          // کلاینت Supabase
     ch: null,          // کانال Realtime گروه فعال
@@ -27342,6 +27381,25 @@ function netRender() {
         return;
     }
     if (!NET_STATE.sb) NET_connect();
+    // 🔧 v289.85 (الزام کاربر: «گروهی که قبلاً کلیک کردم و فعال است باز در
+    //   مراجعات بعدی احتیاج به کلیک کردن دارد همیشه فعال باشد تا مگر اینکه
+    //   گروه دیگری کلیک شود و اعضا آن همیشه نشان داده شوند و چت»):
+    //   ریشه — NET_STATE.group در ابتدا null است و tab همیشه 'groups' است.
+    //   وقتی پنل باز می‌شود، اگر گروه فعالی در localStorage هست ولی
+    //   NET_STATE.group هنوز null است، آن را بازیابی کن و مستقیم به تب چت برو
+    //   (نه تب گروه‌ها) تا اعضا و چت همان لحظه نمایش داده شوند.
+    if (!NET_STATE.group) {
+        const saved = netActiveGroup();
+        if (saved && saved.code) {
+            // بررسی اینکه گروه در لیست «گروه‌های من» هست (هنوز عضو آن هستیم)
+            const mine = netMyGroups();
+            const stillMember = mine.some(function(x) { return x.code === saved.code; });
+            if (stillMember) {
+                NET_STATE.group = saved;
+                if (NET_STATE.tab === 'groups') NET_STATE.tab = 'chat';
+            }
+        }
+    }
     body.innerHTML = netMainHtml();
     netRenderTab();
 }
@@ -27705,8 +27763,76 @@ async function netLoadMembers() {
     if (ghEnabled()) { const gr = ghGroup(g.code); NET_STATE.members = (gr && gr.members) || []; netCacheMembers(g.code, NET_STATE.members); return; }
     if (!NET_STATE.sb) return;
     try {
-        const r = await NET_STATE.sb.from('net_members').select('*').eq('group_id', g.id);
-        if (!r.error) { NET_STATE.members = r.data || []; netCacheMembers(g.code, NET_STATE.members); }
+        // 🔧 v289.82 (الزام کاربر: «اسم من و سایر اعضای گروهی که ساختم در منوی
+        //   شبکه قسمت اعضا خالی است»): ریشه — اگر g.id نبود یا با کد یکی بود
+        //   (یعنی UUID واقعی سرور هنوز گرفته نشده)، کوئری .eq('group_id', g.id)
+        //   خالی برمی‌گرداند. رفع: ابتدا UUID واقعی را از net_groups با code
+        //   می‌گیریم، سپس کوئری اعضا را با آن می‌زنیم.
+        let realId = g.id;
+        if (!realId || realId === g.code) {
+            try {
+                const gr = await NET_STATE.sb.from('net_groups').select('id,code,name').eq('code', g.code).limit(1);
+                if (gr && !gr.error && gr.data && gr.data.length > 0) {
+                    realId = gr.data[0].id;
+                    // بروزرسانی NET_STATE.group تا دفعه بعد مستقیم کار کند
+                    if (NET_STATE.group && NET_STATE.group.code === g.code) {
+                        NET_STATE.group.id = realId;
+                        NET_STATE.group.name = NET_STATE.group.name || gr.data[0].name;
+                    }
+                    // همچنین در netMyGroups و GROUPS_KEY بروز کن
+                    try {
+                        const myGroups = (typeof netMyGroups === 'function') ? netMyGroups() : [];
+                        const found = myGroups.find(function(gg) { return gg.code === g.code; });
+                        if (found) { found.id = realId; }
+                    } catch(eG2) {}
+                }
+            } catch(eG) {}
+        }
+        if (!realId || realId === g.code) {
+            // هنوز UUID نیست — از cache محلی استفاده کن (از netMyGroups)
+            try {
+                const myGroups2 = (typeof netMyGroups === 'function') ? netMyGroups() : [];
+                const found2 = myGroups2.find(function(gg) { return gg.code === g.code; });
+                if (found2 && found2.members && found2.members.length) {
+                    NET_STATE.members = found2.members;
+                }
+            } catch(eC) {}
+            return;
+        }
+        const r = await NET_STATE.sb.from('net_members').select('*').eq('group_id', realId);
+        if (!r.error) {
+            let mem = r.data || [];
+            // 🔧 v289.76 (الزام کاربر: «در قسمت اعضا در منوی شبکه هم همین اشتباه
+            //   هست»): ریشه — net_create_group نام گروه را به‌جای نام نمایشی در
+            //   net_members.display_name می‌نوشت. حالا: ① ردیف خودِ من را با
+            //   NET_STATE.myName بازنویسی می‌کنیم (نمایش درست). ② اگر نام سروری
+            //   فرق دارد، یک net_join بی‌صدا با نام درست صدا می‌زنیم تا سرور هم
+            //   اصلاح شود (اگر net_join آپدیت‌شده باشد، display_name را refresh
+            //   می‌کند — migration v289.76).
+            const me = netMyUid();
+            const myName = (NET_STATE.myName || 'کاربر');
+            if (me && myName) {
+                const meRow = mem.find(function(m) { return m && m.user_id === me; });
+                if (meRow && String(meRow.display_name || '') !== String(myName)) {
+                    // بازنویسی محلی برای نمایش فوری
+                    meRow.display_name = myName;
+                    // self-heal سرور (بی‌صدا، async — نتیجه‌اش مهم نیست)
+                    try {
+                        NET_STATE.sb.rpc('net_join', { p_code: g.code, p_local_uid: me, p_name: myName }).then(function(){}).catch(function(){});
+                    } catch(eH) {}
+                }
+                // 🔧 v289.82: اگر من در لیست نیستم، خودم را اضافه کن (locally)
+                //   و یک net_join بی‌صدا بزن تا عضویت سروری تضمین شود.
+                if (!meRow) {
+                    mem.push({ user_id: me, display_name: myName, joined_at: new Date().toISOString() });
+                    try {
+                        NET_STATE.sb.rpc('net_join', { p_code: g.code, p_local_uid: me, p_name: myName }).then(function(){}).catch(function(){});
+                    } catch(eJ) {}
+                }
+            }
+            NET_STATE.members = mem;
+            netCacheMembers(g.code, NET_STATE.members);
+        }
     } catch(e) {}
 }
 function netRenderMembersList() {
@@ -27728,12 +27854,15 @@ function netRenderMembersList() {
         // آنلاین است هم درست نشان داده شود.
         const on = !!netUnifiedPresence()[m.user_id];
         const self = (m.user_id === me);
+        // 🔧 v289.76: نام نمایشی خودِ من را از NET_STATE.myName بگیر (نه از
+        //   m.display_name که ممکن است نام گروه باشد — باگ net_create_group).
+        const dispName = self ? (NET_STATE.myName || m.display_name) : m.display_name;
         const badge = ghMode ? '' : '<span class="' + (on ? 'net-online' : 'net-offline') + '">' + (on ? 'آنلاین' : 'آفلاین') + '</span>';
-        const call = (ghMode || self) ? '' : '<button class="net-btn small" onclick="netCallMember(\'' + escA(m.user_id) + '\', \'' + escA(m.display_name) + '\')">📞 تماس</button>';
+        const call = (ghMode || self) ? '' : '<button class="net-btn small" onclick="netCallMember(\'' + escA(m.user_id) + '\', \'' + escA(dispName) + '\')">📞 تماس</button>';
         // 🔧 N-5b (v261): کلید چت خصوصی با هر عضو — تمام قابلیت‌های چت گروهی
-        const pv = self ? '' : '<button class="net-btn small secondary" onclick="netPvOpen(\'' + escA(m.user_id) + '\', \'' + escA(m.display_name) + '\')">💬 چت</button>';
+        const pv = self ? '' : '<button class="net-btn small secondary" onclick="netPvOpen(\'' + escA(m.user_id) + '\', \'' + escA(dispName) + '\')">💬 چت</button>';
         return '<div class="net-member-row">'
-            + '<span class="net-member-name">' + escapeHtml(m.display_name) + (self ? ' (من)' : '') + '</span>'
+            + '<span class="net-member-name">' + escapeHtml(dispName) + (self ? ' (من)' : '') + '</span>'
             + badge + pv + call
             + '</div>';
     }).join('');
@@ -27768,7 +27897,13 @@ async function netCreateGroup() {
         //   کن (security definer، auth.uid() صریح چک می‌شود، هم گروه را
         //   می‌سازد هم عضویت سازنده را).
         if (typeof netSecureAuth === 'function') { try { await netSecureAuth(); } catch(e) {} }
-        const cr = await NET_STATE.sb.rpc('net_create_group', { p_name: name, p_local_uid: netMyUid(), p_code: code });
+        // 🔧 v289.76: p_creator_name را هم می‌فرستیم تا سرور display_name درست
+        //   بنویسد (نه نام گروه). اگر RPC قدیمی این پارامتر را نمی‌شناسد، نادیده
+        //   می‌گیرد و fallback پایین (net_join با myName) نام را اصلاح می‌کند.
+        const cr = await NET_STATE.sb.rpc('net_create_group', {
+            p_name: name, p_local_uid: netMyUid(), p_code: code,
+            p_creator_name: (NET_STATE.myName || 'کاربر')
+        });
         if (cr.error) throw new Error(cr.error.message);
         const cd = (cr.data || {});
         if (!cd.ok) {
@@ -27780,6 +27915,14 @@ async function netCreateGroup() {
         netSetActiveGroup({ id: g.id, code: g.code, name: g.name });
         await NET_subscribe();
         await netLoadMembers();
+        // 🔧 v289.76: self-heal display_name — اگر net_create_group قدیمی نام
+        //   گروه را به‌جای نام نمایشی نوشته، این net_join با myName آن را در
+        //   سرور اصلاح می‌کند (اگر net_join آپدیت‌شده باشد) یا حداقل کش محلی
+        //   را با نام درست بازنویسی می‌کند (netLoadMembers بعدش دوباره می‌خواند).
+        try {
+            await NET_STATE.sb.rpc('net_join', { p_code: code, p_local_uid: netMyUid(), p_name: (NET_STATE.myName || 'کاربر') });
+            await netLoadMembers();
+        } catch(eH) {}
         netEnsureGroupInMain(g, true);   // BA-238: بلافاصله در گروه‌های صفحهٔ اصلی
         await netLoadTasksAll();
         netRenderTab();
@@ -27937,22 +28080,47 @@ async function netLoadTasks() {
     if (ghEnabled()) { const gr = ghGroup(g.code); NET_STATE.tasks = (gr && gr.tasks) || []; netSyncToMain(); return; }
     if (!NET_STATE.sb) {
         // 🔧 v289.75: سرور نیست (آفلاین) — برای گروه‌های سیستمی، cache محلی را
-        // در DB_KEY بازسازی کن تا در صفحهٔ اصلی دیده شوند. دقیقاً مثل رویدادها.
+        //   در DB_KEY بازسازی کن تا در صفحهٔ اصلی دیده شوند. دقیقاً مثل رویدادها.
+        // 🔧 v289.80 (الزام کاربر: «تا نت قطع میشه در کسری از ثانیه گروه خالی و
+        //   تا نت وصل میشود در کسری از ثانیه گروه پر میشود»):
+        //   ریشه — این شاخه فقط اگر cache بود کاری می‌کرد. اگر cache نبود ولی
+        //   آیتم‌های محلی در DB_KEY بودند، هیچ‌کاری نمی‌کرد و آیتم‌ها نمایش
+        //   داده می‌شدند (چون renderTasksView از DB_KEY می‌خواند). ولی اگر یک
+        //   رندر قبلی آیتم‌ها را فیلتر/پاک کرده بود، گروه خالی می‌ماند تا cache
+        //   دوباره پر شود. حالا: همیشه آیتم‌های محلی برای این گروه را حفظ کن،
+        //   cache را اگر خالی است از DB_KEY self-heal کن، و حتماً یک رندر بزن.
         try {
             const cacheKey = 'net_tasks_cache_' + g.code;
             const cached = localStorage.getItem(cacheKey);
+            const items = JSON.parse(localStorage.getItem(DB_KEY) || '[]');
+            const _isSysNet = (typeof g.code === 'string') && (g.code.indexOf('EVSRV-') === 0 || g.code === 'EVSRV' || g.code.indexOf('MVSRV-') === 0 || g.code === 'MVSRV');
             if (cached) {
                 const cd = JSON.parse(cached);
                 const _pd = netPendLoad().filter(function(p) { return p.kind === 'del'; }).map(function(p) { return p.netId; });
                 NET_STATE.tasks = cd.filter(function(t) { return !t.deleted && _pd.indexOf(t.id) < 0; });
-                // 🔧 v289.75: بازسازی آیتم‌های محلی از cache (مثل رویدادها)
-                const items = JSON.parse(localStorage.getItem(DB_KEY) || '[]');
+                // بازسازی آیتم‌های محلی از cache (مثل رویدادها)
                 const rebuilt = netRebuildLocalFromCache(g, items, cacheKey);
                 if (rebuilt.length !== items.length) {
                     localStorage.setItem(DB_KEY, JSON.stringify(rebuilt));
                 }
                 netSyncToMain();
+            } else if (_isSysNet) {
+                // cache نیست ولی گروه سیستمی است — آیتم‌های محلی در DB_KEY را
+                // حفظ کن. اگر آیتم محلی هست، cache را از آن‌ها self-heal کن.
+                const localForGroup = items.filter(function(x) { return x.netCode === g.code && x.netId; });
+                if (localForGroup.length) {
+                    const _pd2 = netPendLoad().filter(function(p) { return p.kind === 'del'; }).map(function(p) { return p.netId; });
+                    NET_STATE.tasks = localForGroup.filter(function(x) { return _pd2.indexOf(x.netId) < 0; }).map(function(x) {
+                        return { id: x.netId, title: x.text, deadline: x.deadline, done: !!x.done, deleted: false, cancelled: !!x.cancelled, suspended: !!x.suspended, urgent: !!x.urgent, pinned: !!x.pinned, subgroup_id: x.subgroupId || null, owner_name: x.netOwner || '', owner_id: x.netOwnerId || '', assignee_name: x.netAssignee || '', assignee_id: x.netAssigneeId || '', created_at: x.createdAt || new Date().toISOString() };
+                    });
+                    // self-heal cache از آیتم‌های محلی
+                    try { localStorage.setItem(cacheKey, JSON.stringify(NET_STATE.tasks)); } catch(eSh) {}
+                    netSyncToMain();
+                }
+                // اگر نه cache بود و نه آیتم محلی — واقعاً خالی است؛ کاری نکن
             }
+            // حتماً یک رندر بزن تا آیتم‌های محلی (اگر هست) نمایش داده شوند
+            if (typeof currentView !== 'undefined' && (currentView === 'tasks' || currentView === 'groups')) { try { render(); } catch(eR) {} }
         } catch(e) {}
         return;
     }
@@ -27968,7 +28136,10 @@ async function netLoadTasks() {
             netSyncToMain();
         } else if (r.error) {
             // 🔧 v289.69: خطای شبکه — cache محلی را نمایش بده، پاک نکن
+            // 🔧 v289.80: اگر cache نیست ولی آیتم محلی هست، آن‌ها را حفظ کن + رندر.
             const cached = localStorage.getItem(cacheKey);
+            const items = JSON.parse(localStorage.getItem(DB_KEY) || '[]');
+            const _isSysNetErr = (typeof g.code === 'string') && (g.code.indexOf('EVSRV-') === 0 || g.code === 'EVSRV' || g.code.indexOf('MVSRV-') === 0 || g.code === 'MVSRV');
             if (cached) {
                 try {
                     const cd = JSON.parse(cached);
@@ -27978,35 +28149,59 @@ async function netLoadTasks() {
                     // ریشه — قبلاً فقط NET_STATE.tasks را set می‌کرد ولی netSyncToMain
                     // صدا نمی‌زد، پس آیتم‌ها در DB_KEY محلی قرار نمی‌گرفتند و
                     // renderTasksView (که از getDB/DB_KEY می‌خواند) خالی می‌ماند.
-                    const items = JSON.parse(localStorage.getItem(DB_KEY) || '[]');
                     const rebuilt = netRebuildLocalFromCache(g, items, cacheKey);
                     if (rebuilt.length !== items.length) {
                         localStorage.setItem(DB_KEY, JSON.stringify(rebuilt));
                     }
                     netSyncToMain();
                 } catch(e3) { /* cache خراب — دست نزن */ }
+            } else if (_isSysNetErr) {
+                // cache نیست ولی گروه سیستمی است — آیتم‌های محلی در DB_KEY را حفظ کن
+                const localForGroup = items.filter(function(x) { return x.netCode === g.code && x.netId; });
+                if (localForGroup.length) {
+                    const _pd2 = netPendLoad().filter(function(p) { return p.kind === 'del'; }).map(function(p) { return p.netId; });
+                    NET_STATE.tasks = localForGroup.filter(function(x) { return _pd2.indexOf(x.netId) < 0; }).map(function(x) {
+                        return { id: x.netId, title: x.text, deadline: x.deadline, done: !!x.done, deleted: false, cancelled: !!x.cancelled, suspended: !!x.suspended, urgent: !!x.urgent, pinned: !!x.pinned, subgroup_id: x.subgroupId || null, owner_name: x.netOwner || '', owner_id: x.netOwnerId || '', assignee_name: x.netAssignee || '', assignee_id: x.netAssigneeId || '', created_at: x.createdAt || new Date().toISOString() };
+                    });
+                    try { localStorage.setItem(cacheKey, JSON.stringify(NET_STATE.tasks)); } catch(eSh) {}
+                }
+                // اگر نه cache بود و نه آیتم محلی — NET_STATE.tasks را دست نزن (پاک نکن)
             }
-            // اگر cache نیست، NET_STATE.tasks را دست نزن (پاک نکن)
+            // حتماً رندر بزن تا آیتم‌های محلی (اگر هست) نمایش داده شوند
+            if (typeof currentView !== 'undefined' && (currentView === 'tasks' || currentView === 'groups')) { try { render(); } catch(eR) {} }
         }
         // اگر r.data خالی است ولی error نیست (گروه واقعاً خالی است) — دست نزن
         // تا cache قبلی یا تسک‌های محلی بمانند.
     } catch(e) {
         // 🔧 v289.69: قطعی شبکه — cache محلی را نمایش بده
+        // 🔧 v289.80: اگر cache نیست ولی آیتم محلی هست، آن‌ها را حفظ کن + رندر.
         const cached = localStorage.getItem(cacheKey);
+        const items = JSON.parse(localStorage.getItem(DB_KEY) || '[]');
+        const _isSysNetCatch = (typeof g.code === 'string') && (g.code.indexOf('EVSRV-') === 0 || g.code === 'EVSRV' || g.code.indexOf('MVSRV-') === 0 || g.code === 'MVSRV');
         if (cached) {
             try {
                 const cd = JSON.parse(cached);
                 const _pd2 = netPendLoad().filter(function(p) { return p.kind === 'del'; }).map(function(p) { return p.netId; });
                 NET_STATE.tasks = cd.filter(function(t) { return !t.deleted && _pd2.indexOf(t.id) < 0; });
                 // 🔧 v289.75: بازسازی آیتم‌های محلی از cache (مثل رویدادها)
-                const items = JSON.parse(localStorage.getItem(DB_KEY) || '[]');
                 const rebuilt = netRebuildLocalFromCache(g, items, cacheKey);
                 if (rebuilt.length !== items.length) {
                     localStorage.setItem(DB_KEY, JSON.stringify(rebuilt));
                 }
                 netSyncToMain();
             } catch(e3) {}
+        } else if (_isSysNetCatch) {
+            const localForGroup = items.filter(function(x) { return x.netCode === g.code && x.netId; });
+            if (localForGroup.length) {
+                const _pd2 = netPendLoad().filter(function(p) { return p.kind === 'del'; }).map(function(p) { return p.netId; });
+                NET_STATE.tasks = localForGroup.filter(function(x) { return _pd2.indexOf(x.netId) < 0; }).map(function(x) {
+                    return { id: x.netId, title: x.text, deadline: x.deadline, done: !!x.done, deleted: false, cancelled: !!x.cancelled, suspended: !!x.suspended, urgent: !!x.urgent, pinned: !!x.pinned, subgroup_id: x.subgroupId || null, owner_name: x.netOwner || '', owner_id: x.netOwnerId || '', assignee_name: x.netAssignee || '', assignee_id: x.netAssigneeId || '', created_at: x.createdAt || new Date().toISOString() };
+                });
+                try { localStorage.setItem(cacheKey, JSON.stringify(NET_STATE.tasks)); } catch(eSh) {}
+            }
         }
+        // حتماً رندر بزن تا آیتم‌های محلی (اگر هست) نمایش داده شوند
+        if (typeof currentView !== 'undefined' && (currentView === 'tasks' || currentView === 'groups')) { try { render(); } catch(eR) {} }
     }
 }
 // BA-231: جهش مشترک روی تسک‌های یک گروه در بک‌اند گیت‌هاب
@@ -28556,6 +28751,47 @@ function netRebuildLocalFromCache(g, items, cacheKey) {
 }
 function netSyncGroupTasks(g, tasks) {
     if (!g || !g.code) return;
+    // 🔧 v289.76 (الزام کاربر: «بازهم گروه خالی می‌شود تا اتصال به سرور را
+    //   برنامه از دست می‌دهد»): ریشه — netSyncToMain از این تابع صدا زده می‌شد،
+    //   ولی وقتی آفلاین بود (!NET_STATE.sb)، تابع در خط ۲۸۵۵۹ early-return
+    //   می‌کرد و بلوک cache-rebuild (پایین‌تر) هرگز اجرا نمی‌شد. حالا ابتدا برای
+    //   گروه‌های سیستمی، cache محلی را بازسازی می‌کنیم (مثل رویدادها)، حتی اگر
+    //   آفلاین باشیم — سپس اگر سرور نیست برمی‌گردیم.
+    const _isSys0 = (typeof g.code === 'string') && (g.code.indexOf('EVSRV-') === 0 || g.code === 'EVSRV' || g.code.indexOf('MVSRV-') === 0 || g.code === 'MVSRV');
+    if (_isSys0 && !ghEnabled()) {
+        try {
+            const _items0 = JSON.parse(localStorage.getItem(DB_KEY) || '[]');
+            const _cacheKey0 = 'net_tasks_cache_' + g.code;
+            const _rebuilt0 = netRebuildLocalFromCache(g, _items0, _cacheKey0);
+            if (_rebuilt0.length !== _items0.length) {
+                localStorage.setItem(DB_KEY, JSON.stringify(_rebuilt0));
+                if (typeof currentView !== 'undefined' && (currentView === 'tasks' || currentView === 'groups')) { try { render(); } catch(e) {} }
+            }
+            // اگر cache خالی است ولی آیتم محلی هست، cache را از آیتم‌های محلی پر کن
+            // (self-healing) تا دفعات بعد هم درست کار کند.
+            try {
+                const _c0 = JSON.parse(localStorage.getItem(_cacheKey0) || '[]');
+                if (!Array.isArray(_c0) || !_c0.length) {
+                    const _local0 = _items0.filter(function(x) { return x.netCode === g.code && x.netId; });
+                    if (_local0.length) {
+                        const _asRows0 = _local0.map(function(x) {
+                            return {
+                                id: x.netId, title: x.text, deadline: x.deadline || null,
+                                done: !!x.done, completed_at: x.completedAt || null,
+                                cancelled: !!x.cancelled, suspended: !!x.suspended,
+                                urgent: !!x.urgent, pinned: !!x.pinned, deleted: false,
+                                subgroup_id: x.subgroupId || null,
+                                owner_name: x.netOwner || '', owner_id: x.netOwnerId || '',
+                                assignee_name: x.netAssignee || '', assignee_id: x.netAssigneeId || '',
+                                created_at: x.createdAt || new Date().toISOString()
+                            };
+                        });
+                        localStorage.setItem(_cacheKey0, JSON.stringify(_asRows0));
+                    }
+                }
+            } catch(_eSh) {}
+        } catch(e0) {}
+    }
     if (!NET_STATE.sb && !NET_STATE.gh) return;
     // 🔧 v289.69 (الزام کاربر: «وقتی دسترسی به اینترنت و سرور قطع می‌شود کل
     //   تسک‌های گروه پاک می‌شود — بسیار غلط است. تسک باید روی حافظه گوشی
@@ -28694,12 +28930,24 @@ function netSyncGroupTasks(g, tasks) {
         //   بمانند تا در آفلاین نمایش داده شوند. حذف واقعی فقط با tombstone
         //   صریح (t.deleted === true) انجام می‌شود، نه با غیبت در پاسخ سرور.
         const _isSysNetGroup2 = (typeof g.code === 'string') && (g.code.indexOf('EVSRV-') === 0 || g.code === 'EVSRV' || g.code.indexOf('MVSRV-') === 0 || g.code === 'MVSRV');
+        // 🔧 v289.76 (الزام کاربر: «بازهم گروه خالی می‌شود تا اتصال به سرور را
+        //   برنامه از دست می‌دهد»): ریشهٔ واقعی — این حلقه وقتی سرور حتی ۱ ردیف
+        //   هم برمی‌گرداند، بقیهٔ آیتم‌های محلیِ MVSRV/EVSRV را پاک می‌کرد (چون
+        //   فقط در serverTasks.length === 0 محافظت می‌شد). حالا برای گروه‌های
+        //   سیستمی، فقط با tombstone صریح (t.deleted === true در پاسخ سرور) پاک
+        //   کن — غیبت در پاسخ سرور هرگز پاک نمی‌کند، حتی اگر سرور ۱ ردیف برگرداند.
+        const _tombstonedIds = {};
+        if (_isSysNetGroup2) {
+            (serverTasks || []).forEach(function(t) { if (t && t.id && t.deleted === true) _tombstonedIds[t.id] = true; });
+        }
         for (let i = items.length - 1; i >= 0; i--) {
             const x = items[i];
             if (x.netCode === g.code && x.netId && !alive[x.netId]) {
-                // برای گروه‌های سیستمی، فقط اگر واقعاً tombstone شده (t.deleted=true)
-                // پاک کن. غیبت در پاسخ سرور (قطعی) = پاک نکن.
-                if (_isSysNetGroup2 && serverTasks.length === 0) continue;
+                // برای گروه‌های سیستمی، فقط tombstone صریح پاک می‌کند — نه غیبت.
+                if (_isSysNetGroup2) {
+                    if (_tombstonedIds[x.netId]) { items.splice(i, 1); changed = true; }
+                    continue;   // هرگز با غیبت پاک نکن
+                }
                 items.splice(i, 1); changed = true;
             }
         }
@@ -29098,10 +29346,28 @@ async function netLeaveMyGroup(code) {
 // BA-243: ساخت/ویرایش تسک شبکه‌ای با فرم خودِ برنامه — انتخاب «مسئول انجام» در مودال
 function netAssigneeMembersFor(code) {
     const g = NET_STATE.group || netActiveGroup();
-    if (g && g.code === code) return NET_STATE.members || [];
-    const mine = netMyGroups().find(function(x) { return x.code === code; });
-    const mem = (mine && mine.members) || [];
-    if (!mem.length) netEnsureMembersFor(code);   // K3: اعضا در حافظه نیست → پس‌زمینه از سرور
+    let mem;
+    if (g && g.code === code) mem = NET_STATE.members || [];
+    else {
+        const mine = netMyGroups().find(function(x) { return x.code === code; });
+        mem = (mine && mine.members) || [];
+        if (!mem.length) netEnsureMembersFor(code);   // K3: اعضا در حافظه نیست → پس‌زمینه از سرور
+    }
+    // 🔧 v289.76 (الزام کاربر: «پیشنهاد مسئول انجام ... باید نام نمایشی من در
+    //   منوی شبکه را قرار بدهد. ضمناً در قسمت اعضا در منوی شبکه هم همین اشتباه
+    //   هست»): ریشه — net_create_group نام گروه را به‌جای نام نمایشی سازنده در
+    //   net_members.display_name می‌نوشت. حالا ردیف خودِ من را با NET_STATE.myName
+    //   (نام نمایشی واقعی از تنظیمات شبکه) بازنویسی می‌کنیم تا هم انتخابگر
+    //   مسئول و هم لیست اعضا نام درست نشان دهند — حتی اگر دادهٔ سروری خراب باشد.
+    const me = netMyUid();
+    const myName = (typeof NET_STATE !== 'undefined' && NET_STATE.myName) ? NET_STATE.myName : '';
+    if (me && myName) {
+        mem = mem.map(function(m) {
+            return (m && m.user_id === me)
+                ? Object.assign({}, m, { display_name: myName })
+                : m;
+        });
+    }
     return mem;
 }
 // K3 (BA-249): واکشی اعضای یک گروه (حتی غیرفعال) در حافظه — تا «تغییر مسئول»
@@ -37732,6 +37998,11 @@ function openMoviesPanel() {
     document.getElementById('moviesOverlay').classList.add('active');
     navPush({ view: 'modal', type: 'movies' });
     trackModalOpen('movies');
+    // 🔧 v289.85 (الزام کاربر: «وارد منوی فیلم می‌شویم کلید فیلتر روی همه
+    //   باشد»): هر بار پنل باز می‌شود، فیلتر به 'all' بازنشانی شود.
+    _moviesFilter = 'all';
+    const btn = document.getElementById('mvFilterBtn');
+    if (btn) btn.textContent = '🎭 همه';
     moviesRenderFromServer();
     // 🔧 v289.63: تضمین محلیِ حضور گروه MVSRV در صفحه اصلی (بدون RPC، امن).
     try { if (typeof moviesEnsureGroupLocal === 'function') moviesEnsureGroupLocal(); } catch(e) {}
@@ -37767,75 +38038,79 @@ const NEWS_MAG_CACHE_MS = 30 * 60 * 1000; // ۳۰ دقیقه
 
 // دسته‌بندی‌های خبری — هر دسته چند منبع RSS فارسی دارد
 // 🔧 v289.61: منابع کلاینت fallback هم گسترش یافت (مثل FEEDS سرور).
+// 🔧 v289.82 (الزام کاربر: «ویکی‌پدیا را از منابع سرچ اخبار حذف کن» +
+//   «خودت را جای من بگذار و واقعی تستش کن»):
+//   🔁 تست زنده همهٔ فیدها انجام شد. فیدهای زیر 404/403/timeout شدند و حذف شدند:
+//   • isna.ir/rss/political و همهٔ دسته‌های ایسنا (فقط /rss اصلی کار می‌کند)
+//   • irna.ir/rss/political (فقط /rss اصلی)
+//   • yjc.ir/rss (404)
+//   • mehrnews.com/rss/<url-encoded> (همه 404 — فقط /rss اصلی کار می‌کند)
+//   • financialtribune.com/rss (۰ آیتم)
+//   • feeds.content.dowjones.io/public/rss/RDJMarketsMain (404)
+//   • feeds.washingtonpost.com/rss/world و /sports (timeout)
+//   • espn.com/espn/rss/rss (403)
+//   جایگزین: همهٔ دسته‌های ایسنا/مهر از فید اصلی /rss می‌آیند (cat توی edge function
+//   اعمال می‌شود). کلاینت فقط فید را fetch می‌کند، پس تکرار فید اصلی در چند دسته
+//   اشکالی ندارد — rss2json همهٔ آیتم‌ها را می‌دهد و کلاینت بر اساس کلمات کلیدی
+//   فیلتر نمی‌کند.
 const NEWS_CATEGORIES = {
     political:   { label: 'سیاسی',          icon: '🏛️', feeds: [
-        'https://www.mehrnews.com/rss', 'https://www.isna.ir/rss/political',
-        'https://www.irna.ir/rss/political', 'https://feeds.bbci.co.uk/persian/rss.xml',
+        'https://www.mehrnews.com/rss', 'https://www.isna.ir/rss',
+        'https://www.irna.ir/rss', 'https://feeds.bbci.co.uk/persian/rss.xml',
         'https://feeds.bbci.co.uk/news/world/rss.xml', 'https://rss.politico.com/politics-news.xml'
     ]},
     economic:    { label: 'اقتصادی',         icon: '💰', feeds: [
-        'https://www.mehrnews.com/rss/%D8%A7%D9%82%D8%AA%D8%B5%D8%A7%D8%AF',
-        'https://www.isna.ir/rss/economy',
-        'https://financialtribune.com/rss',
+        'https://www.mehrnews.com/rss', 'https://www.isna.ir/rss',
         'https://www.donya-e-eqtesad.com/rss',
         'https://feeds.bbci.co.uk/news/business/rss.xml',
         'https://rss.nytimes.com/services/xml/rss/nyt/Business.xml',
         'https://www.economist.com/finance-and-economics/rss.xml'
     ]},
     sports:      { label: 'ورزشی',           icon: '⚽', feeds: [
-        'https://www.mehrnews.com/rss/%D9%88%D8%B1%D8%B2%D8%B4',
-        'https://www.isna.ir/rss/sport',
+        'https://www.mehrnews.com/rss', 'https://www.isna.ir/rss',
         'https://feeds.bbci.co.uk/sport/rss.xml',
-        'https://www.skysports.com/rss/12040',
-        'https://feeds.washingtonpost.com/rss/sports'
+        'https://www.skysports.com/rss/12040'
     ]},
     cinema:      { label: 'سینما',           icon: '🎬', feeds: [
-        'https://www.mehrnews.com/rss/%D8%B3%DB%8C%D9%86%D9%85%D8%A7',
-        'https://www.isna.ir/rss/culture-art',
+        'https://www.mehrnews.com/rss', 'https://www.isna.ir/rss',
         'https://www.variety.com/feed/', 'https://www.hollywoodreporter.com/feed/',
         'https://rss.nytimes.com/services/xml/rss/nyt/Movies.xml', 'https://www.tmz.com/rss.xml'
     ]},
     theater:     { label: 'تئاتر',           icon: '🎭', feeds: [
-        'https://www.mehrnews.com/rss/%D9%81%D8%B1%D9%87%D9%86%DA%AF-%D9%88-%D9%87%D9%86%D8%B1',
-        'https://www.isna.ir/rss/culture-art'
+        'https://www.mehrnews.com/rss', 'https://www.isna.ir/rss'
     ]},
     music:       { label: 'موسیقی',          icon: '🎵', feeds: [
-        'https://www.mehrnews.com/rss/%D9%85%D9%88%D8%B3%DB%8C%D9%82%DB%8C',
-        'https://www.isna.ir/rss/culture-art',
+        'https://www.mehrnews.com/rss', 'https://www.isna.ir/rss',
         'https://www.billboard.com/feed/', 'https://www.rollingstone.com/feed/'
     ]},
     iran:        { label: 'ایران',           icon: '🇮🇷', feeds: [
         'https://www.mehrnews.com/rss', 'https://www.isna.ir/rss',
         'https://www.irna.ir/rss', 'https://www.khabaronline.ir/rss',
-        'https://www.mashreghnews.ir/rss', 'https://www.yjc.ir/rss',
+        'https://www.mashreghnews.ir/rss',
         'https://www.ilna.news/feeds', 'https://www.etemadonline.com/feed',
         'https://www.tehrantimes.com/rss', 'https://feeds.bbci.co.uk/persian/rss.xml'
     ]},
     world:       { label: 'جهان',            icon: '🌍', feeds: [
         'https://feeds.bbci.co.uk/news/world/rss.xml',
         'https://rss.nytimes.com/services/xml/rss/nyt/World.xml',
-        'https://feeds.washingtonpost.com/rss/world',
         'https://www.aljazeera.com/xml/rss/all.xml',
         'https://feeds.feedburner.com/Reuters/worldNews',
         'https://news.yahoo.com/rss/', 'https://feeds.nbcnews.com/nbcnews/public/news',
         'https://www.economist.com/the-world-this-week/rss.xml'
     ]},
     forex:       { label: 'فارکس',           icon: '💱', feeds: [
-        'https://www.isna.ir/rss/economy',
-        'https://financialtribune.com/rss',
+        'https://www.isna.ir/rss',
         'https://www.investing.com/rss/news_25.rss',
-        'https://feeds.content.dowjones.io/public/rss/RDJMarketsMain'
+        'https://rss.nytimes.com/services/xml/rss/nyt/Business.xml'
     ]},
     us_economy:  { label: 'اقتصاد آمریکا',   icon: '🇺🇸', feeds: [
-        'https://feeds.content.dowjones.io/public/rss/RDJMarketsMain',
-        'https://feeds.bbci.co.uk/news/business/rss.xml',
         'https://www.cnbc.com/id/10001147/device/rss/rss.html',
+        'https://feeds.bbci.co.uk/news/business/rss.xml',
         'https://rss.nytimes.com/services/xml/rss/nyt/Business.xml',
         'https://feeds.washingtonpost.com/rss/business'
     ]},
     technology:  { label: 'تکنولوژی',        icon: '💻', feeds: [
-        'https://www.mehrnews.com/rss/%D8%B9%D9%84%D9%85-%D9%88-%D9%81%D9%86%D8%A7%D9%88%D8%B1%DB%8C',
-        'https://www.isna.ir/rss/science-tech',
+        'https://www.mehrnews.com/rss', 'https://www.isna.ir/rss',
         'https://www.zoomg.ir/feed/', 'https://www.digiato.com/feed/',
         'https://feeds.feedburner.com/TechCrunch/', 'https://www.theverge.com/rss/index.xml',
         'https://www.wired.com/feed/rss', 'https://www.engadget.com/rss.xml',
@@ -37844,29 +38119,24 @@ const NEWS_CATEGORIES = {
         'https://feeds.bbci.co.uk/news/technology/rss.xml'
     ]},
     health:      { label: 'سلامت',           icon: '⚕️', feeds: [
-        'https://www.isna.ir/rss/health',
-        'https://www.mehrnews.com/rss/%D8%A8%D9%87%D8%AF%D8%A7%D8%B4%D8%AA',
+        'https://www.mehrnews.com/rss', 'https://www.isna.ir/rss',
         'https://rss.nytimes.com/services/xml/rss/nyt/Health.xml',
         'https://feeds.bbci.co.uk/news/health/rss.xml'
     ]},
     science:     { label: 'علم',             icon: '🔬', feeds: [
-        'https://www.isna.ir/rss/science-tech',
-        'https://www.mehrnews.com/rss/%D8%B9%D9%84%D9%85-%D9%88-%D9%81%D9%86%D8%A7%D9%88%D8%B1%DB%8C',
+        'https://www.mehrnews.com/rss', 'https://www.isna.ir/rss',
         'https://www.sciencedaily.com/rss/all.xml', 'https://www.nature.com/nature.rss',
         'https://rss.nytimes.com/services/xml/rss/nyt/Science.xml'
     ]},
     culture:     { label: 'فرهنگ و ادبیات',  icon: '📚', feeds: [
-        'https://www.mehrnews.com/rss/%D9%81%D8%B1%D9%87%D9%86%DA%AF-%D9%88-%D9%87%D9%86%D8%B1',
-        'https://www.isna.ir/rss/culture-art',
+        'https://www.mehrnews.com/rss', 'https://www.isna.ir/rss',
         'https://feeds.washingtonpost.com/rss/lifestyle'
     ]},
     environment: { label: 'محیط زیست',      icon: '🌱', feeds: [
-        'https://www.isna.ir/rss/environment',
-        'https://www.mehrnews.com/rss/%D9%85%D8%AD%DB%8C%D8%B7-%D8%B2%DB%8C%D8%B3%D8%AA'
+        'https://www.mehrnews.com/rss', 'https://www.isna.ir/rss'
     ]},
     education:   { label: 'آموزش',           icon: '🎓', feeds: [
-        'https://www.isna.ir/rss/social',
-        'https://www.mehrnews.com/rss/%D8%A2%D9%85%D9%88%D8%B2%D8%B4'
+        'https://www.mehrnews.com/rss', 'https://www.isna.ir/rss'
     ]}
 };
 
@@ -37984,7 +38254,22 @@ async function newsMagFetchAll() {
                 _newsServerReachable = true;
                 if (data && data.ok && Array.isArray(data.news) && data.news.length > 0) {
                     // تبدیل فرمت سرور به فرمت کلاینت
-                    const dedup = data.news.map(function(n) {
+                    // 🔧 v289.84 (الزام کاربر: «چرا هنوز سایت fa.wikipedia.org
+                    //   اخبار می‌آورد»): ریشه — ردیف‌های قدیمیِ جمع‌آوری‌شده از
+                    //   ویکی‌پدیا هنوز در جدول news_items هستند (قبل از حذف فید).
+                    //   رفع: کلاینت هم هر موردی که link یا source آن ویکی‌پدیا است
+                    //   را فیلتر می‌کند. این تا زمانی که edge function جدید deploy
+                    //   شود و ردیف‌های قدیمی پاک شوند، حفاظت است.
+                    const dedup = data.news
+                        .filter(function(n) {
+                            const link = String(n.link || '');
+                            const src = String(n.sources || '') + String(n.source || '');
+                            if (link.indexOf('wikipedia.org') >= 0) return false;
+                            if (src.indexOf('wikipedia.org') >= 0) return false;
+                            if (link.indexOf('fa.wikipedia') >= 0) return false;
+                            return true;
+                        })
+                        .map(function(n) {
                         let sourcesArr = [], catsArr = [];
                         try { sourcesArr = typeof n.sources === 'string' ? JSON.parse(n.sources) : (n.sources || []); } catch(e) {}
                         try { catsArr = typeof n.cats === 'string' ? JSON.parse(n.cats) : (n.cats || []); } catch(e) {}
@@ -38039,11 +38324,22 @@ async function newsMagFetchAll() {
         if (statusEl) statusEl.textContent = '⏳ دریافت ' + toPersianNumber(fetched) + ' از ' + toPersianNumber(feeds.length) + ' منبع...';
     }));
     // 🔧 v289.59: فیلتر ۲۴ ساعت گذشته (الزام کاربر)
+    // 🔧 v289.84: فیلتر ویکی‌پدیا (دفاع، اگر فید محلی هم ویکی‌پدیا داشت)
     const cutoff = Date.now() - 24 * 60 * 60 * 1000;
-    const fresh = allNews.filter(function(n) { return (n.pubDateTs || 0) >= cutoff; });
+    const noWiki = allNews.filter(function(n) {
+        const link = String(n.link || '');
+        const src = String(n.source || '');
+        if (link.indexOf('wikipedia.org') >= 0) return false;
+        if (src.indexOf('wikipedia.org') >= 0) return false;
+        if (link.indexOf('fa.wikipedia') >= 0) return false;
+        return true;
+    });
+    const fresh = noWiki.filter(function(n) { return (n.pubDateTs || 0) >= cutoff; });
+    // اگر هیچ چیز تازه‌ای نبود، کل noWiki را نگه دار
+    const pool = fresh.length > 0 ? fresh : noWiki;
     // 🔧 v289.59: اهمیت = تعداد منابع (تکرار بین منابع) — الزام کاربر
     const groups = {};
-    fresh.forEach(function(n) {
+    pool.forEach(function(n) {
         const key = (n.title || '').trim().toLowerCase().replace(/[«»"'`'']/g, '').replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').slice(0, 100);
         if (!key) return;
         if (!groups[key]) { groups[key] = { items: [], sources: {} }; }
@@ -38057,8 +38353,9 @@ async function newsMagFetchAll() {
         best.sourceCount = Object.keys(g.sources).length;
         return best;
     });
-    // سورت: اهمیت (sourceCount) نزولی، بعد زمان نزولی
-    dedup.sort(function(a, b) { return (b.sourceCount || 1) - (a.sourceCount || 1) || (b.pubDateTs || 0) - (a.pubDateTs || 0); });
+    // 🔧 v289.82 (الزام کاربر: «اخبار جدیدتر در بالا قرار گیرند»):
+    //   سورت: زمان نزولی (جدیدترین اول)، بعد اهمیت (sourceCount) نزولی.
+    dedup.sort(function(a, b) { return (b.pubDateTs || 0) - (a.pubDateTs || 0) || (b.sourceCount || 1) - (a.sourceCount || 1); });
     // 🔧 v289.66 (الزام کاربر: «اخبار انگلیسی ترجمه نمی‌شوند»): ترجمهٔ سمت
     //   کلاینت با MyMemory — ۳۰ خبر برتر (برای نرخ‌محدود). بقیه همان انگلیسی
     //   می‌مانند (یا بعد از scroll کاربر ترجمه می‌شوند).
@@ -38370,18 +38667,22 @@ function moviesStatus(msg, isError) {
 async function moviesSyncNow(silent) {
     const sb = (typeof NET_STATE !== 'undefined') ? NET_STATE.sb : null;
     if (!sb) {
-        if (!silent) showToast('❌ ابتدا شبکه را وصل کنید');
-        moviesStatus('شبکه وصل نیست', true);
+        // 🔧 v289.87: حتی بدون شبکه، fallback کلاینت از TMDB را نشان بده.
+        if (!silent) showToast('📡 شبکه وصل نیست — حالت کلاینت از TMDB');
+        moviesRenderFromClientFallback();
         return;
     }
     const uid = (typeof netMyUid === 'function') ? netMyUid() : '';
     if (!uid) {
-        if (!silent) showToast('❌ uid نیست — ابتدا وارد شوید');
+        // 🔧 v289.87: بدون ورود هم fallback کلاینت را نشان بده.
+        if (!silent) showToast('📡 ورود نشده — حالت کلاینت از TMDB');
+        moviesRenderFromClientFallback();
         return;
     }
     const fnUrl = moviesFnUrl();
     if (!fnUrl) {
-        if (!silent) showToast('❌ تنظیمات شبکه نیست');
+        if (!silent) showToast('📡 تنظیمات شبکه نیست — حالت کلاینت از TMDB');
+        moviesRenderFromClientFallback();
         return;
     }
     // 🔧 v289.67 (الزام کاربر: «آپدیت دستی خراب + گروه خالی»):
@@ -38446,8 +38747,13 @@ async function moviesSyncNow(silent) {
             }
         } catch(e) {}
     } catch (e) {
-        if (!silent) showToast('❌ خطا در آپدیت');
-        moviesStatus('خطا: ' + (e.message || e), true);
+        if (!silent) showToast('❌ خطا در آپدیت سرور — fallback کلاینت از TMDB');
+        moviesStatus('خطای سرور — حالت کلاینت از TMDB: ' + (e.message || e), true);
+        // 🔧 v289.87 (الزام کاربر: «خراب است آپدیت فیلم و سریال هیچ چیزی نمی‌آورد»):
+        //   ریشه — اگر edge function خطا می‌داد یا timeout می‌خورد، کلاینت هیچ‌چیز
+        //   نشان نمی‌داد. حالا در صورت شکست سرور، مستقیم از TMDB (با پراکسی‌های
+        //   عمومی CORS) fetch می‌کنیم تا کاربر چیزی ببیند.
+        try { moviesRenderFromClientFallback(); } catch(e2) {}
     }
 }
 
@@ -38486,33 +38792,59 @@ function stripMediaFromTaskText(item) {
 }
 
 function parseMovieTaskTitle(titleStr) {
-    const out = { titleEn: '', titleFa: '', meta: '', overview: '', poster: '', tmdbUrl: '', imdbUrl: '' };
+    const out = { titleEn: '', titleFa: '', meta: '', overview: '', poster: '', tmdbUrl: '', imdbUrl: '', kind: '' };
     const lines = String(titleStr || '').split('\n');
+    let firstNonIcon = true;
     for (const ln of lines) {
         const t = ln.trim();
         if (!t) continue;
-        if (t.indexOf('[') === 0 && t.indexOf(']') === t.length - 1) {
-            out.titleFa = t.replace(/^\[|\]$/g, '');
-        } else if (t.indexOf('📖 ') === 0) {
+        // 🔧 v289.82: خط اول حالا با آیکن 🎬 یا 📺 شروع می‌شود.
+        //   «🎬 عنوان فارسی (English Title)» یا «📺 عنوان فارسی (English Title)»
+        //   ابتدا آیکن را تشخیص بده و kind را تنظیم کن.
+        let body = t;
+        if (firstNonIcon) {
+            if (t.indexOf('🎬 ') === 0) { out.kind = 'movie'; body = t.slice(2).trim(); }
+            else if (t.indexOf('📺 ') === 0) { out.kind = 'tv'; body = t.slice(2).trim(); }
+        }
+        firstNonIcon = false;
+        if (t.indexOf('📖 ') === 0) {
             out.overview = t.slice(3).trim();
-        } else if (t.indexOf('🖼️ ') === 0) {
+            continue;
+        }
+        if (t.indexOf('🖼️ ') === 0) {
             out.poster = t.slice(3).trim();
-        } else if (t.indexOf('🔗 ') === 0) {
+            continue;
+        }
+        if (t.indexOf('🔗 ') === 0) {
             out.tmdbUrl = t.slice(3).trim();
-        } else if (t.indexOf('🎬 ') === 0 && t.slice(3).indexOf('http') === 0) {
+            continue;
+        }
+        if (t.indexOf('🎬 ') === 0 && t.slice(3).indexOf('http') === 0) {
             out.imdbUrl = t.slice(3).trim();
-        } else if (t.indexOf('🎬 ') === 0 || t.indexOf('📺 ') === 0) {
+            continue;
+        }
+        if (t.indexOf('·') >= 0 && (t.indexOf('🎬 ') === 0 || t.indexOf('📺 ') === 0 || t.indexOf('فیلم') >= 0 || t.indexOf('سریال') >= 0)) {
             out.meta = t;
-        } else if (!out.titleEn && !out.titleFa) {
-            // 🔧 v289.69: فرمت جدید — خط اول = عنوان فارسی (تنها)
-            out.titleFa = t;
-        } else if (!out.titleEn) {
-            out.titleEn = t;
+            continue;
+        }
+        // 🔧 v289.81/v289.82: فرمت جدید — خط اول = «[🎬/📺 ] عنوان فارسی (English)»
+        //   یا فقط «عنوان فارسی». عنوان انگلیسی داخل پرانتز است.
+        if (!out.titleFa && !out.titleEn) {
+            // تشخیص پرانتز انگلیسی
+            const m = body.match(/^(.*?)\s*\(([^)]+)\)\s*$/);
+            if (m && m[1] && m[2]) {
+                out.titleFa = m[1].trim();
+                out.titleEn = m[2].trim();
+            } else if (body.indexOf('[') === 0 && body.indexOf(']') === body.length - 1) {
+                // فرمت قدیمی [titleFa]
+                out.titleFa = body.replace(/^\[|\]$/g, '');
+            } else {
+                out.titleFa = body;
+            }
         } else if (!out.meta && t.indexOf('·') >= 0) {
             out.meta = t;
         } else if (!out.overview) {
-            // 🔧 v289.69: خط آخر = خلاصه فارسی (بدون پیشوند 📖)
-            out.overview = t;
+            out.overview = body;
         }
     }
     return out;
@@ -38623,20 +38955,23 @@ function moviesRenderCards(rows, body, offline) {
         html += '<div style="font-size:10px;color:#FF8F00;padding:4px 8px 8px;">📡 حالت آفلاین — داده از حافظه گوشی (به‌محض وصل شدن اینترنت به‌روز می‌شود).</div>';
     }
     for (const t of rows) {
-        const isMovie = t.kind === 'movie';
-        const icon = isMovie ? '🎬' : '📺';
         const p = parseMovieTaskTitle(t.title);
+        // 🔧 v289.82: kind را از تسک یا از parse بگیر (parse آیکن 🎬/📺 را تشخیص می‌دهد)
+        const _kind = t.kind || p.kind || '';
+        const isMovie = (_kind === 'movie') || (!_kind && (t.title || '').indexOf('🎬') === 0);
+        const icon = isMovie ? '🎬' : '📺';
         const doneCls = t.done ? ' style="opacity:0.55;"' : '';
         html += '<div class="mv-card"' + doneCls + '>';
         html += '<div class="mv-card-head">';
         html += '<span class="mv-icon">' + icon + '</span>';
         html += '<div class="mv-titles">';
-        // 🔧 v289.71: فرمت جدید فقط titleFa دارد. اگر titleEn نیست، titleFa اصلی.
-        if (p.titleEn) {
-            html += '<div class="mv-title-en"' + (t.done ? ' style="text-decoration:line-through;"' : '') + '>' + escapeHtml(p.titleEn) + '</div>';
-            if (p.titleFa) html += '<div class="mv-title-fa"' + (t.done ? ' style="text-decoration:line-through;"' : '') + '>' + escapeHtml(p.titleFa) + '</div>';
-        } else if (p.titleFa) {
+        // 🔧 v289.84 (الزام کاربر: «ترجمه فارسی نام فیلم قبل از اسم انگلیسی
+        //   آن بیاید»): فارسی اول (بزرگ‌تر)، انگلیسی زیر آن (کوچک‌تر).
+        if (p.titleFa) {
             html += '<div class="mv-title-fa"' + (t.done ? ' style="text-decoration:line-through;"' : '') + ' style="font-size:15px;font-weight:600;">' + escapeHtml(p.titleFa) + '</div>';
+        }
+        if (p.titleEn && p.titleEn !== p.titleFa) {
+            html += '<div class="mv-title-en"' + (t.done ? ' style="text-decoration:line-through;"' : '') + ' style="font-size:12px;color:#555;margin-top:2px;">' + escapeHtml(p.titleEn) + '</div>';
         }
         if (p.meta) html += '<div class="mv-meta">' + escapeHtml(p.meta) + '</div>';
         html += '</div>';
@@ -38692,163 +39027,177 @@ async function moviesFetchFromTmdbClient() {
     if (_moviesClientCache && _moviesClientCache.length > 0 && (now - _moviesClientCacheTs) < cacheMs) return _moviesClientCache;
     const rows = [];
     let anySuccess = false;   // 🔧 v289.59: ردیابی آیا حداقل یک صفحه موفق بود
-    const fetchPage = async (kind, page) => {
-        // 🔧 v289.59: مسیر اول مستقیم TMDB، مسیر دوم از طریق edge-function-proxy
-        //    (اگر TMDB از IP کاربر مسدود باشد — رایج در ایران).
-        const urls = [
-            'https://api.themoviedb.org/3/trending/' + kind + '/day?api_key=' + TMDB_API_KEY + '&page=' + page,
-        ];
-        // اگر resolveFnName موجود است، مسیر پراکسی سرور را هم امتحان کن
+    // 🔧 v289.86 (الزام کاربر: «هیچ چیز نمی‌آید» + «هر دو نام» + «خلاصه فارسی»):
+    //   ریشه — قبلاً از /trending استفاده می‌کرد که فیلم‌های قدیمی هم می‌آورد و
+    //   titleFa=null بود. حالا مثل edge function از discover با fa-IR + en-US
+    //   استفاده می‌کنیم. فیلتر: primary_release_year=سال جاری (فیلم) و
+    //   air_date=سال جاری (سریال). آمریکا + انگلیسی + vote_count>=200.
+    //   TMDB خودش با fa-IR عنوان فارسی + خلاصه فارسی دارد — هیچ ترجمه لازم نیست.
+    const yearNow = new Date().getUTCFullYear();
+    const buildDiscoverUrls = (kind, lang, page) => {
+        const base = 'https://api.themoviedb.org/3/discover/' + kind + '?api_key=' + TMDB_API_KEY +
+            '&language=' + lang + '&sort_by=popularity.desc' +
+            '&with_origin_country=US&with_original_language=en&vote_count.gte=200&page=' + page;
+        if (kind === 'movie') return base + '&primary_release_year=' + yearNow;
+        return base + '&air_date.gte=' + yearNow + '-01-01&air_date.lte=' + yearNow + '-12-31';
+    };
+    // 🔧 v289.87 (الزام کاربر: «خراب است آپدیت فیلم و سریال هیچ چیزی نمی‌آورد»):
+    //   ریشه — از ایران، TMDB مستقیم (api.themoviedb.org) اغلب مسدود/قطع است و
+    //   edge-function-proxy ممکن است هنوز deploy نشده باشد. پس چند مسیر پراکسی
+    //   عمومی (CORS) را هم امتحان می‌کنیم. ترتیب: مستقیم → edge proxy →
+    //   allorigins/win/get (JSON unwrapped) → allorigins/win/raw → codetabs.
+    //   allorigins/win/get یک wrapper JSON است: { contents: "<body>", status: {...} }
+    //   پس باید d.contents را JSON.parse کنیم.
+    const buildProxiedUrls = (directUrl) => {
+        const urls = [{ url: directUrl, wrap: false }];
         if (typeof resolveFnNameSync === 'function') {
             try {
                 const fn = resolveFnNameSync('proxy');
-                // 🔧 v289.59: از netSettings/NET_DEFAULTS بگیر، نه SUPABASE_URL (که وجود ندارد).
                 const st = (typeof netSettings === 'function' && netSettings()) || null;
                 const sbUrl = (st && st.url) || ((typeof NET_DEFAULTS !== 'undefined') ? NET_DEFAULTS.url : '');
                 if (fn && sbUrl) {
-                    urls.push(sbUrl.replace(/\/$/, '') + '/functions/v1/' + fn + '?url=' + encodeURIComponent(urls[0]));
+                    urls.push({ url: sbUrl.replace(/\/$/, '') + '/functions/v1/' + fn + '?url=' + encodeURIComponent(directUrl), wrap: false });
                 }
             } catch(e) {}
         }
-        for (const url of urls) {
+        // پراکسی‌های عمومی (CORS-friendly). allorigins/win/get یک wrapper JSON است.
+        urls.push({ url: 'https://api.allorigins.win/get?url=' + encodeURIComponent(directUrl), wrap: true });
+        urls.push({ url: 'https://api.allorigins.win/raw?url=' + encodeURIComponent(directUrl), wrap: false });
+        urls.push({ url: 'https://api.codetabs.com/v1/proxy/?quest=' + encodeURIComponent(directUrl), wrap: false });
+        return urls;
+    };
+    const fetchJsonViaProxy = async (directUrl) => {
+        const paths = buildProxiedUrls(directUrl);
+        for (const p of paths) {
             try {
-                const res = await fetch(url, { method: 'GET' });
+                const res = await fetch(p.url, { method: 'GET' });
                 if (!res.ok) continue;
-                const data = await res.json();
-                if (data && Array.isArray(data.results)) {
-                    anySuccess = true;
-                    return data.results;
+                if (p.wrap) {
+                    const wrapper = await res.json();
+                    if (wrapper && typeof wrapper.contents === 'string') {
+                        try {
+                            const inner = JSON.parse(wrapper.contents);
+                            return inner;
+                        } catch(e) { continue; }
+                    }
+                    continue;
+                } else {
+                    const data = await res.json();
+                    return data;
                 }
             } catch (e) { /* مسیر بعدی */ }
+        }
+        return null;
+    };
+    const fetchPage = async (kind, lang, page) => {
+        const directUrl = buildDiscoverUrls(kind, lang, page);
+        const data = await fetchJsonViaProxy(directUrl);
+        if (data && Array.isArray(data.results)) {
+            anySuccess = true;
+            return data.results;
         }
         return [];
     };
     // 🔧 v289.62: گرفتن imdb_id + overview + runtime برای یک آیتم (موازی)
     const fetchDetails = async (kind, tmdbId) => {
         if (!tmdbId) return { imdbId: null, overview: '', runtime: null, season: null, episode: null };
-        const urls = [
-            'https://api.themoviedb.org/3/' + kind + '/' + tmdbId + '?api_key=' + TMDB_API_KEY + '&language=en-US&append_to_response=external_ids',
-        ];
-        if (typeof resolveFnNameSync === 'function') {
-            try {
-                const fn = resolveFnNameSync('proxy');
-                const st = (typeof netSettings === 'function' && netSettings()) || null;
-                const sbUrl = (st && st.url) || ((typeof NET_DEFAULTS !== 'undefined') ? NET_DEFAULTS.url : '');
-                if (fn && sbUrl) {
-                    urls.push(sbUrl.replace(/\/$/, '') + '/functions/v1/' + fn + '?url=' + encodeURIComponent(urls[0]));
-                }
-            } catch(e) {}
+        const directUrl = 'https://api.themoviedb.org/3/' + kind + '/' + tmdbId + '?api_key=' + TMDB_API_KEY + '&language=en-US&append_to_response=external_ids';
+        const d = await fetchJsonViaProxy(directUrl);
+        if (!d) return { imdbId: null, overview: '', runtime: null, season: null, episode: null };
+        const out = { imdbId: null, overview: '', runtime: null, season: null, episode: null };
+        if (d.external_ids && d.external_ids.imdb_id) out.imdbId = String(d.external_ids.imdb_id);
+        if (d.overview) out.overview = String(d.overview).slice(0, 400);
+        if (d.runtime) out.runtime = Number(d.runtime);
+        if (kind === 'tv' && d.last_episode_to_air) {
+            out.season = d.last_episode_to_air.season_number ? Number(d.last_episode_to_air.season_number) : null;
+            out.episode = d.last_episode_to_air.episode_number ? Number(d.last_episode_to_air.episode_number) : null;
         }
-        for (const url of urls) {
-            try {
-                const res = await fetch(url, { method: 'GET' });
-                if (!res.ok) continue;
-                const d = await res.json();
-                const out = { imdbId: null, overview: '', runtime: null, season: null, episode: null };
-                if (d.external_ids && d.external_ids.imdb_id) out.imdbId = String(d.external_ids.imdb_id);
-                if (d.overview) out.overview = String(d.overview).slice(0, 400);
-                if (d.runtime) out.runtime = Number(d.runtime);
-                if (kind === 'tv' && d.last_episode_to_air) {
-                    out.season = d.last_episode_to_air.season_number ? Number(d.last_episode_to_air.season_number) : null;
-                    out.episode = d.last_episode_to_air.episode_number ? Number(d.last_episode_to_air.episode_number) : null;
-                }
-                return out;
-            } catch (e) { /* مسیر بعدی */ }
-        }
-        return { imdbId: null, overview: '', runtime: null, season: null, episode: null };
+        return out;
     };
     // موازی: فیلم صفحه ۱+۲، TV صفحه ۱+۲
-    const [m1, m2, t1, t2] = await Promise.all([fetchPage('movie',1), fetchPage('movie',2), fetchPage('tv',1), fetchPage('tv',2)]);
-    // 🔧 v289.62: جمع‌آوری ۲۰ فیلم + ۲۰ سریال برتر برای details (محدودیت نرخ)
-    const movieItems = [];
-    for (const m of m1.concat(m2)) {
-        const title = String(m.title || m.original_title || '');
-        if (!title) continue;
-        const rating = parseFloat(String(m.vote_average || 0));
-        // 🔧 v289.71 (الزام کاربر: «در جستجوی فیلم و سریال هنوز انیمیشن‌ها
-        //   می‌آید»): فیلتر کامل — آمریکا + movie≥۷/tv≥۸ + بدون انیمه/مستند.
-        //   genre 16 = Animation، 99 = Documentary.
-        const genreIds = Array.isArray(m.genre_ids) ? m.genre_ids : [];
-        const countries = Array.isArray(m.origin_country) ? m.origin_country : [];
-        if (!rating || rating < 7) continue;
-        if (genreIds.indexOf(16) >= 0) continue;   // انیمیشن
-        if (genreIds.indexOf(99) >= 0) continue;   // مستند
-        if (countries.length && countries.indexOf('US') < 0) continue;   // فقط آمریکا
-        movieItems.push({ m, kind: 'movie' });
-        if (movieItems.length >= 20) break;
-    }
-    const tvItems = [];
-    for (const t of t1.concat(t2)) {
-        const name = String(t.name || t.original_name || '');
-        if (!name) continue;
-        const rating = parseFloat(String(t.vote_average || 0));
-        // 🔧 v289.71: فیلتر کامل برای سریال — tv≥۸ + بدون انیمه/مستند + آمریکا
-        const genreIds = Array.isArray(t.genre_ids) ? t.genre_ids : [];
-        const countries = Array.isArray(t.origin_country) ? t.origin_country : [];
-        if (!rating || rating < 8) continue;
-        if (genreIds.indexOf(16) >= 0) continue;   // انیمیشن
-        if (genreIds.indexOf(99) >= 0) continue;   // مستند
-        if (countries.length && countries.indexOf('US') < 0) continue;
-        tvItems.push({ m: t, kind: 'tv' });
-        if (tvItems.length >= 20) break;
-    }
-    // 🔧 v289.62: گرفتن details موازی ۵ در ۵ (برای imdb_id + overview)
+    // 🔧 v289.86: ۸ fetch موازی — movie/tv × fa-IR/en-US × page 1 (کافی برای ۲۰ فیلم + ۲۰ سریال)
+    const [mFa, mEn, tFa, tEn] = await Promise.all([
+        fetchPage('movie', 'fa-IR', 1),
+        fetchPage('movie', 'en-US', 1),
+        fetchPage('tv', 'fa-IR', 1),
+        fetchPage('tv', 'en-US', 1),
+    ]);
+    // merge بر اساس id — fa (عنوان+خلاصه فارسی) + en (عنوان انگلیسی + فیلتر)
+    const mergeById = (faList, enList, kind) => {
+        const enMap = new Map();
+        for (const x of enList) enMap.set(Number(x.id), x);
+        const out = [];
+        for (const fa of faList) {
+            const en = enMap.get(Number(fa.id)) || {};
+            // فیلتر سخت از en (vote_count از قبل 200 است ولی rating/genre/country چک)
+            const rating = parseFloat(String(fa.vote_average || en.vote_average || 0));
+            const genreIds = Array.isArray(fa.genre_ids) ? fa.genre_ids : (Array.isArray(en.genre_ids) ? en.genre_ids : []);
+            const countries = Array.isArray(fa.origin_country) ? fa.origin_country : (Array.isArray(en.origin_country) ? en.origin_country : []);
+            const minRating = kind === 'movie' ? 7 : 8;
+            if (!rating || rating < minRating) continue;
+            if (genreIds.indexOf(16) >= 0) continue;   // انیمیشن
+            if (genreIds.indexOf(99) >= 0) continue;   // مستند
+            if (countries.length && countries.indexOf('US') < 0) continue;
+            out.push({ fa, en, kind, rating, genreIds });
+        }
+        return out;
+    };
+    const movieItems = mergeById(mFa, mEn, 'movie').slice(0, 20);
+    const tvItems = mergeById(tFa, tEn, 'tv').slice(0, 20);
+    // 🔧 v289.86: details دیگر لازم نیست — TMDB fa-IR خودش overview فارسی دارد.
+    //    فقط imdb_id را می‌گیریم (برای لینک IMDB). موازی ۵ در ۵.
     const allItems = movieItems.concat(tvItems);
     const detailBatch = 5;
     for (let i = 0; i < allItems.length; i += detailBatch) {
         const batch = allItems.slice(i, i + detailBatch);
         await Promise.all(batch.map(async (it) => {
-            const id = it.m.id;
-            if (!id) return;
-            it.details = await fetchDetails(it.kind, String(id));
+            const id = it.fa.id;
+            if (!id) { it.imdbId = null; return; }
+            const d = await fetchDetails(it.kind, String(id));
+            it.imdbId = d.imdbId;
         }));
     }
     // پردازش فیلم‌ها
     for (const it of movieItems) {
-        const m = it.m;
-        const title = String(m.title || m.original_title || '');
-        if (!title) continue;
-        const rating = parseFloat(String(m.vote_average || 0));
-        if (!rating || rating < 7) continue;   // 🔧 v289.71: ≥۷
-        const genreIds = Array.isArray(m.genre_ids) ? m.genre_ids : [];
-        if (genreIds.indexOf(16) >= 0) continue;   // 🔧 v289.71: انیمیشن نباید
-        if (genreIds.indexOf(99) >= 0) continue;   // 🔧 v289.71: مستند نباید
+        const m = it.fa;
+        const en = it.en;
+        const titleEn = String(en.title || en.original_title || m.original_title || '').trim();
+        const titleFa = String(m.title || m.original_title || titleEn).trim();
+        const rating = it.rating;
+        const genreIds = it.genreIds;
         const genres = genreIds.map(id => TMDB_GENRE_MOVIE[id]).filter(g => g).slice(0, 3);
         const poster = m.poster_path ? (TMDB_IMG + m.poster_path) : (m.backdrop_path ? (TMDB_IMG + m.backdrop_path) : null);
         const year = m.release_date ? parseInt(String(m.release_date).slice(0, 4)) : null;
-        const d = it.details || { imdbId: null, overview: '', runtime: null, season: null, episode: null };
+        // خلاصه فارسی از fa-IR. اگر خالی بود، از en.
+        const overview = (String(m.overview || '').trim()) || (String(en.overview || '').trim()) || '';
         let meta = (year ? toPersianNumber(String(year)) : '') + ' · ⭐ ' + toPersianNumber(rating.toFixed(1));
         if (genres.length) meta += ' · ' + genres.join('، ');
-        if (d.runtime) meta += ' · ' + toPersianNumber(String(d.runtime)) + ' دقیقه';
         rows.push({
-            kind: 'movie', titleEn: title, titleFa: null, meta: '🎬 فیلم · ' + meta,
-            overview: d.overview || '', poster: poster,
+            kind: 'movie', titleEn: titleEn, titleFa: titleFa, meta: '🎬 فیلم · ' + meta,
+            overview: overview, poster: poster,
             tmdbUrl: m.id ? ('https://www.themoviedb.org/movie/' + m.id) : null,
-            imdbUrl: d.imdbId ? ('https://www.imdb.com/title/' + d.imdbId + '/') : null,
+            imdbUrl: it.imdbId ? ('https://www.imdb.com/title/' + it.imdbId + '/') : null,
         });
     }
     // پردازش سریال‌ها
     for (const it of tvItems) {
-        const t = it.m;
-        const name = String(t.name || t.original_name || '');
-        if (!name) continue;
-        const rating = parseFloat(String(t.vote_average || 0));
-        if (!rating || rating < 8) continue;   // 🔧 v289.71: ≥۸
-        const genreIds = Array.isArray(t.genre_ids) ? t.genre_ids : [];
-        if (genreIds.indexOf(16) >= 0) continue;   // 🔧 v289.71: انیمیشن نباید
-        if (genreIds.indexOf(99) >= 0) continue;   // 🔧 v289.71: مستند نباید
+        const t = it.fa;
+        const en = it.en;
+        const titleEn = String(en.name || en.original_name || t.original_name || '').trim();
+        const titleFa = String(t.name || t.original_name || titleEn).trim();
+        const rating = it.rating;
+        const genreIds = it.genreIds;
         const genres = genreIds.map(id => TMDB_GENRE_TV[id]).filter(g => g).slice(0, 3);
         const poster = t.poster_path ? (TMDB_IMG + t.poster_path) : (t.backdrop_path ? (TMDB_IMG + t.backdrop_path) : null);
         const year = t.first_air_date ? parseInt(String(t.first_air_date).slice(0, 4)) : null;
-        const d = it.details || { imdbId: null, overview: '', runtime: null, season: null, episode: null };
+        const overview = (String(t.overview || '').trim()) || (String(en.overview || '').trim()) || '';
         let meta = (year ? toPersianNumber(String(year)) : '') + ' · ⭐ ' + toPersianNumber(rating.toFixed(1));
         if (genres.length) meta += ' · ' + genres.join('، ');
-        if (d.season && d.episode) meta += ' · فصل ' + toPersianNumber(String(d.season)) + ' قسمت ' + toPersianNumber(String(d.episode));
         rows.push({
-            kind: 'tv', titleEn: name, titleFa: null, meta: '📺 سریال · ' + meta,
-            overview: d.overview || '', poster: poster,
+            kind: 'tv', titleEn: titleEn, titleFa: titleFa, meta: '📺 سریال · ' + meta,
+            overview: overview, poster: poster,
             tmdbUrl: t.id ? ('https://www.themoviedb.org/tv/' + t.id) : null,
-            imdbUrl: d.imdbId ? ('https://www.imdb.com/title/' + d.imdbId + '/') : null,
+            imdbUrl: it.imdbId ? ('https://www.imdb.com/title/' + it.imdbId + '/') : null,
         });
     }
     // 🔧 v289.59: cache فقط اگر حداقل یک صفحه موفق بود (anySuccess) و نتیجه خالی
@@ -38895,8 +39244,9 @@ async function moviesRenderFromClientFallback() {
             html += '<div class="mv-card-head">';
             html += '<span class="mv-icon">' + icon + '</span>';
             html += '<div class="mv-titles">';
-            html += '<div class="mv-title-en">' + escapeHtml(r.titleEn) + '</div>';
-            if (r.titleFa) html += '<div class="mv-title-fa">' + escapeHtml(r.titleFa) + '</div>';
+            // 🔧 v289.84: فارسی اول، انگلیسی زیر آن
+            if (r.titleFa) html += '<div class="mv-title-fa" style="font-size:15px;font-weight:600;">' + escapeHtml(r.titleFa) + '</div>';
+            if (r.titleEn && r.titleEn !== r.titleFa) html += '<div class="mv-title-en" style="font-size:12px;color:#555;margin-top:2px;">' + escapeHtml(r.titleEn) + '</div>';
             if (r.meta) html += '<div class="mv-meta">' + escapeHtml(r.meta) + '</div>';
             html += '</div>';
             html += '<div class="mv-actions">';
