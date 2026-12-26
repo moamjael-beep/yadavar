@@ -1,1 +1,1 @@
-v289.87-2026-12-14-allorigins-proxy-fallback-sync-now
+v289.139-2026-12-26-fix-repeat-edit-done-reset

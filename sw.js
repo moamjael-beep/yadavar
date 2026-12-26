@@ -50,7 +50,108 @@
 // 🔧 v289.32: bump CACHE_NAME برای هماهنگی با APP_VERSION (قانون آهنی #۳).
 // 🔧 v289.33: bump CACHE_NAME برای هماهنگی با APP_VERSION (قانون آهنی #۳).
 // 🔧 v289.34: bump CACHE_NAME برای هماهنگی با APP_VERSION (قانون آهنی #۳).
-const CACHE_NAME = 'yadavar-cache-v28987';
+// 🔧 v289.91: bump — movies auto-sync like events (NET_connect + startup + 30min bg poll + cache fill on bg sync).
+// 🔧 v289.92: bump — movies-sync tasks now show in "all tasks" view (isServerMovieTask filter fix) + moviesRenderFromServer pushes to DB_KEY + moviesSyncMainIfNeeded always syncs.
+// 🔧 v289.93: bump — bulletproof shield: getDB injects MVSRV/EVSRV from cache on every read + setDB rescues deleted system items.
+// 🔧 v289.94: bump — hamburger menu full options for sys net groups + auto-restore MVSRV/EVSRV after clear-all/group-delete + fix saveDB→setDB bug.
+// 🔧 v289.94-2: bump — tasks auto-restore fix: snapshot live rows before delete + cache only !deleted + delayed sync after undelete.
+// 🔧 v289.95: bump — remove delete-group from sys net hamburger menu + fast clear-all (no await) + movies auto-refresh timer (20min) + evSrv force-recreate after clear-all + cache preserve when all server rows tombstoned.
+// 🔧 v289.96: bump — CRITICAL fix: clear-all actually deletes now (suppress setDB rescue + getDB shield during clear-all via _sysNetClearAllInProgress flag — was the root cause of "tasks don't delete" + "no updates come"). Also remove delete-group from urgent group + user-created network groups; deep-protect all network groups + urgent in isSystemProtectedGroup.
+// 🔧 v289.97: bump — fix disrupted events/movies updates: retry loop (3s/10s/30s) for clear-all refresh + 90s cache-preserve guard (_sysNetClearedAt_) so the 12s poll can't overwrite fresh content while tombstone propagates. Weather: multi-source aggregate (BestMatch + GFS + ICON-Global → avg temps + majority-vote condition) + RainViewer precipitation radar map (rain+snow) below the 15-day meteogram.
+// 🔧 v289.107: FUNDAMENTAL DEBUG + REAL TESTS (الزام کاربر: «خرابه . تمام برنامه را از اول تا آخر اشکال‌یابی اساسی کن . تا خودت تست واقعی نکردی متوقف نشو»). ROOT CAUSE PROVEN BY TEST, not guess: ev-sync mirrorTasks SELECTed net_tasks with explicit `select=...persist` → اگر migration-v28948 اجرا نشده، PostgREST 400 می‌داد → mirrorTasks در خط «خواندن جدول‌ها نشد HTTP 200/400» early-return می‌کرد → هیچ آینه‌ای ساخته نمی‌شد → events=0 در گروه (دقیقاً علامت «۷ پیدا شده ولی گروه صفر»). movies-sync ALREADY یک fallback داشت (retry بدون persist/kind روی 400) ولی ev-sync نداشت. FIX ev-sync (SERVER-SIDE — باید redeploy شود): (A) mirrorTasks SELECT → `select=*` (بدون persist صریح) → همیشه ok. (B) INSERT fallback: اگر POST 400 داد، بدنه را بدون persist/kind retry کن (مثل movies-sync). (C) cleanupPastTasks: اگر DELETE با فیلتر persist=eq.false 400 داد، بدون آن retry کن. حالا ev-sync migration-INDEPENDENT است. REAL TESTS اجرا شد (Node + esbuild transpile + mock fetch): TEST ۱ ev-sync mirrorTasks — migration RUN: ۷ آینه ✅؛ migration NOT RUN: ۷ آینه via fallback ✅ (قبلاً ۰ بود — باگ اثبات شد). TEST ۲ movies-sync upsertMovieTasks — هر دو سناریو ۲ تسک ✅. TEST ۳ client evSrvClientMirror (extracted از HTML واقعی با brace-matching) — ۷ آینه بدون persist/kind ✅. SQL CONSISTENCY: همهٔ ستون‌های استفاده‌شده موجود ✅، ولی UNIQUE(group_id, subgroup_id) در هیچ فایل SQL نبود → migration-v289107-net-tasks-unique.sql اضافه شد (duplicates را پاک + unique index partial می‌سازد) تا resolution=ignore-duplicates واقعاً کار کند. ⚠️ USER ACTION: (۱) ev-sync را redeploy کنید (کد عوض شده)؛ (۲) movies-sync را deploy کنید (نام دقیق movies-sync، Verify JWT off) — هنوز 404 است؛ (۳) migration-v289107-net-tasks-unique.sql را در SQL Editor اجرا کنید؛ (۴) migration-v28948-persist-movies.sql را هم اجرا کنید (اختیاری但现在推荐 برای محافظت persist).
+// 🔧 v289.106: FIX for «آپدیت خودکار گروه رویدادها صفر است + فیلم و سریال خراب است + مدام پیام عکس می‌آید»: ROOT CAUSE = migration-v28948-persist-movies.sql NOT RUN → net_tasks lacks `persist` + `kind` columns → (1) ev-sync mirrorTasks INSERT (persist:true,kind:'event') → HTTP 400 → no event mirrors; (2) movies-sync INSERT (persist:true,kind:'movie'/'tv') → HTTP 400 → no movie mirrors; (3) client net_tasks SELECTs that listed persist/kind → HTTP 400 → no reads. This is why BOTH events (0 in group) AND movies (broken) failed together. CODE FIXES (client, take effect on refresh): (A) movies _notDeployed toast now gated by !silent — was firing on EVERY background moviesSyncNow poll (silent=true) → «مدام» annoyance; now only the manual «آپدیت الآن» button shows it, background polls update moviesStatus silently. (B) REVERTED v289.105 edit (C): removed persist/kind from client newTasks INSERT — so the client INSERT works EVEN IF the migration is not run (the columns default); persist is still set by ev-sync service_role when the migration IS run. (C) two net_tasks SELECTs (evSrvClientMirror + moviesRenderFromServer) changed from explicit column lists (which included persist/kind) to select('*') — so they succeed regardless of whether the columns exist. ⚠️ USER ACTION REQUIRED (not a code fix): run `migration-v28948-persist-movies.sql` in the Supabase SQL editor — it does `alter table net_tasks add column if not exists persist boolean` + `add column if not exists kind text` (idempotent). This makes the SERVER-side INSERTs (ev-sync + movies-sync) succeed → event mirrors + movie mirrors get created. ALSO deploy `movies-sync` edge function (name exactly «movies-sync», Verify JWT off) — the movies fetch still 404s without it.
+// 🔧 v289.104: FIX for «هر جای برنامه تابع proxy-v2897 یا شماره‌دار داری به proxy خالی تغییر بده»: FN_NAME_HARDCODED map reverted to BARE names — proxy→proxy, market-proxy→market-proxy, product-search→product-search, app-backup→app-backup (was proxy→proxy-v2897, market-proxy→market-proxy-v2880, product-search→product-search-v2896, app-backup→app-backup-v2897). The user now deploys all edge functions with their SIMPLE names, so the client must call the simple names directly. Also: cache key bumped yadavar_fn_resolve_v2 → v3 (warmupFnResolver now clears stale v1+v2 caches that held proxy→proxy-v2897 overrides). All versioned deploy names in edge-function-*.ts headers changed to bare (deploy proxy, deploy market-proxy, deploy product-search, deploy app-backup, deploy contact-backup). No direct /functions/v1/<versioned> URLs existed — all went through resolveFnNameSync, so the map change is the complete fix. The 7 remaining versioned strings in HTML are filename refs (edge-function-proxy-v2897.ts etc.) — actual file names, kept as-is.
+// 🔧 v289.103: FIX for «رویدادها: ۷ مورد پیدا کرده ولی نمایش در گروه صفر است» + «هر جای برنامه تابع movies خالی به کار بردی movies-sync قرار بده»: (A) evSrvClientMirror now does a SERVER-SIDE RECOVERY — after the client INSERT, it re-counts alive mirror tasks (owner_id='ev-sync', deleted=false); if alive=0 while net_events has rows (client INSERT failed on RLS for owner_id='ev-sync', OR all mirrors tombstoned), it clears EVSRV_LAST_KEY + forces evSrvInvoke (TTL bypass) so ev-sync rebuilds mirrorTasks server-side via service_role (bypasses RLS). ev-sync is confirmed deployed (it wrote the 7 net_events rows). Toast: «🛰️ رویدادها از سرور بازسازی شدند». (B) edge-function-movies.ts now has an explicit deploy header: «supabase functions deploy movies-sync --no-verify-jwt» with a warning that the name MUST be movies-sync (not bare «movies») — the code already calls movies-sync (MOVIES_FN='movies-sync', FN map 'movies-sync'→'movies-sync'); a bare «movies» deploy → 404 → movies fall back to client TMDB (VPN).
+// 🔧 v289.119: bump — بازگرداندن اندازهٔ اصلی هدر + ۸ اصلاح واقعی جاوااسکریپت + بازطراحی منوی همبرگری/پنل‌ها/جزئیات تسک + escape ایمن شناسه‌ها.
+// 🔧 v289.120: bump — radar Open-Meteo overlay + بازار جهانی با صف دو‌فازی pg_net + audit توابع لبه/اس‌کیو‌ال.
+// 🔧 v289.121: bump — پاس کامل UI روی همهٔ منوها و صفحه‌های داخلی (فقط CSS در انتهای style + بدون تغییر هدر/شناسه‌ها/هندلرها).
+// 🔧 v289.122: bump — الزام کاربر: «در هنگام لود برنامه مخصوصاً در هنگام تماس تلفنی با قطع یا اختلال اینترنت برنامه دیر لود میشود».
+//   (۱) همهٔ fetchهای نصب/به‌روزرسانی/کش با AbortController timeout محدود شدند تا شبکهٔ ناپایدار (تماس تلفنی) نصب و بوت را قفل نکند.
+//   (۲) مسیر HTML با کش: جستجوی ignoreSearch + fallback به پوستهٔ HTML/ریشه؛ مسیر بدون کش: timeout 5s → صفحهٔ آفلاین سریع.
+//   (۳) updateAppShellInBackground تک‌پرواز + throttle (۱۵s) + timeout (version 3s / HTML 15s / shell 6s) — انبوه‌شدن درخواست‌ها در پس‌زمینه حذف شد.
+//   (۴) گارد ضدحلقهٔ reload سمت SW: RELOAD_PLEASE حداکثر هر ۱۵ ثانیه و فقط هنگام تغییر واقعی نسخه.
+//   (۵) کش تصویر زمان‌اجرا (yadavar-img-cache-v1) برای پوستر فیلم/سریال و عکس بازیکنان اسنوکر/تنیس (image.tmdb.org / themoviedb.org / thesportsdb.com / r2.thesportsdb.com / media.api-sports.io) —
+//       cache-first + پاسخ‌های opaque مجاز + prune (۱۶۰ مورد) + حفظ در activate تا آفلاین/تماس تلفنی تصاویر از حافظهٔ گوشی بیایند.
+// 🔧 v289.123: bump — ۴ اصلاح درخواستی کاربر: جلوگیری از صفرشدن کل داده در اجرای اول (migrateItem/shield/setDB guard/بکاپ خودکار/بوت امن/بازیابی جدیدترین بکاپ)، نرمال‌سازی کندل‌های مسطح RPC برای نمودارهای بازار (gmNormalizeKlines)، حفظ و بازسازی تسک‌های گروه‌های شبکه‌ای دستی کاربر در قطعی سرور (تعمیم همهٔ سپرها/cache به همهٔ netCodeها)، و رسم رنگ‌های ابر/برف/باران برای همهٔ دنیا روی نقشهٔ هواشناسی (گرید جهانی ۱۲×۲۰ با یک درخواست). جزئیات در changelog HTML و BEHAVIOR-SPEC.md.
+// 🔧 v289.124: bump — بازگشت نقشهٔ هواشناسی به مدل استاندارد محلی Open-Meteo (حذف لکه‌های غول‌آسای گرید جهانی v289.123) + رفع سفید شدن نام نمادهای فعال بازار جهانی (قاعدهٔ #globalMarketBody .gm-sym-chip.active).
+// 🔧 v289.125: bump — افزودن منبع رادار جدید LibreWXR (سازگار با RainViewer، بدون کلید، پوشش جهانی شامل ایران + ماهواره) به نقشهٔ هواشناسی؛ LibreWXR لایهٔ اصلی و RainViewer جایگزین خودکار (fallback)؛ مدل محلی Open-Meteo حفظ شد.
+// 🔧 v289.126: bump — حذف کامل لایهٔ مدل محلی Open-Meteo (رنگ‌های بارش/برف/ابر) از نقشهٔ رادار؛ فقط OSM + ماهواره + رادار LibreWXR/RainViewer (با جایگزین خودکار).
+// 🔧 v289.127: bump — ۳ اصلاح: (۱) دیده‌شدن عضو جدید گروه شبکه‌ای برای بقیه (اعلان members-refresh پس از SUBSCRIBED + نظرسنجی اعضای تب فعال + کانال جانبی)؛ (۲) حذف تسک‌های آینهٔ منابع غیرفعال رویدادها حتی persist=true/tombstone (سرور mirrorTasks + کلاینت evSrvClientMirror) + تلاش مجدد evPrefsSave؛ (۳) بازگشت آپدیت خودکار فیلم/سریال با گاردهای امن/بی‌صدا (ensure 3m، refresh TMDB 20m، sync سرور 30m، اولیه پس از اتصال، بازگشت تب، باز شدن پنل، پس از حذف همه). نیاز به redeploy دستی ev-sync.
+// 🔧 v289.128: bump — ۳ اصلاح: (۱) حذف ردیف گروه‌های سیستمی رویدادها/فیلم از پنل «گروه‌های من»؛ (۲) همگام‌سازی خودکار زیرگروه‌های گروه شبکه‌ای (ستون subgroups + RPC net_set_subgroups + UI فقط-سازنده + Gist) تا عضو جدید/سایر اعضا زیرگروه‌ها را ببینند و تسک‌ها در روت نیفتند؛ (۳) رنکینگ کلی/سال اخیر و نتیجهٔ بازی اسنوکر (WST) کنار عکس بازیکنان + میزبان عکس WST در کش تصویر SW. نیاز به redeploy دستی ev-sync + migration-v289128-net-subgroups.sql.
+// 🔧 v289.129: bump — ۳ اصلاح: (۱) عکس بازیکنان رویدادها: TheSportsDB اصلی + پروکسی تصویر wsrv.nl برای WST/TheSportsDB/TMDB + رفع انتظار مسدودکنندهٔ رنکینگ WST + سازگاری کش قدیمی؛ (۲) مسیر سروری فیلم/سریال action=movies در ev-sync (بدون فیلترشکن، بدون تابع proxy)؛ (۳) جداسازی گروه سیستمی از گروه شخصی: netSyncToMain(overrideGroup) + ترمیم id='net_<code>' + پاک‌سازی تسک‌های سروری نشت‌کرده تا تاریخچهٔ انجام‌شده در گروه خودش دیده شود. میزبان wsrv.nl به SW_IMG_HOSTS اضافه شد. نیاز به redeploy دستی ev-sync (SQL جدید لازم نیست).
+// 🔧 v289.130: bump — «حذف همهٔ تسک‌ها» در گروه رویدادها تاریخچهٔ رویدادهای گذشتهٔ انجام‌شده (ev-sync، done=true، سررسید گذشته) را دیگر پاک نمی‌کند: حفظ محلی در DB_KEY + حفظ در cache + حذف سمت سرور فقط برای ردیف‌های دیگر (با کنار گذاشتن ردیف‌های تاریخچه) + محافظت orphan purge کلاینت. متن مودال و توست تعداد حفظ‌شده‌ها را نشان می‌دهد؛ MVSRV و دریافت خودکار رویدادهای تازه دست‌نخورده‌اند. Edge Function تغییر نکرد (همان redeploy v289.129 ev-sync لازم است؛ SQL جدید لازم نیست).
+// 🔧 v289.131: bump — گروه‌های سیستمی EVSRV/MVSRV: کلید «حذف همهٔ تسک‌ها» به «🔄 آپدیت مجدد از سرور (افزودن موارد جدید — حفظ سابقه و انجام‌شده‌ها)» تبدیل شد (غیرمخرب: فقط fetch/sync ادغامی؛ هیچ ردیفی از DB/cache/سرور حذف نمی‌شود) + کلید جدید خطرناک «🗑 حذف همهٔ موارد کشف‌شده (شروع از نو)» با مودال ۴مرحله‌ای که حذف واقعی همه (شامل انجام‌شده‌ها/سابقه) را انجام می‌دهد. حفظ آرشیو در cache/DB با netCacheRowsKeepArchive + moviesMergeWithCache + محافظت done در orphan purge/سینک؛ Edge Function ev-sync v289.131 (محافظت done=true در mirrorTasks/cleanupPastTasks). نیاز به redeploy دستی ev-sync + Secret SUPABASE_SERVICE_ROLE_KEY؛ SQL جدید لازم نیست.
+// 🔧 v289.132: bump — بازطراحی مجله خبری: اخبار جهان فقط خبرگزاری‌های خارجی فارسی‌زبان (بدون ترجمه)، اخبار ایران فقط خوشه‌های ≥۳ منبع با کامل‌ترین خبر، موضوع‌بندی سخت‌گیرانه (انتخاب سینما فقط سینما) و کش v2. نیاز به redeploy دستی Edge Function «news» v289.132-news؛ SQL جدید لازم نیست.
+// 🔧 v289.133: bump — مجله خبری: نوار حوزهٔ ایران/جهان در بالای پنل + خوشه‌بندی جهان با ≥۲ منبع (ایران ≥۳) + بازطراحی کامل «مرور بدون فیلتر» (پنل جدید، قاب ایزولهٔ sandbox + postMessage، کوکی‌جار/ستوریج، نشانگر اتصال به سرور، خطاهای دقیق). نیاز به redeploy دستی «news» (v289.133-news) و «proxy» (v289.133-proxy)؛ SQL جدید لازم نیست.
+// 🔧 v289.134: bump — رفع باگ «مرور بدون فیلتر»: آدرس پایهٔ بازنویسی در Supabase (مسیر /proxy بدون /functions/v1 → ۴۰۴ همهٔ دارایی‌ها) اصلاح شد + runtime دارایی‌های پویا (script/link/img/iframe/style ساخته‌شده با JS، innerHTML، fetch/XHR با credentials/mode درست، X-Proxy-Ref، هدرهای X-* سایت) و بازنویسی import/export ماژول‌های ES را پشتیبانی می‌کند. نیاز به redeploy دستی «proxy» (v289.134-proxy)؛ «news» همان v289.133-news؛ SQL جدید لازم نیست.
+// 🔧 v289.135: bump — «سرعت بسیار پایین» مرور بدون فیلتر: کش مرورگر برای دارایی‌های ثابت (private, max-age) + استریم باینری (بدون بافر کامل) + پاسخ ۳۰۴ با ETag/Last-Modified + Access-Control-Max-Age=7200. نیاز به redeploy دستی «proxy» (v289.135-proxy)؛ «news» همان v289.133-news؛ ev-sync همان v289.131؛ SQL جدید لازم نیست.
+// 🔧 v289.136: bump — جستجوی کالای سریع (تجمیع‌گر موازی: تولیدکنندهٔ رسمی + ووکامرس/باسلام/ایمالز/…؛ یک درخواست ~۱۵-۳۰s) + «سرور شخصی» برای مرور بدون فیلتر (localStorage: yadavar_unfilter_relay_v1). نیاز به redeploy دستی «product-search» (v289.136)؛ «proxy» بدون تغییر (v289.135-proxy)؛ «news» همان v289.133-news؛ ev-sync همان v289.131؛ SQL جدید لازم نیست.
+// 🔧 v289.137: bump — نگهداشت ۲۴ ساعتهٔ اخبار: سرور news دیگر ردیف‌های ۲۴ ساعت اخیر را با fetched_at پاک نمی‌کند و فقط قدیمی‌تر از ۲۴ ساعت را حذف می‌کند؛ کش قبلی کلاینت با نتیجهٔ تازه ادغام می‌شود (منابع اجتماع، افزودن تازه‌ها، حذف فقط >۲۴ ساعت) و سقف ۶۰ خبری لیست حذف شد. نیاز به redeploy دستی «news» (v289.137-news)؛ «proxy» بدون تغییر (v289.135-proxy)؛ ev-sync همان v289.131؛ «product-search» همان v289.136-aggregator؛ SQL جدید لازم نیست.
+// 🔧 v289.138: bump — رفع برگشت تیک «نمایش تسک‌های این گروه در همه کارها» برای گروه‌های سیستمی رویدادها/فیلم و سریال: showInAll=false کاربر در هر سه مسیر netEnsureGroupInMain / netRepairSysGroupEntries / rebuildSysNetGroupAfterDelete حفظ می‌شود (فقط رکورد بدون فیلد پیش‌فرض true می‌گیرد). هیچ Edge Function تغییری نکرد؛ فقط HTML/SW/version.txt بارگذاری شوند.
+// 🔧 v289.139: bump — ویرایش متن والد تکرارشونده دیگر تکرارهای قبلیِ انجام‌شده را انجام‌نشده نمی‌کند: در saveItem (بخش REPEAT HANDLING ON EDIT) وضعیت done/completedAt فرزندان قبلی با سررسید یکسان به فرزندان تازه منتقل می‌شود. هیچ Edge Function تغییری نکرد؛ فقط HTML/SW/version.txt بارگذاری شوند.
+const CACHE_NAME = 'yadavar-cache-v289139';
+const IMG_CACHE_NAME = 'yadavar-img-cache-v1';   // 🔧 v289.122: کش زمان‌اجرای تصاویر (پوستر/عکس بازیکن)
+const SW_NET_TIMEOUT_MS = 5000;
+const SW_VERSION_TIMEOUT_MS = 3000;
+const SW_HTML_UPDATE_TIMEOUT_MS = 15000;
+const SW_SHELL_UPDATE_TIMEOUT_MS = 6000;
+const SW_IMG_TIMEOUT_MS = 9000;
+const SW_IMG_CACHE_MAX = 160;
+// 🔧 v289.128: میزبان عکس رسمی بازیکنان اسنوکر WST هم به کش تصویر افزوده شد
+// 🔧 v289.129: میزبان پروکسی تصویر wsrv.nl (پروکسی WST/TheSportsDB/TMDB برای ایران + CORS)
+const SW_IMG_HOSTS = ['image.tmdb.org', 'themoviedb.org', 'www.themoviedb.org', 'r2.thesportsdb.com', 'www.thesportsdb.com', 'thesportsdb.com', 'media.api-sports.io', 'images.gc.wstservices.co.uk', 'wsrv.nl'];
+let _swLastVersionCheckAt = 0;
+let _swVersionCheckRunning = false;
+let _swLastReloadNotifyAt = 0;
+
+// fetch با timeout (AbortController) — در شبکهٔ قطع/نیمه‌وصل (تماس تلفنی) هرگز نامحدود معلق نمی‌ماند
+function swFetchWithTimeout(input, init, ms) {
+  const ctl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+  if (!ctl) return fetch(input, init);
+  const timer = setTimeout(function() { try { ctl.abort(); } catch(e) {} }, ms || SW_NET_TIMEOUT_MS);
+  const opts = {};
+  if (init) { for (const k in init) { try { opts[k] = init[k]; } catch(e) {} } }
+  opts.signal = ctl.signal;
+  return fetch(input, opts).finally(function() { clearTimeout(timer); });
+}
+// خواندن متن پاسخ با timeout (بدنهٔ پاسخ هم ممکن است روی شبکهٔ ناپایدار گیر کند)
+async function swReadTextWithTimeout(res, ms) {
+  if (!res) return '';
+  if (!ms) return await res.text();
+  return await Promise.race([
+    res.text(),
+    new Promise(function(_, rej) { setTimeout(function() { rej(new Error('body-timeout')); }, ms); })
+  ]);
+}
+function swIsImgHost(hostname) {
+  const h = String(hostname || '').toLowerCase();
+  for (let i = 0; i < SW_IMG_HOSTS.length; i++) {
+    if (h === SW_IMG_HOSTS[i]) return true;
+  }
+  return false;
+}
+// نوتيفای امن reload — ضدحلقه (حداکثر یکی در ۱۵ ثانیه)
+async function swNotifyReload(version, reason) {
+  const now = Date.now();
+  if (now - _swLastReloadNotifyAt < 15000) return false;
+  _swLastReloadNotifyAt = now;
+  try {
+    const clientList = await clients.matchAll({ includeUncontrolled: true, type: 'window' });
+    clientList.forEach(function(c) { try { c.postMessage({ type: 'RELOAD_PLEASE', version: version || CACHE_NAME, reason: reason || 'sw' }); } catch(e) {} });
+    return true;
+  } catch(e) { return false; }
+}
+async function swImgCachePut(cache, req, res) {
+  try {
+    try { await cache.delete(req); } catch(e) {}
+    await cache.put(req, res);
+    const keys = await cache.keys();
+    if (keys.length > SW_IMG_CACHE_MAX) {
+      const extra = keys.length - SW_IMG_CACHE_MAX;
+      for (let i = 0; i < extra; i++) { try { await cache.delete(keys[i]); } catch(e) {} }
+    }
+  } catch(e) { /* سهمیه/خطای کش — بی‌صدا */ }
+}
 
 // نام پایگاه دادهٔ IndexedDB. این پایگاه داده بین سرویس ورکر و صفحهٔ
 // HTML مشترک است و یادآورها + تاریخچهٔ اعلان‌ها را در خود نگه می‌دارد.
@@ -96,7 +197,15 @@ const APP_SHELL = [
   './fonts/Vazirmatn-SemiBold.woff2',
   './fonts/Vazirmatn-Bold.woff2',
   './fonts/Vazirmatn-ExtraBold.woff2',
-  './fonts/Vazirmatn-Black.woff2'
+  './fonts/Vazirmatn-Black.woff2',
+  // 🔧 v289.118: Leaflet محلی (نقشهٔ هواشناسی آفلاین/بدون CDN)
+  './vendor/leaflet/leaflet.js',
+  './vendor/leaflet/leaflet.css',
+  './vendor/leaflet/images/layers.png',
+  './vendor/leaflet/images/layers-2x.png',
+  './vendor/leaflet/images/marker-icon.png',
+  './vendor/leaflet/images/marker-icon-2x.png',
+  './vendor/leaflet/images/marker-shadow.png'
 ];
 
 
@@ -200,11 +309,12 @@ self.addEventListener('install', (event) => {
     (async () => {
       const cache = await caches.open(CACHE_NAME);
       // هر فایل را جدا دانلود کن تا شکست یکی، بقیه را خراب نکند
+      // 🔧 v289.122: هر فایل با timeout (۵s) — نصب روی شبکهٔ ناپایدار/تماس تلفنی گیر نمی‌کند
       await Promise.allSettled(
         APP_SHELL.map(async (url) => {
           try {
-            const res = await fetch(url, { mode: url.startsWith('http') ? 'cors' : 'same-origin' });
-            if (res.ok || res.type === 'opaque') {
+            const res = await swFetchWithTimeout(url, { mode: url.startsWith('http') ? 'cors' : 'same-origin' }, SW_NET_TIMEOUT_MS);
+            if (res && (res.ok || res.type === 'opaque')) {
               await cache.put(url.startsWith('./') ? new Request(url) : url, res.clone());
             }
           } catch(e) {
@@ -235,8 +345,9 @@ self.addEventListener('activate', (event) => {
       const keys = await caches.keys();
       console.log('[SW] Existing caches:', keys);
       // هر کش که نامش با نسخهٔ فعلی یکی نیست را پاک کن
+      // 🔧 v289.122: کش تصاویر زمان‌اجرا (IMG_CACHE_NAME) جدا و ماندگار است
       await Promise.all(
-        keys.filter(k => k !== CACHE_NAME).map(k => caches.delete(k))
+        keys.filter(k => k !== CACHE_NAME && k !== IMG_CACHE_NAME).map(k => caches.delete(k))
       );
       // کنترل تمام صفحات باز را به‌دست بگیر
       await self.clients.claim();
@@ -244,10 +355,11 @@ self.addEventListener('activate', (event) => {
       // ⚠️  مهم: به تمام صفحات باز پیام بده که خودشان را بارگذاری دوباره
       // کنند تا از استراتژی جدید fetch استفاده کنند. بدون این کار، صفحه
       // ممکن است تا بارگذاری بعدی روی رفتار قدیمی سرویس ورکر بماند.
+      // 🔧 v289.122: با گارد ضدحلقه (۱۵s) — reload پشت‌سرهم در بوت/اختلال شبکه رخ ندهد
       try {
         const clientList = await clients.matchAll({ includeUncontrolled: true });
         console.log('[SW] Notifying ' + clientList.length + ' clients to reload');
-        clientList.forEach(c => c.postMessage({ type: 'RELOAD_PLEASE', version: CACHE_NAME }));
+        await swNotifyReload(CACHE_NAME, 'activate');
       } catch(e) {
         console.warn('[SW] Failed to notify clients:', e);
       }
@@ -264,24 +376,33 @@ self.addEventListener('activate', (event) => {
 // اگر نسخهٔ یکسان بود → دانلود کامل HTML (700KB+) را صرف‌نظر کن.
 // فقط اگر نسخه فرق داشت → HTML کامل را دانلود و کش را به‌روزرسانی کن.
 // این کار مصرف اینترنت را به شدت کاهش می‌دهد (50 bytes به‌جای 700KB هر ۲ دقیقه).
+// 🔧 v289.122: تک‌پرواز + throttle + timeout — در بوت/تماس تلفنی/شبکهٔ ناپایدار
+//   این تابع در پس‌زمینه گیر نمی‌کند و درخواست‌های تکراری روی هم انبار نمی‌شوند.
 async function updateAppShellInBackground() {
+  if (_swVersionCheckRunning) return;
+  const _now = Date.now();
+  if (_now - _swLastVersionCheckAt < 15000) return;
+  _swLastVersionCheckAt = _now;
+  _swVersionCheckRunning = true;
   try {
     const cache = await caches.open(CACHE_NAME);
 
     // 🔧 v189: Step 1 — فایل کوچک version.txt را از گیت‌هاب بگیر (~50 bytes)
-    const versionRes = await fetch('./version.txt?_rc=1', { cache: 'no-store' });
+    // 🔧 v289.122: timeout ۳ ثانیه + timeout خواندن بدنه
+    const versionRes = await swFetchWithTimeout('./version.txt?_rc=1', { cache: 'no-store' }, SW_VERSION_TIMEOUT_MS);
     if (!versionRes || !versionRes.ok) {
       console.log('[SW] version.txt fetch failed — skipping update');
       return;
     }
-    const freshVersion = (await versionRes.text()).trim();
+    const freshVersion = (await swReadTextWithTimeout(versionRes, SW_VERSION_TIMEOUT_MS)).trim();
+    if (!freshVersion) return;
 
     // 🔧 v189: Step 2 — نسخهٔ کش‌شده را از cache بخوان
     const cachedVersionReq = new Request('./version.txt');
     const cachedVersionRes = await cache.match(cachedVersionReq);
     let cachedVersion = '';
     if (cachedVersionRes) {
-      cachedVersion = (await cachedVersionRes.text()).trim();
+      try { cachedVersion = (await cachedVersionRes.text()).trim(); } catch(e) {}
     }
 
     // 🔧 v189: Step 3 — مقایسه — اگر یکسان بود، صرف‌نظر کن
@@ -290,32 +411,29 @@ async function updateAppShellInBackground() {
       return;
     }
 
-    // 🔧 v189: Step 4 — نسخه فرق داشت — HTML کامل را دانلود کن
+    // 🔧 v189: Step 4 — نسخه فرق داشت — HTML کامل را دانلود کن (timeout ۱۵s)
     console.log('[SW] New version detected: ' + freshVersion + ' (was: ' + (cachedVersion || 'none') + ') — downloading full HTML');
-    const htmlRes = await fetch('./speech-to-text-reminder.html', { cache: 'no-store' });
+    const htmlRes = await swFetchWithTimeout('./speech-to-text-reminder.html', { cache: 'no-store' }, SW_HTML_UPDATE_TIMEOUT_MS);
     if (htmlRes && htmlRes.ok) {
       await cache.put(new Request('./speech-to-text-reminder.html'), htmlRes);
       // version.txt را هم در کش ذخیره کن
-      const versionRes2 = await fetch('./version.txt?_rc=1', { cache: 'no-store' });
-      if (versionRes2 && versionRes2.ok) {
-        await cache.put(cachedVersionReq, versionRes2);
-      }
+      try {
+        const versionRes2 = await swFetchWithTimeout('./version.txt?_rc=1', { cache: 'no-store' }, SW_VERSION_TIMEOUT_MS);
+        if (versionRes2 && versionRes2.ok) {
+          await cache.put(cachedVersionReq, versionRes2);
+        }
+      } catch(eV2) {}
       console.log('[SW] Full HTML cached + version.txt updated to ' + freshVersion);
 
-      // به تمام صفحات باز پیام بفرست تا خودکار رفرش شوند
-      const clientList = await clients.matchAll({ includeUncontrolled: true, type: 'window' });
-      clientList.forEach(c => c.postMessage({
-        type: 'RELOAD_PLEASE',
-        version: freshVersion,
-        reason: 'new_version_from_github'
-      }));
+      // به تمام صفحات باز پیام بفرست تا خودکار رفرش شوند (با گارد ضدحلقه)
+      await swNotifyReload(freshVersion, 'new_version_from_github');
     }
 
     // APP_SHELL的其他 فایل‌ها هم به‌روزرسانی کن (best-effort)
     // فقط فایل‌های same-origin — CDN فونت را نادیده بگیر
     const shellPromises = APP_SHELL.filter(url => !url.startsWith('http') && url !== './version.txt').map(async function(url) {
       try {
-        const res = await fetch(url, { cache: 'no-store' });
+        const res = await swFetchWithTimeout(url, { cache: 'no-store' }, SW_SHELL_UPDATE_TIMEOUT_MS);
         if (res && res.ok) {
           await cache.put(new Request(url), res);
         }
@@ -325,6 +443,8 @@ async function updateAppShellInBackground() {
     console.log('[SW] Background app shell update done');
   } catch(e) {
     console.log('[SW] Background update skipped (offline or error):', e.message);
+  } finally {
+    _swVersionCheckRunning = false;
   }
 }
 
@@ -462,38 +582,71 @@ self.addEventListener('fetch', (event) => {
       // «اول برنامه در کش اجرا شود و منتظر تست اینترنت نشود. بعد که نسخهٔ
       //  آفلاین بالا آمد و به سرعت لود شد، حالا در پس‌زمینه اگر دسترسی به
       //  آخرین نسخه در گیت‌هاب پیدا کرد، آن را بصورت اتوماتیک رفرش کند.»
+      // 🔧 v289.122: هنگام نبود شبکه/تماس تلفنی، پاسخ 503 «آفلاین» که خودش بعد از چند ثانیه دوباره تلاش می‌کند
+      function swOfflinePage() {
+        return new Response(
+          '<!DOCTYPE html><html><head><meta charset="utf-8"><title>آفلاین</title>' +
+          '<meta http-equiv="refresh" content="6">' +
+          '<body style="font-family:Tahoma;direction:rtl;text-align:center;padding:50px;">' +
+          '<h2>این صفحه آفلاین است</h2>' +
+          '<p>برای دسترسی به این صفحه، ابتدا آن را در حالت آنلاین باز کنید تا کش شود.</p>' +
+          '<p>صفحه اصلی برنامه <a href="./speech-to-text-reminder.html">اینجا</a></p>' +
+          '</body></html>',
+          { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8' } }
+        );
+      }
+      async function swFindHtmlInCache(req) {
+        try {
+          let c = await caches.match(req);
+          if (c) return c;
+          // 🔧 v289.122: آدرس با کوئری/فرگمنت (مثل ?source=pwa) هم باید از کش HTML بیاید
+          c = await caches.match(req, { ignoreSearch: true });
+          if (c) return c;
+          // fallback: پوستهٔ برنامه (ریشه یا HTML اصلی) — همیشه یکی در کش نصب هست
+          c = await caches.match('./speech-to-text-reminder.html', { ignoreSearch: true });
+          if (c) return c;
+          c = await caches.match('./', { ignoreSearch: true });
+          if (c) return c;
+          // آخرین تلاش: هر کش HTML موجود در CACHE_NAME
+          try {
+            const cache = await caches.open(CACHE_NAME);
+            const keys = await cache.keys();
+            for (let i = 0; i < keys.length; i++) {
+              if (/\.html$/i.test(keys[i].url) || /\/$/.test(keys[i].url)) {
+                const r = await cache.match(keys[i]);
+                if (r) return r;
+              }
+            }
+          } catch(eK) {}
+        } catch(e) {}
+        return null;
+      }
       event.respondWith(
         (async () => {
-          // ۱) فوراً از کش بخوان (اگر موجود است)
-          const cached = await caches.match(event.request);
+          // ۱) فوراً از کش بخوان (اگر موجود است) — با fallback آدرس/پوسته
+          const cached = await swFindHtmlInCache(event.request);
           if (cached) {
-            // ۲) در پس‌زمینه، نسخهٔ جدید را چک کن — اما فقط version.txt (~50 bytes)
-            //    را دانلود کن، نه کل HTML (700KB+). اگر نسخه فرق داشت،
-            //    updateAppShellInBackground کل HTML را دانلود می‌کند.
+            // ۲) در پس‌زمینه، نسخهٔ جدید را چک کن (تک‌پرواز + throttle + timeout)
             event.waitUntil(updateAppShellInBackground());
             // کش را فوراً برگردان — بدون انتظار
             return cached;
           }
-          // ۳) کش موجود نیست (اولین بار) — از شبکه بخوان
+          // ۳) کش موجود نیست (اولین بار) — از شبکه بخوان، ولی حداکثر ۵ ثانیه
+          //    (تماس تلفنی/شبکهٔ قطع: به‌جای انتظار نامحدود، سریع صفحهٔ آفلاین با تلاش مجدد)
           try {
-            const res = await fetch(event.request, { cache: 'no-cache' });
+            const res = await swFetchWithTimeout(event.request, { cache: 'no-cache' }, SW_NET_TIMEOUT_MS);
             if (res && (res.ok || res.type === 'opaque')) {
-              const resClone = res.clone();
-              const cache = await caches.open(CACHE_NAME);
-              await cache.put(event.request, resClone);
+              try {
+                const resClone = res.clone();
+                const cache = await caches.open(CACHE_NAME);
+                await cache.put(event.request, resClone);
+              } catch(ePut) {}
             }
             return res;
           } catch(e) {
-            // ۴) نه شبکه نه حافظه — صفحهٔ آفلاین نشان بده
-            return new Response(
-              '<!DOCTYPE html><html><head><meta charset="utf-8"><title>آفلاین</title>' +
-              '<body style="font-family:Tahoma;direction:rtl;text-align:center;padding:50px;">' +
-              '<h2>این صفحه آفلاین است</h2>' +
-              '<p>برای دسترسی به این صفحه، ابتدا آن را در حالت آنلاین باز کنید تا کش شود.</p>' +
-              '<p>صفحه اصلی برنامه <a href="./speech-to-text-reminder.html">اینجا</a></p>' +
-              '</body></html>',
-              { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8' } }
-            );
+            // ۴) نه شبکه نه حافظه — صفحهٔ آفلاین سریع (با تلاش مجدد خودکار)
+            const again = await swFindHtmlInCache(event.request).catch(() => null);
+            return again || swOfflinePage();
           }
         })()
       );
@@ -503,14 +656,18 @@ self.addEventListener('fetch', (event) => {
       // بخوان و در حافظه ذخیره کن برای دفعهٔ بعد.
       event.respondWith(
         (async () => {
-          const cached = await caches.match(event.request);
+          let cached = await caches.match(event.request);
+          if (!cached) { try { cached = await caches.match(event.request, { ignoreSearch: true }); } catch(eM) {} }
           if (cached) return cached;
           try {
-            const res = await fetch(event.request);
-            if (res.ok) {
-              const resClone = res.clone();
-              const cache = await caches.open(CACHE_NAME);
-              await cache.put(event.request, resClone);
+            // 🔧 v289.122: timeout — فایل ثابت هرگز نامحدود معلق نمی‌ماند
+            const res = await swFetchWithTimeout(event.request, {}, SW_NET_TIMEOUT_MS);
+            if (res && res.ok) {
+              try {
+                const resClone = res.clone();
+                const cache = await caches.open(CACHE_NAME);
+                await cache.put(event.request, resClone);
+              } catch(ePut) {}
             }
             return res;
           } catch(e) {
@@ -526,15 +683,40 @@ self.addEventListener('fetch', (event) => {
     // «قدیمی را بده، در پس‌زمینه به‌روزرسانی کن»: ابتدا نسخهٔ ذخیره‌شده
     // را بده تا صفحه سریع باز شود، سپس در پس‌زمینه نسخهٔ تازه را
     // دانلود و ذخیره کن برای دفعهٔ بعد.
+    // 🔧 v289.122: تصاویر پوستر فیلم/سریال و عکس بازیکنان اسنوکر/تنیس از
+    //   کش تصویر زمان‌اجرا (cache-first) — در تماس تلفنی/آفلاین از حافظهٔ گوشی.
     event.respondWith(
       (async () => {
+        // مسیر ویژه: میزبان‌های تصویر → کش تصویر پایدار (IMG_CACHE_NAME)
+        if (swIsImgHost(url.hostname)) {
+          try {
+            const imgCache = await caches.open(IMG_CACHE_NAME);
+            const imgHit = await imgCache.match(event.request);
+            if (imgHit) return imgHit;
+            const imgRes = await swFetchWithTimeout(event.request, {}, SW_IMG_TIMEOUT_MS);
+            if (imgRes && (imgRes.ok || imgRes.type === 'opaque')) {
+              try { await swImgCachePut(imgCache, event.request, imgRes.clone()); } catch(eIP) {}
+            }
+            return imgRes;
+          } catch(eImg) {
+            try {
+              const imgCache2 = await caches.open(IMG_CACHE_NAME);
+              const imgHit2 = await imgCache2.match(event.request);
+              if (imgHit2) return imgHit2;
+            } catch(eI2) {}
+            return new Response('', { status: 504, statusText: 'Offline' });
+          }
+        }
         const cached = await caches.match(event.request);
         try {
-          const res = await fetch(event.request);
+          // 🔧 v289.122: timeout برای منابع خارجی (فونت/CDN)
+          const res = await swFetchWithTimeout(event.request, {}, SW_NET_TIMEOUT_MS);
           if (res && (res.ok || res.type === 'opaque')) {
-            const resClone = res.clone();
-            const cache = await caches.open(CACHE_NAME);
-            await cache.put(event.request, resClone);
+            try {
+              const resClone = res.clone();
+              const cache = await caches.open(CACHE_NAME);
+              await cache.put(event.request, resClone);
+            } catch(ePut) {}
           }
           return res;
         } catch(e) {
