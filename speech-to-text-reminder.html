@@ -8910,7 +8910,7 @@ button:focus-visible, a:focus-visible, [onclick]:focus-visible, input:focus-visi
      می‌ماند. -->
 <div class="hamburger-overlay" id="contactsHamburgerOverlay" onclick="closeContactsHamburger()">
     <div class="hamburger-card" onclick="event.stopPropagation()">
-        <div class="hamburger-item" onclick="closeContactsHamburger(); openBulkSms();">
+        <div class="hamburger-item" onclick="closeContactsHamburgerSilent(); openBulkSms();">
             <span class="h-ico">📩</span><span>پیامک انبوه</span>
         </div>
         <div class="hamburger-item" onclick="closeContactsHamburger(); importPhoneContacts();">
@@ -14454,8 +14454,55 @@ button:focus-visible, a:focus-visible, [onclick]:focus-visible, input:focus-visi
 //   ⚠️ نیازی به redeploy هیچ Edge Function نیست؛ فقط HTML، sw.js و version.txt روی
 //   میزبان وب بارگذاری شوند. (یادآوری: deploy «news» v289.137-news و «product-search»
 //   v289.136-aggregator همچنان طبق قبل در انتظار کاربر است.)
+// ✨ v289.140-2026-12-26 — «وقتی در یک منو/صفحه هستیم و مستقیم روی منو/صفحه دیگر
+//   کلیک می‌کنیم باید مستقیم به آن برویم» + «کلید بک موبایل در بعضی جاها صفحه/منوی
+//   فعلی را نمی‌بندد» + اشکالات ساختاری پنهان مرتبط:
+//
+// ۱) ریشهٔ باگ (صفحه‌های روی‌هم انبار می‌شدند): هیچ لایهٔ انحصاری وجود نداشت؛ باز کردن
+//   تقویم/اشخاص/یادداشت/حسابداری/پنل‌ها از هدر یا منو صفحهٔ قبلی را باز می‌گذاشت (پشت
+//   صفحهٔ تازه یا روی آن با z-index بالاتر) و هر بازکننده marker مستقل در history
+//   push می‌کرد؛ نتیجه: کلیک «مرده» روی صفحهٔ زیرین، Back چندباره برای بستن لایه‌ها،
+//   و ماندن overlayهای بدون ثبت در _modalStack/«منو» روی صفحه.
+// ۲) معماری تازه: «صفحهٔ سطح‌بالای انحصاری» با _beginTopLevelOpen/_closeAllOverlaysSilent/
+//   _pushTopLevelMarker — باز کردن هر صفحهٔ سطح‌بالا (تقویم، اشخاص، یادداشت، منوی
+//   همبرگری، حسابداری، شبکه، فیلتر کارها، تعطیلات، رویدادها، هوا، بازار جهانی، فیلم،
+//   مجلهٔ خبری، مرور بدون فیلتر، جستجوی کالا، اعلان‌ها) ابتدا همهٔ overlayها/منوهای
+//   قبلی را بی‌صدا (بدون navBack) می‌بندد و marker تاریخچه را اتمیک navReplace می‌کند
+//   (یا navPush اگر روی نمای پایه باشیم). اگر همان صفحه از قبل باز است، فقط لایه‌های
+//   رویش بسته، خودش جلو آورده و markerهای کهنه با _navFocusPending پاک می‌شوند؛
+//   استثنای عمدی: یادداشتِ روز از نمای هفتگی تقویم (keepCalendar) روی تقویم می‌ماند.
+// ۳) بستن‌های بی‌صدا: همهٔ close*ها idempotent و با گارد `if (!_silentNavClose) navBack()`
+//   شدند تا جابه‌جایی مستقیم/popstate باعث navBack تأخیری و بسته‌شدن صفحهٔ تازه نشود؛
+//   بستن صفحهٔ والد (اشخاص/حسابداری/شبکه/مرور بدون فیلتر/تقویم/همبرگری) همهٔ فرزندان
+//   بالای استک را هم بی‌صدا می‌بندد.
+// ۴) Back موبایل: popstate ابتدا markerهای کهنه (نوعی که دیگر باز/در استک نیست) را
+//   خودکار رد می‌کند (سقف ایمنی ۳۰)؛ قانون قدیمی «بیش از ۲ مودال → بستن همه با یک Back»
+//   حذف شد تا همیشه فقط بالاترین لایهٔ فعلی بسته شود؛ منوی همبرگری گروه، پیامک انبوه،
+//   راهنمای سرور شخصی و منوی ☰ اشخاص هم marker/استک گرفتند (قبلاً Back آن‌ها را نمی‌بست
+//   یا صفحهٔ زیرین را عوض می‌کرد)؛ هندآف‌های منو (تنظیمات گروه، حذف/پاک‌سازی گروه،
+//   زیرگروه، رفتن به گروه‌ها، پیامک انبوه) اتمیک شدند و مسیرهای لغو/گروه محافظت‌شده
+//   marker کهنه را با _discardStaleGroupMenuMarker پاک می‌کنند.
+// ۵) اشکالات پنهان دیگر: نقشه‌های closeModalByType/_OVERLAY_ID_BY_TYPE برای movies،
+//   newsMagazine، bulkSms، unfilterRelayHelp کامل شد (قبلاً با Back/بستن والد باقی
+//   می‌ماندند)؛ isAnyOverlayOpen از نقشهٔ واحد استفاده می‌کند (دکمهٔ + شناور روی
+//   overlayهای ناشناخته نمایش داده نمی‌شود)؛ bringToFront با سقف ۱۰۶۹۰ و بازچینش خودکار
+//   دیگر از z-index هدر (۱۰۷۰۰) عبور نمی‌کند (بعد از ~۲۰۰ بار باز کردن، overlay روی هدر
+//   می‌افتاد و کلیک هدر برای رفتن مستقیم به صفحهٔ دیگر را می‌گرفت)؛ بازکننده‌های اشخاص
+//   (فرم/جستجو/گزارش/گزارش کارها/منوی تلفن) idempotent شدند (marker تکراری نمی‌سازند).
+// ۶) Back پشت‌سرهم/سریع: درخواست‌های navBack در صف (_navBackQueue/_navBackInFlight) اجرا
+//   می‌شوند و رد خودکار marker کهنه وقتی Back دستی در صف است Back اضافه نمی‌زند؛ قبلاً
+//   دو بستن هم‌زمان (مثلاً بستن راهنمای سرور شخصی + بستن مرورگر) تاریخچه را یک قدم
+//   اضافه عقب می‌برد (خروج به about:blank). همچنین بارگذاری iframe «مرور بدون فیلتر»
+//   با Blob URL + contentWindow.location.replace (و پاک‌سازی با about:blank) در همان
+//   browsing context انجام می‌شود تا ورودی اضافه در تاریخچهٔ مشترک نسازد و Back موبایل
+//   مستقیم پنل را ببندد (هویت گره و contentWindow حفظ می‌شود).
+// ۷) هیچ تغییری در سرورها/SQL/فایل‌های Edge Function نبود؛ PROXY_VERSION='v289.135-proxy'،
+//   FN_VERSION‌های product-search/ev-sync/news دست‌نخورده‌اند؛ manifest.json هم دست‌نخورده
+//   است. ⚠️ نیازی به redeploy هیچ Edge Function نیست؛ فقط HTML، sw.js و version.txt روی
+//   میزبان وب بارگذاری شوند. (یادآوری: deploy «news» v289.137-news و «product-search»
+//   v289.136-aggregator همچنان طبق قبل در انتظار کاربر است.)
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v289.139-2026-12-26-fix-repeat-edit-done-reset';
+const APP_VERSION = 'v289.140-2026-12-26-fix-direct-nav-back-overlays';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -16793,33 +16840,29 @@ function openTvfPanel(gid) {
     if (!ov) return;
     // 🔧 P (v263): idempotent — باز کردن دوبارهٔ پنلِ باز، استک مودال و
     // تاریخچه را خراب نمی‌کند (همان الگوی BA-218 برای تعطیلات).
-    if (ov.classList.contains('active')) return;
+    // 🔧 v289.140: انحصاری + تمرکز — هر صفحه/منوی باز دیگری بی‌صدا بسته می‌شود.
+    if (_beginTopLevelOpen('tvf', ov)) return;
     ov.dataset.gid = '';   // 🔧 V (v269) — BA-265: پنل فیلتر فقط سراسری است؛ پارامتر gid دیگر پنل گروهی نمی‌سازد
     renderTvfPanelBody();
     ov.classList.add('active');
     bringToFront(ov);
     // 🔧 P (v263): قانون اتاق‌های قصر (BA-004G) — پنل فیلتر حالا ورودی
-    // تاریخی می‌گیرد. اگر از آیتم منوی همبرگری اصلی باز شده (منو با
-    // closeHamburgerMenuSilent بی‌صدا بسته شده و marker همبرگری هنوز
-    // روی history است)، ورودی hamburger با navReplace به tvf تبدیل
-    // می‌شود؛ در فراخوانی مستقیم (منوی ☰ گروه) navPush عادی.
-    const curState = history.state;
-    if (curState && curState.view === 'modal' && curState.type === 'hamburger') {
-        navReplace({ view: 'modal', type: 'tvf' });
-    } else {
-        navPush({ view: 'modal', type: 'tvf' });
-    }
+    // تاریخی می‌گیرد. از منوی همبرگری اصلی (که بی‌صدا بسته شده و marker آن روی
+    // history است) marker با navReplace به tvf تبدیل می‌شود؛ در فراخوانی مستقیم
+    // (بدون marker مودال) navPush عادی. (_pushTopLevelMarker هر دو را پوشش می‌دهد)
+    _pushTopLevelMarker('tvf');
     trackModalOpen('tvf');
 }
 function closeTvfPanel() {
     const ov = document.getElementById('tvfOverlay');
-    if (ov) { ov.classList.remove('active'); ov.dataset.gid = ''; }
+    if (!ov || !ov.classList.contains('active')) return; // 🔧 v289.140: idempotent
+    ov.classList.remove('active');
+    ov.dataset.gid = '';
     // 🔧 P (v263): بستن با دکمهٔ تأیید یا کلیک بیرون → pop ورودی فیلتر
-    // (اتاق به اتاق). idempotent: فقط وقتی tvf روی استک مودال است.
-    if (typeof _modalStack !== 'undefined' && _modalStack.length > 0 && _modalStack[_modalStack.length - 1] === 'tvf') {
-        closeModalByType('tvf');
-        navBack();
-    }
+    // (اتاق به اتاق).
+    // 🔧 v289.140: در بستن بی‌صدا (جابه‌جایی مستقیم صفحه‌ها/popstate) navBack نزن
+    closeModalByType('tvf');
+    if (!_silentNavClose) navBack();
 }
 function renderTvfPanelBody() {
     // 🔧 V (v269) — BA-265: پنل فیلتر فقط سراسری است — الزام کاربر:
@@ -16847,18 +16890,14 @@ function openSubgroupsPanel(gid) {
     if (!ov) return;
     // 🔧 v289.59: idempotent + navPush/trackModalOpen (مانند openTvfPanel) —
     //    قبلاً بدون push بود و دکمهٔ بک پنل را نمی‌بست.
-    if (ov.classList.contains('active')) return;
+    // 🔧 v289.140: انحصاری + marker اتمیک (همانند openTvfPanel)
+    if (_beginTopLevelOpen('tvf', ov)) return;
     ov.dataset.gid = gid || '';
     ov.dataset.mode = 'sub';
     renderSubgroupsPanelBody();
     ov.classList.add('active');
     bringToFront(ov);
-    const curState = history.state;
-    if (curState && curState.view === 'modal' && curState.type === 'hamburger') {
-        navReplace({ view: 'modal', type: 'tvf' });
-    } else {
-        navPush({ view: 'modal', type: 'tvf' });
-    }
+    _pushTopLevelMarker('tvf');
     trackModalOpen('tvf');
 }
 function closeSubgroupsPanel() { closeTvfPanel(); }
@@ -16943,20 +16982,25 @@ function buildSubgroupBadges(sgItems) {
 
 // 🔧 O (v262): حذف زیرگروه از منوی ☰ صفحهٔ خودش — تسک‌ها به ریشهٔ گروه برمی‌گردند
 function deleteSubgroupUi(gid, sgid) {
-    if (_subgroupOwnerDeny(gid, 'را حذف کند')) return;
+    // 🔧 v289.140: منو با closeGroupMenuSilent بسته می‌شود (از inline) تا navBack تأخیری
+    // با navReplace پایین مسابقه نکند؛ در مسیرهای لغو/بدون navReplace marker پاک می‌شود.
+    if (_subgroupOwnerDeny(gid, 'را حذف کند')) { _discardStaleGroupMenuMarker(); return; }
     const sg = subgroupById(gid, sgid);
     const n = getDB().filter(i => i.groupId === gid && i.subgroupId === sgid).length;
-    if (!confirm('حذف زیرگروه «' + ((sg && sg.name) || '') + '»؟ ' + toPersianNumber(n) + ' تسک به ریشهٔ گروه برمی‌گردد.')) return;
+    if (!confirm('حذف زیرگروه «' + ((sg && sg.name) || '') + '»؟ ' + toPersianNumber(n) + ' تسک به ریشهٔ گروه برمی‌گردد.')) { _discardStaleGroupMenuMarker(); return; }
     deleteSubgroupOfGroup(gid, sgid);
     showToast('زیرگروه حذف شد — تسک‌ها به ریشهٔ گروه برگشتند ✓');
     if (typeof currentSubgroupId !== 'undefined' && currentSubgroupId === sgid) {
         currentSubgroupId = null;
-        navReplace({ view: 'tasks', groupId: gid });
+        navReplace({ view: 'tasks', groupId: gid }); // marker منوی گروه را اتمیک جایگزین می‌کند
         renderTasksView(gid);
         if (typeof _scrollNavCancel === 'function') _scrollNavCancel();
         window.scrollTo({ top: 0, behavior: 'auto' });
     } else if (typeof currentView !== 'undefined' && currentView === 'tasks') {
         renderTasksView(currentGroupId);
+        _discardStaleGroupMenuMarker();
+    } else {
+        _discardStaleGroupMenuMarker();
     }
 }
 
@@ -17128,19 +17172,21 @@ function toggleGroupMenu(groupId, btnEl) {
     if (!menu) return;
 
     // 🔧 اگر همین منو الان باز است، آن را ببند (toggle)
+    // 🔧 v289.140: بستن از مسیر closeGroupMenu انجام می‌شود تا marker تاریخچه و
+    // استک مودال هم پاک شوند (Back بعدی به صفحهٔ واقعی برگردد).
     if (menu.classList.contains('active')) {
-        menu.classList.remove('active');
-        _activeGroupMenu = null;
-        // 🔧 نمایش کلید + شناور وقتی منو بسته شد
-        _refreshFloatingAddBtn();
+        closeGroupMenu();
         return;
     }
 
-    // بستن منوی فعال قبلی (اگر منوی دیگری باز بود)
+    // بستن منوی فعال قبلی (اگر منوی دیگری باز بود) — بی‌صدا تا marker قبلی
+    // با marker منوی تازه جایگزین شود، نه اینکه دو marker انبار شود.
     if (_activeGroupMenu) {
-        _activeGroupMenu.classList.remove('active');
-        _activeGroupMenu = null;
+        closeGroupMenuSilent();
     }
+    // 🔧 v289.140: اگر صفحه/مودال دیگری باز است، بی‌صدا بسته شود تا منوی گروه
+    // تنها لایهٔ باز باشد (سازگار با معماری صفحهٔ سطح‌بالای انحصاری).
+    _closeAllOverlaysSilent('groupMenu');
 
     // 🔧 منو را به body منتقل کن تا از هرگونه overflow والدی در امان باشد.
     // این کار تضمین می‌کند که منو بریده نمی‌شود و همیشه قابل مشاهده است.
@@ -17177,6 +17223,10 @@ function toggleGroupMenu(groupId, btnEl) {
     _activeGroupMenu = menu;
     // 🔧 v159: پنهان کردن + شناور — از _refreshFloatingAddBtn استفاده کن
     _refreshFloatingAddBtn();
+    // 🔧 v289.140: marker تاریخچه + ثبت در استک — کلید Back موبایل منوی گروه را
+    // می‌بندد (قبلاً منو هیچ ورودی تاریخچه‌ای نداشت و Back صفحه را عوض می‌کرد).
+    _pushTopLevelMarker('groupMenu');
+    trackModalOpen('groupMenu');
 
     // بستن منو با کلیک خارج از آن
     setTimeout(function() {
@@ -17205,21 +17255,38 @@ function closeGroupMenuOnOutsideClick(e) {
         }, 10);
         return;
     }
-    // کلیک خارج از منو — بستن
-    _activeGroupMenu.classList.remove('active');
-    _activeGroupMenu = null;
-    // 🔧 نمایش کلید + شناور وقتی منو بسته شد
-    _refreshFloatingAddBtn();
+    // کلیک خارج از منو — بستن (با پاک‌سازی marker تاریخچه و استک)
+    // 🔧 v289.140: قبلاً فقط active حذف می‌شد و marker تاریخچه/استک جا می‌ماند.
+    closeGroupMenu();
 }
 
-// بستن منوی همبرگری (از داخل منو)
-function closeGroupMenu() {
-    if (_activeGroupMenu) {
-        _activeGroupMenu.classList.remove('active');
-        _activeGroupMenu = null;
+// بستن بی‌صدای منوی همبرگری گروه (بدون navBack — برای وقتی بلافاصله صفحه/مودال
+// دیگری باز می‌شود و marker با navReplace جایگزین خواهد شد)
+function closeGroupMenuSilent() {
+    if (!_activeGroupMenu && _modalStack.indexOf('groupMenu') < 0) return;
+    closeModalByType('groupMenu');
+}
+// 🔧 v289.140: اگر منو بی‌صدا بسته شد ولی عملیات انتخاب‌شده لغو/نامعتبر بود (مثلاً
+// کاربر confirm را رد کرد یا گروه محافظت‌شده بود)، marker منو در تاریخچه نباید کهنه
+// بماند — وگرنه Back بعدی بی‌دلیل یک صفحهٔ عقب‌تر می‌رود. اینجا marker با state
+// واقعیِ نمای فعلی جایگزین می‌شود (بدون popstate مسابقه‌ای).
+function _discardStaleGroupMenuMarker() {
+    const st = history.state;
+    if (!st || st.view !== 'modal' || st.type !== 'groupMenu') return;
+    if (typeof currentView !== 'undefined' && currentView === 'tasks' && currentGroupId) {
+        navReplace({ view: 'tasks', groupId: currentGroupId, subgroupId: (typeof currentSubgroupId !== 'undefined' && currentSubgroupId) ? currentSubgroupId : undefined });
+    } else {
+        navReplace({ view: 'groups' });
     }
-    // 🔧 نمایش کلید + شناور وقتی منو بسته شد
-    _refreshFloatingAddBtn();
+}
+
+// بستن منوی همبرگری (از داخل منو): بصری + استک + پاپ ورودی تاریخچه
+// (مگر در مسیر popstate یا بستن بی‌صدا)
+function closeGroupMenu() {
+    if (!_activeGroupMenu && _modalStack.indexOf('groupMenu') < 0) return;
+    closeModalByType('groupMenu');
+    // 🔧 v289.140: ورودی تاریخچهٔ منو هم پاپ شود (مگر در مسیر popstate یا بستن بی‌صدا)
+    if (!_silentNavClose) navBack();
 }
 
 // ════════════════════════════════════════════════════════════════════
@@ -17228,11 +17295,14 @@ function closeGroupMenu() {
 
 // باز کردن مودال تنظیمات گروه
 function openGroupSettings(groupId) {
-    closeGroupMenu();  // بستن منوی همبرگری
+    // 🔧 v289.140: بستن بی‌صدای منو + جایگزینی اتمیک marker آن با marker تنظیمات
+    // (قبلاً closeGroupMenu→navBack با navPush مسابقه می‌داد و popstate تنظیمات را می‌بست)
+    closeGroupMenuSilent();  // بستن منوی همبرگری
 
     const group = getGroupById(groupId);
     if (!group) {
         showToast('گروه یافت نشد');
+        _discardStaleGroupMenuMarker(); // 🔧 v289.140: منو بسته شد ولی مودالی باز نشد
         return;
     }
 
@@ -17303,8 +17373,10 @@ function openGroupSettings(groupId) {
 
     // نمایش مودال
     document.getElementById('groupSettingsOverlay').classList.add('active');
+    bringToFront(document.getElementById('groupSettingsOverlay'));
     // 🔧 v216: marker مودال + track — Back موبایل تنظیمات گروه را می‌بندد
-    navPush({ view: 'modal', type: 'groupSettings' });
+    // 🔧 v289.140: اتمیک — اگر از منوی گروه آمده‌ایم marker منو با تنظیمات جایگزین می‌شود
+    _pushTopLevelMarker('groupSettings');
     trackModalOpen('groupSettings');
     // 🔧 v159: پنهان کردن + شناور — از _refreshFloatingAddBtn استفاده کن
     _refreshFloatingAddBtn();
@@ -18254,7 +18326,8 @@ function closeDatetimePicker() {
     // the regular deadline field.
     window._pickingRepeatEndDate = false;
     // Pop the modal marker pushed on open.
-    navBack();
+    // 🔧 v289.140: در مسیر بستن بی‌صدا/popstate دوباره navBack نزن
+    if (!_silentNavClose) navBack();
 }
 
 function changePickerMonth(delta) {
@@ -18476,7 +18549,7 @@ function openGroupPicker() {
 function onGroupPicked(groupId) {
     // Close the picker visually + pop the modal marker + remove from stack.
     closeModalByType('groupPicker');
-    navBack();
+    if (!_silentNavClose) navBack(); // 🔧 v289.140
     const mode = _groupPickerMode;
     const cb = _groupPickerCallback;
     // Reset picker state to defaults for next time.
@@ -18501,7 +18574,7 @@ function onGroupPicked(groupId) {
 // User tapped "انصراف" (Cancel) on the picker — just close it.
 function cancelGroupPicker() {
     closeModalByType('groupPicker');
-    navBack();
+    if (!_silentNavClose) navBack(); // 🔧 v289.140
     pendingPrefilledDeadline = null;
     pendingTaskGroupId = null;
     _groupPickerMode = 'newTask';
@@ -18526,8 +18599,9 @@ let _groupDeleteStep = 0;
 
 // Start the flow when the user taps the 🗑 button on a group's header.
 function startGroupDeleteFlow(groupId) {
+    closeGroupMenuSilent(); // 🔧 v289.140: بستن بی‌صدای منو حتی در فراخوانی مستقیم
     const group = getGroupById(groupId);
-    if (!group || group.id === 'all') return;  // safety: can't delete 'all'
+    if (!group || group.id === 'all') { _discardStaleGroupMenuMarker(); return; }  // safety: can't delete 'all' // 🔧 v289.140
     // 🔧 v289.95 (الزام کاربر: «امکان حذف گروه‌های شبکه‌ای رویدادها و فیلم و
     //   سریال از منوی همبرگری آن‌ها حذف شود»): محافظ مطلق — گروه‌های سیستمی
     //   (EVSRV/MVSRV) هرگز قابل حذف نیستند. دکمه از منو هم برداشته شده، ولی این
@@ -18535,13 +18609,16 @@ function startGroupDeleteFlow(groupId) {
     //   آن‌ها را حذف کند.
     if (typeof isSystemProtectedGroup === 'function' && isSystemProtectedGroup(group)) {
         showToast('⛔ گروه‌های «فوری»، «رویدادها»، «فیلم و سریال» و همهٔ گروه‌های شبکه‌ای قابل حذف نیستند — فقط گروه‌های محلی');
+        _discardStaleGroupMenuMarker(); // 🔧 v289.140: منو بسته شد ولی مودالی باز نشد
         return;
     }
     _groupDeleteTargetId = groupId;
     _groupDeleteStep = 1;
     showGroupDeleteStep();
     document.getElementById('groupDeleteConfirmOverlay').classList.add('active');
-    navPush({ view: 'modal', type: 'groupDeleteConfirm' });
+    bringToFront(document.getElementById('groupDeleteConfirmOverlay'));
+    // 🔧 v289.140: اتمیک — اگر از منوی گروه آمده‌ایم marker منو با این مودال جایگزین می‌شود
+    _pushTopLevelMarker('groupDeleteConfirm');
     trackModalOpen('groupDeleteConfirm');
 }
 
@@ -18694,7 +18771,7 @@ function chooseMoveTasks() {
     if (!targetId) return;
     // Close the confirmation modal first (visually + pop state)
     closeModalByType('groupDeleteConfirm');
-    navBack();
+    if (!_silentNavClose) navBack(); // 🔧 v289.140
     // After popstate settles, open the group picker in "moveTasks" mode.
     setTimeout(() => {
         _groupPickerMode = 'moveTasks';
@@ -18762,7 +18839,7 @@ function confirmMoveTasksAndDelete(sourceId, destinationId) {
 // User canceled at any step.
 function cancelGroupDelete() {
     closeModalByType('groupDeleteConfirm');
-    navBack();
+    if (!_silentNavClose) navBack(); // 🔧 v289.140
     _groupDeleteTargetId = null;
     _groupDeleteStep = 0;
     // 🔧 v207: اگر فلوی حذف از داخل خود گروه شروع شده باشد، بعد از انصراف
@@ -18788,8 +18865,9 @@ let _clearAllTasksMode = 'default';   // 🔧 v289.131: 'default' | 'reset' (ح�
 let _sysNetRefreshInProgress = false;
 
 function startClearAllTasksFlow(groupId, opts) {
+    closeGroupMenuSilent(); // 🔧 v289.140: بستن بی‌صدای منو حتی در فراخوانی مستقیم
     const group = getGroupById(groupId);
-    if (!group || group.id === 'all') return;
+    if (!group || group.id === 'all') { _discardStaleGroupMenuMarker(); return; } // 🔧 v289.140
     _clearAllTasksTargetId = groupId;
     _clearAllTasksStep = 1;
     // 🔧 v289.131: کلید جدید «حذف همهٔ موارد کشف‌شده (شروع از نو)» در منوی گروه‌های
@@ -18798,7 +18876,9 @@ function startClearAllTasksFlow(groupId, opts) {
     _clearAllTasksMode = (opts && (opts === 'reset' || opts.reset === true || opts.mode === 'reset')) ? 'reset' : 'default';
     showClearAllTasksStep();
     document.getElementById('clearAllTasksOverlay').classList.add('active');
-    navPush({ view: 'modal', type: 'clearAllTasks' });
+    bringToFront(document.getElementById('clearAllTasksOverlay'));
+    // 🔧 v289.140: اتمیک — اگر از منوی گروه آمده‌ایم marker منو با این مودال جایگزین می‌شود
+    _pushTopLevelMarker('clearAllTasks');
     trackModalOpen('clearAllTasks');
 }
 
@@ -18979,7 +19059,7 @@ function advanceClearAllTasksStep() {
 
 function cancelClearAllTasks() {
     closeModalByType('clearAllTasks');
-    navBack();
+    if (!_silentNavClose) navBack(); // 🔧 v289.140
     _clearAllTasksTargetId = null;
     _clearAllTasksStep = 0;
     _clearAllTasksMode = 'default';
@@ -19128,7 +19208,7 @@ async function executeClearAllTasks() {
             } catch(_ePd) {}
             // بستن مودال + رندر فوری (گروه خالی دیده می‌شود)
             closeModalByType('clearAllTasks');
-            navBack();
+            if (!_silentNavClose) navBack(); // 🔧 v289.140
             _clearAllTasksTargetId = null;
             _clearAllTasksStep = 0;
             _clearAllTasksMode = 'default';
@@ -19334,7 +19414,7 @@ async function executeClearAllTasks() {
     }
     // بستن مودال
     closeModalByType('clearAllTasks');
-    navBack();
+    if (!_silentNavClose) navBack(); // 🔧 v289.140
     _clearAllTasksTargetId = null;
     _clearAllTasksStep = 0;
     _clearAllTasksMode = 'default';
@@ -19610,10 +19690,12 @@ function openDayNotes() {
     // ساخت عنوان: «📝 یادداشت — 12 آبان 1405»
     var dateStr = toPersianDigits(calState.selectedDay) + ' ' + jalaliMonths[calState.month - 1] + ' ' + toPersianNumber(calState.year);
     // بستن تقویم و باز کردن یادداشت
-    closeCalendar();
-    setTimeout(function() {
-        openNotes(dayKey, '📝 یادداشت — ' + dateStr);
-    }, 200);
+    // 🔧 v289.140 (رفع اشکال مسابقهٔ زمانی): قبلاً closeCalendar() (با navBack) و
+    // سپس setTimeout(openNotes, 200) بود؛ اگر کاربر تا ۲۰۰ms صفحه/منوی دیگری باز
+    // می‌کرد، openNotesِ تأخیری آن را بی‌صدا می‌بست و او را به یادداشت می‌برد.
+    // اکنون تقویم بی‌صدا بسته و یادداشت بلافاصله و اتمیک باز می‌شود (navReplace).
+    _invokeCloseFnSilent('calendar');
+    openNotes(dayKey, '📝 یادداشت — ' + dateStr);
 }
 
 function addTaskForSelectedDay() {
@@ -19708,7 +19790,7 @@ function cancelModal() {
     }
     closeModalByType('taskForm');
     unlockBodyScroll();
-    navBack();
+    if (!_silentNavClose) navBack(); // 🔧 v289.140
     // 🔧 render برای به‌روزرسانی دکمه شناور + صفحه
     if (typeof sortableInstance !== 'undefined' && sortableInstance) {
         try { sortableInstance.destroy(); } catch(e) {}
@@ -20088,7 +20170,7 @@ function saveItem() {
             unlockBodyScroll();
             // Remove from the modal stack and pop the modal marker.
             trackModalClose('taskForm');
-            navBack();
+            if (!_silentNavClose) navBack(); // 🔧 v289.140
             document.getElementById('itemText').value = '';
             document.getElementById('itemDeadline').value = '';
             // 🔧 v134: پاک کردن فیلد انتخاب شخص
@@ -20227,7 +20309,7 @@ function saveItem() {
     unlockBodyScroll();
     // Remove from the modal stack and pop the modal marker.
     trackModalClose('taskForm');
-    navBack();
+    if (!_silentNavClose) navBack(); // 🔧 v289.140
     document.getElementById('itemText').value = '';
     document.getElementById('itemDeadline').value = '';
     // 🔧 v134: پاک کردن فیلد انتخاب شخص
@@ -20861,8 +20943,10 @@ function openSubgroupView(groupId, subgroupId) {
     currentGroupId = groupId;
     currentSubgroupId = subgroupId;
     expandedId = null;
-    if (typeof _activeGroupMenu !== 'undefined' && _activeGroupMenu) closeGroupMenu();
-    navPush({ view: 'tasks', groupId: groupId, subgroupId: subgroupId });
+    // 🔧 v289.140: بستن بی‌صدای منوی گروه + جایگزینی اتمیک marker آن با نمای زیرگروه
+    // (قبلاً closeGroupMenu→navBack با navPush مسابقه می‌داد و ورودی کهنه می‌ماند)
+    if (typeof _activeGroupMenu !== 'undefined' && _activeGroupMenu) closeGroupMenuSilent();
+    navReplace({ view: 'tasks', groupId: groupId, subgroupId: subgroupId });
     fullRender();
     if (typeof _scrollNavCancel === 'function') _scrollNavCancel();
     window.scrollTo({ top: 0, behavior: 'auto' });
@@ -20890,8 +20974,211 @@ function openTaskDetails(taskId) {
 // Pop the top history entry. Used when collapsing an expanded task or going
 // back from a tasks view. The popstate handler will re-render based on the
 // now-current state.
+// 🔧 v289.140 (رفع اشکال ساختاری Back پشت‌سرهم): اگر دو تابع بستن در یک لحظه
+// (مثلاً بستن راهنمای سرور شخصی و بلافاصله بستن مرورگر، یا بستن فرزند و والد)
+// هر دو navBack صدا بزنند، دو history.back هم‌زمان/پشت‌سرهم اجرا می‌شد و چون
+// popstate اول marker کهنه را می‌دید و «رد خودکار» هم یک Back دیگر می‌زد،
+// تاریخچه یک قدم اضافه عقب می‌رفت (خروج از برنامه به about:blank). حالا
+// درخواست‌های navBack در صف می‌مانند و هر کدام فقط بعد از رسیدن popstate قبلی
+// اجرا می‌شوند؛ رد خودکار هم وقتی Back دستی در صف است Back اضافه نمی‌زند.
+let _navBackQueue = 0;
+let _navBackInFlight = false;
+function _navPumpBack() {
+    if (_navBackInFlight || _navBackQueue <= 0) return;
+    _navBackQueue--;
+    _navBackInFlight = true;
+    try { history.back(); } catch(e) { _navBackInFlight = false; }
+}
 function navBack() {
-    try { history.back(); } catch(e) {}
+    _navBackQueue++;
+    _navPumpBack();
+}
+
+// ════════════════════════════════════════════════════════════════════
+// 🔧 v289.140 (الزام کاربر: «وقتی در یک منو/صفحه هستیم و مستقیم روی منوی/صفحهٔ
+// دیگری کلیک می‌کنیم باید مستقیم به آن برویم» + «کلید بک موبایل باید صفحه/منوی
+// فعلی را ببندد»): مدیریت متمرکز «صفحهٔ سطح‌بالای انحصاری».
+//  ۱) در هر لحظه فقط یک صفحهٔ سطح‌بالا باز است؛ باز کردن هر صفحهٔ سطح‌بالا ابتدا
+//     همهٔ overlayها/مودال‌ها/منوهای قبلی را بی‌صدا (بدون navBack) می‌بندد.
+//  ۲) ورودی تاریخچه اتمیک است: اگر تاریخچه روی marker یک مودال باشد navReplace
+//     می‌شود (نه navPush) تا Back بعدی فقط همین صفحهٔ تازه را ببندد.
+//  ۳) اگر همان صفحه از قبل باز است (مثل یادداشتِ روی تقویم یا زیرصفحهٔ روی
+//     اشخاص/حسابداری)، فقط لایه‌های روی آن بسته و خودش جلو آورده می‌شود؛ marker
+//     تکراری push نمی‌شود و ورودی تاریخچهٔ فرزندانِ بسته‌شده هم پاپ می‌شود.
+// ════════════════════════════════════════════════════════════════════
+const _TOP_LEVEL_TYPES = ['calendar', 'contacts', 'notes', 'hamburger', 'accounting', 'net', 'tvf', 'holidays', 'events', 'weatherSettings', 'globalMarket', 'movies', 'newsMagazine', 'unfilterBrowser', 'productSearch', 'bellSettings'];
+const _OVERLAY_ID_BY_TYPE = {
+    calendar: 'calendarOverlay', taskForm: 'modalOverlay', datetimePicker: 'datetimePickerOverlay',
+    groupPicker: 'groupPickerOverlay', groupDeleteConfirm: 'groupDeleteConfirmOverlay', clearAllTasks: 'clearAllTasksOverlay',
+    contacts: 'contactsOverlay', contactForm: 'contactFormOverlay', contactSearch: 'contactSearchOverlay',
+    contactSearchResults: 'contactSearchResultsOverlay', contactReport: 'contactReportOverlay',
+    contactReportResults: 'contactReportResultsOverlay', phoneAction: 'phoneActionOverlay',
+    hamburger: 'hamburgerMenuOverlay', tvf: 'tvfOverlay', netAssigneePick: 'netAssigneePickOverlay',
+    contactsHamburger: 'contactsHamburgerOverlay', holidays: 'holidaysOverlay', events: 'eventsOverlay',
+    accounting: 'accountingOverlay', accRecordForm: 'accRecordFormOverlay', accDocForm: 'accDocFormOverlay',
+    accPersonPicker: 'accPersonPickerOverlay', accHamburger: 'accHamburgerOverlay', accSearch: 'accSearchOverlay',
+    accSearchResults: 'accSearchResultsOverlay', accReport: 'accReportOverlay', accReportResults: 'accReportResultsOverlay',
+    accSearchPersonPicker: 'accSearchPersonPickerOverlay', accDatePicker: 'accDatePickerOverlay',
+    accGroupPicker: 'accGroupPickerOverlay', accSubgroupPicker: 'accSubgroupPickerOverlay',
+    taskReport: 'taskReportOverlay', taskReportResults: 'taskReportResultsOverlay', reportFormat: 'reportFormatOverlay',
+    groupSettings: 'groupSettingsOverlay', weatherSettings: 'weatherSettingsOverlay', globalMarket: 'globalMarketOverlay',
+    unfilterBrowser: 'unfilterBrowserOverlay', unfilterRelayHelp: 'unfilterRelayHelpOverlay', productSearch: 'productSearchOverlay',
+    notes: 'notesOverlay', contactPicker: 'contactPickerOverlay', contactActionMenu: 'contactActionMenuOverlay',
+    bellSettings: 'bellSettingsOverlay', net: 'netOverlay', netPv: 'netPvOverlay', bulkSms: 'bulkSmsOverlay',
+    movies: 'moviesOverlay', newsMagazine: 'newsMagazineOverlay'
+};
+const _CLOSE_FN_BY_TYPE = {
+    calendar: 'closeCalendar', contacts: 'closeContacts', notes: 'closeNotes', hamburger: 'closeHamburgerMenu',
+    accounting: 'closeAccounting', net: 'closeNetPanel', netPv: 'netPvClose', tvf: 'closeTvfPanel',
+    holidays: 'closeHolidaysPanel', events: 'closeEventsPanel', weatherSettings: 'closeWeatherPanel',
+    globalMarket: 'closeGlobalMarketPanel', movies: 'closeMoviesPanel', newsMagazine: 'closeNewsMagazinePanel',
+    unfilterBrowser: 'closeUnfilterBrowser', unfilterRelayHelp: 'closeUnfilterRelayHelp',
+    productSearch: 'closeProductSearchPanel', bellSettings: 'closeBellSettings', groupMenu: 'closeGroupMenuSilent',
+    groupSettings: 'closeGroupSettings', groupPicker: 'cancelGroupPicker', groupDeleteConfirm: 'cancelGroupDelete',
+    clearAllTasks: 'cancelClearAllTasks', taskForm: 'cancelModal', datetimePicker: 'closeDatetimePicker',
+    taskReport: 'closeTaskReport', taskReportResults: 'closeTaskReportResults', reportFormat: 'cancelReportFormat',
+    contactForm: 'closeContactForm', contactSearch: 'closeContactSearch', contactSearchResults: 'closeContactSearchResults',
+    contactReport: 'closeContactReport', contactReportResults: 'closeContactReportResults',
+    contactsHamburger: 'closeContactsHamburger', contactActionMenu: 'closeContactActionMenu',
+    contactPicker: 'closeContactPickerForTask', phoneAction: 'closePhoneActionMenu', bulkSms: 'closeBulkSms',
+    netAssigneePick: 'closeNetAssigneePick', accHamburger: 'accCloseHamburger', accSearch: 'closeAccSearch',
+    accSearchResults: 'closeAccSearchResults', accReport: 'closeAccReport', accReportResults: 'closeAccReportResults',
+    accSearchPersonPicker: 'accCloseSearchPersonPicker', accPersonPicker: 'accClosePersonPicker',
+    accDatePicker: 'accCloseDatePicker', accGroupPicker: 'accCloseGroupPicker', accSubgroupPicker: 'accCloseSubgroupPicker',
+    accDocForm: 'closeAccDocForm', accRecordForm: 'accCloseRecordForm'
+};
+// شمارندهٔ ایمنی برای رد شدن خودکار از markerهای کهنهٔ تاریخچه (ضد حلقهٔ بی‌پایان)
+let _navStaleSkips = 0;
+// 🔧 v289.140: نوع صفحهٔ سطح‌بالایی که کاربر مستقیم رویش کلیک کرده و از قبل باز بود؛
+// پس از بستن بی‌صدای لایه‌های رویش، markerهای کهنهٔ آن‌ها با Backهای خودکار رد می‌شوند
+// تا تاریخچه روی marker همان صفحهٔ باز بایستد (بدون این، Back بعدی بی‌اثر می‌شد).
+let _navFocusPending = null;
+
+function _isTypeVisiblyOpen(type) {
+    if (type === 'groupMenu') return (typeof _activeGroupMenu !== 'undefined' && !!_activeGroupMenu);
+    const id = _OVERLAY_ID_BY_TYPE[type];
+    if (!id) return false;
+    const el = document.getElementById(id);
+    if (!el) return false;
+    if (type === 'bellSettings' || type === 'contactPicker' || type === 'contactActionMenu') return true;
+    // 🔧 v289.140: انتخابگر گروه دو شکل دارد: استاتیک با کلاس modal-overlay (باز با
+    // active) و داینامیک با کلاس group-picker-overlay (فقط با وجود در DOM باز است و
+    // هیچ‌وقت active ندارد). نسخهٔ استاتیک همیشه در HTML هست، پس نباید صرفِ وجود
+    // آن را «باز» شمرد (وگرنه isAnyOverlayOpen همیشه true می‌شد و دکمهٔ + شناور
+    // هرگز نمایش داده نمی‌شد).
+    if (type === 'groupPicker' && !el.classList.contains('modal-overlay')) return true;
+    if (!el.classList.contains('active')) return false;
+    if (el.style.display === 'none') return false;
+    return true;
+}
+
+// بستن بی‌صدای یک نوع مودال با تابع بستن اختصاصی‌اش؛ اگر تابع بستن آن را از استک
+// برنداشت، مستقیم closeModalByType می‌زنیم تا استک و overlay هم‌گام بمانند.
+function _invokeCloseFnSilent(t) {
+    const prevSilent = _silentNavClose;
+    _silentNavClose = true;
+    try {
+        const fnName = _CLOSE_FN_BY_TYPE[t];
+        if (fnName && typeof window[fnName] === 'function') {
+            try { window[fnName](); } catch(e) {}
+        }
+    } finally { _silentNavClose = prevSilent; }
+    if (_modalStack.length > 0 && _modalStack[_modalStack.length - 1] === t) {
+        try { closeModalByType(t); } catch(e) {}
+        if (_modalStack.length > 0 && _modalStack[_modalStack.length - 1] === t) {
+            const idx = _modalStack.lastIndexOf(t);
+            if (idx >= 0) _modalStack.splice(idx, 1);
+        }
+    }
+}
+
+// بستن بی‌صدای چند نوع مشخص (مثلاً زیرصفحه‌های وابسته به اشخاص/حسابداری):
+// ابتدا از بالای استک هرچه از آن انواع است بسته می‌شود، سپس هر overlay فعالِ
+// جامانده از همان انواع (پاک‌سازی دفاعی).
+function _silentCloseTypes(types) {
+    let guard = 0;
+    while (_modalStack.length > 0 && guard++ < 80) {
+        const top = _modalStack[_modalStack.length - 1];
+        if (types.indexOf(top) < 0) break;
+        _invokeCloseFnSilent(top);
+    }
+    for (let i = 0; i < types.length; i++) {
+        const t = types[i];
+        if (_modalStack.indexOf(t) >= 0) continue;
+        if (_isTypeVisiblyOpen(t)) {
+            _invokeCloseFnSilent(t);
+            if (_isTypeVisiblyOpen(t)) { try { closeModalByType(t); } catch(e) {} }
+        }
+    }
+}
+
+// بستن بی‌صدای همهٔ overlayهای باز به‌جز keepType (از بالای استک به پایین)
+function _closeAllOverlaysSilent(keepType) {
+    let guard = 0;
+    while (_modalStack.length > 0 && guard++ < 120) {
+        const t = _modalStack[_modalStack.length - 1];
+        if (t === keepType) break;
+        _invokeCloseFnSilent(t);
+    }
+    if (keepType !== 'groupMenu' && typeof _activeGroupMenu !== 'undefined' && _activeGroupMenu) {
+        _invokeCloseFnSilent('groupMenu');
+    }
+    // پاک‌سازی دفاعی: هر overlay فعالی که به هر دلیل در استک نبود
+    for (const t2 in _CLOSE_FN_BY_TYPE) {
+        if (t2 === keepType) continue;
+        if (_modalStack.indexOf(t2) >= 0) continue;
+        if (_isTypeVisiblyOpen(t2)) {
+            _invokeCloseFnSilent(t2);
+            if (_isTypeVisiblyOpen(t2)) { try { closeModalByType(t2); } catch(e) {} }
+        }
+    }
+}
+
+// شروع باز کردن یک صفحهٔ سطح‌بالای انحصاری:
+//  • اگر همان صفحه از قبل باز است: لایه‌های رویش (فرزندان) و هر overlay دیگری را
+//    می‌بندد، خودش را جلو می‌آورد و true برمی‌گرداند تا بازکننده init تکراری و
+//    push تکراریٔ تاریخچه انجام ندهد.
+//  • در غیر این صورت همهٔ overlayها/منوهای باز قبلی را بی‌صدا می‌بندد و false
+//    برمی‌گرداند تا بازکننده صفحه را فعال و marker اتمیک را ثبت کند.
+function _beginTopLevelOpen(type, overlayEl) {
+    const already = (_modalStack.indexOf(type) >= 0) || _isTypeVisiblyOpen(type);
+    _closeAllOverlaysSilent(type);
+    if (already) {
+        if (_modalStack.indexOf(type) < 0) {
+            _pushTopLevelMarker(type);
+            trackModalOpen(type);
+        }
+        if (overlayEl) {
+            try { overlayEl.style.display = ''; } catch(e) {}
+            try { overlayEl.classList.add('active'); } catch(e) {}
+            try { bringToFront(overlayEl); } catch(e) {}
+        }
+        // اگر تاریخچه روی marker مودالی (فرزندانِ تازه‌بسته‌شده یا marker قبلی) مانده،
+        // آن را تا رسیدن به marker همین صفحهٔ باز عقب می‌بریم (popstate با
+        // _navFocusPending ادامه می‌دهد).
+        const stF = history.state;
+        if (stF && stF.view === 'modal' && stF.type && stF.type !== type) {
+            _navFocusPending = type;
+            _navStaleSkips = 0;
+            navBack();
+        } else if (!(stF && stF.view === 'modal' && stF.type === type)) {
+            // marker این صفحه در تاریخچه نیست (مثلاً حالت legacy) — اتمیک ثبت شود
+            _pushTopLevelMarker(type);
+        }
+        return true;
+    }
+    return false;
+}
+
+// ثبت اتمیک marker یک صفحهٔ سطح‌بالا/مودال مستقل: اگر تاریخچه روی marker مودال
+// دیگری است navReplace (جلوگیری از انبار شدن marker کهنه و popstate اشتباه)، وگرنه navPush.
+function _pushTopLevelMarker(type) {
+    const st = history.state;
+    if (st && st.view === 'modal' && st.type) {
+        navReplace({ view: 'modal', type: type });
+    } else {
+        navPush({ view: 'modal', type: type });
+    }
 }
 
 // 🔧 v207 (bugfix): اعتبارسنجی نمای فعلی بعد از تغییر ساختار داده‌ها.
@@ -21036,7 +21323,26 @@ function closeModalByType(type) {
         'net': 'netOverlay',
         // 🔧 N-5b (v261): چت خصوصی — Back موبایل آن را می‌بندد
         'netPv': 'netPvOverlay',
+        // 🔧 v289.140 (رفع اشکال ساختاری): این overlayها در نقشه نبودند و با Back /
+        // بستن صفحهٔ والد روی صفحه باقی می‌ماندند (فیلم، مجلهٔ خبری، پیامک انبوه،
+        // راهنمای سرور شخصی مرور بدون فیلتر).
+        'movies': 'moviesOverlay',
+        'newsMagazine': 'newsMagazineOverlay',
+        'bulkSms': 'bulkSmsOverlay',
+        'unfilterRelayHelp': 'unfilterRelayHelpOverlay',
     }[type];
+    // 🔧 v289.140: منوی همبرگری گروه (dropdown شناور، بدون overlay ثابت) — پاک‌سازی
+    // بصری و وضعیت با closeModalByType تا Back و جابه‌جایی مستقیم صفحه‌ها آن را نبندد
+    // یا پشت صفحهٔ تازه باقی نگذارد.
+    if (type === 'groupMenu') {
+        try {
+            if (typeof _activeGroupMenu !== 'undefined' && _activeGroupMenu) {
+                _activeGroupMenu.classList.remove('active');
+                _activeGroupMenu = null;
+            }
+            if (typeof _refreshFloatingAddBtn === 'function') _refreshFloatingAddBtn();
+        } catch(e) {}
+    }
     if (overlayId) {
         const el = document.getElementById(overlayId);
         if (el) {
@@ -21119,6 +21425,10 @@ function closeModalByType(type) {
 // history.back()), this fires and we re-render based on the new top state.
 window.addEventListener('popstate', (e) => {
     const state = e.state || { view: 'groups' };
+    // 🔧 v289.140: این popstate یک Back در حال اجرا را تمام کرد؛ اگر Back دیگری
+    // در صف است بعد از پردازش همین رویداد اجرا می‌شود (بدون هم‌پوشانی/پرش اضافه).
+    _navBackInFlight = false;
+    try { setTimeout(_navPumpBack, 0); } catch(e) {}
 
     // 🔧 v143: اگر از تسک به گزارش برمی‌گردیم (فلگ تنظیم شده)، به گزارش برگرد
     if (typeof _returningFromTaskToReport !== 'undefined' && _returningFromTaskToReport) {
@@ -21134,10 +21444,57 @@ window.addEventListener('popstate', (e) => {
         return;
     }
 
-    // 🔧 اگر منوی همبرگری باز است، آن را ببست
-    if (typeof _activeGroupMenu !== 'undefined' && _activeGroupMenu) {
-        closeGroupMenu();
+    // 🔧 v289.140: اگر در حال «تمرکز روی صفحهٔ بازِ زیرین» هستیم (کاربر مستقیم روی
+    // صفحه‌ای که از قبل باز بود کلیک کرد و لایه‌های رویش بی‌صدا بسته شدند)، تا رسیدن
+    // به marker همان صفحه از markerهای کهنه عبور می‌کنیم و هیچ صفحه‌ای را نمی‌بندیم.
+    if (_navFocusPending) {
+        const _fp = _navFocusPending;
+        if (state.view === 'modal' && state.type === _fp) {
+            _navFocusPending = null;
+            _navStaleSkips = 0;
+            return;
+        }
+        if (state.view === 'modal' && state.type) {
+            // 🔧 v289.140: اگر Back دستی دیگری در صف است، همان این marker را رد
+            // می‌کند؛ اینجا Back اضافه نزن (وگرنه از marker رد می‌شویم).
+            if (_navBackQueue > 0) return;
+            _navStaleSkips++;
+            if (_navStaleSkips <= 30) { navBack(); return; }
+            _navStaleSkips = 0;
+            _navFocusPending = null;
+        } else {
+            _navFocusPending = null;
+            _navStaleSkips = 0;
+            if (_modalStack.indexOf(_fp) >= 0 || _isTypeVisiblyOpen(_fp)) {
+                // از marker صفحه پایین‌تر رفتیم ولی خود صفحه هنوز باز است — marker را
+                // دوباره ثبت کن و صفحه را نگه دار (خروج ناخواسته از صفحه).
+                navPush({ view: 'modal', type: _fp });
+                return;
+            }
+            // صفحه دیگر باز نیست؛ ادامهٔ منطق عادی popstate
+        }
     }
+
+    // 🔧 v289.140 (رفع اشکال ساختاری «Back چند بار باید زده شود»): اگر این popstate
+    // روی marker مودالی افتاده که دیگر باز/در استک نیست (marker کهنه پس از جابه‌جایی
+    // مستقیم بین صفحه‌ها یا بستن صفحهٔ والد همراه فرزندانش)، خودکار یک قدم دیگر به
+    // عقب برو تا Back کاربر به صفحهٔ واقعیِ زیرین برسد. سقف ایمنی ضد حلقه است.
+    // ⚠️ منوی همبرگری گروه حالا در _modalStack ثبت می‌شود و از همین منطق عام
+    // استفاده می‌کند؛ بستن دستی زودهنگام آن حذف شد.
+    if (state.view === 'modal' && state.type) {
+        const _liveInStack = _modalStack.indexOf(state.type) >= 0;
+        const _liveVisible = _isTypeVisiblyOpen(state.type);
+        if (!_liveInStack && !_liveVisible) {
+            // 🔧 v289.140: Back دستی در صف همین marker را رد می‌کند؛ Back اضافه نزن.
+            if (_navBackQueue > 0) return;
+            _navStaleSkips++;
+            if (_navStaleSkips <= 30) {
+                navBack();
+                return;
+            }
+        }
+    }
+    _navStaleSkips = 0;
 
     // ===== Modal handling =====
     // If ANY modal is open, close ONLY the topmost one. This handles:
@@ -21176,33 +21533,9 @@ window.addEventListener('popstate', (e) => {
     // 🔧 ابتدا استک مودال‌ها را بررسی کن — اگر مودالی (مثل تقویم) روی
     // صفحهٔ شخص باز است، با زدن back فقط همان مودال بسته شود، نه صفحهٔ شخص.
     // این ترتیب مهم است: مودال‌های روی استک قبل از صفحات شخص بررسی می‌شوند.
-    // 🔧 v289.21 (الزام کاربر: «کلید برگشت خود موبایل خیلی جاهی ۴-۵ بار باید
-    //   زده شود»): اگر بیش از ۲ مودال روی استک باز است، یک back همه را می‌بندد
-    //   (نه یکی‌یکی). این تجربهٔ کاربر را بهبود می‌دهد — یک back کافی است.
-    if (_modalStack.length > 2) {
-        // همهٔ مودال‌ها را از بالا به پایین ببند (بی‌صدا — popstate خودش پاپ کرده).
-        while (_modalStack.length > 0) {
-            const t = _modalStack.pop();
-            try { closeModalByType(t); } catch(e) {}
-        }
-        // اگر state گروه است، به groups برگرد.
-        if (state.view === 'groups' || state.view === 'tasks') {
-            currentView = state.view || 'groups';
-            currentGroupId = state.groupId || null;
-            currentSubgroupId = state.subgroupId || null;
-            expandedId = null;
-            fullRender();
-            return;
-        }
-        // در غیر این صورت، به groups برگردان.
-        navReplace({ view: 'groups' });
-        currentView = 'groups';
-        currentGroupId = null;
-        currentSubgroupId = null;
-        expandedId = null;
-        fullRender();
-        return;
-    }
+    // 🔧 v289.140: قانون قدیمی «بیش از ۲ مودال → بستن همه با یک Back» حذف شد؛
+    // چون صفحه‌ها حالا انحصاری‌اند و marker کهنه خودکار رد می‌شود، Back همیشه
+    // فقط «صفحه/منوی فعلی» (بالاترین لایه) را می‌بندد — خواستهٔ صریح کاربر.
     if (_modalStack.length > 0) {
         const topType = _modalStack[_modalStack.length - 1];
 
@@ -21426,51 +21759,23 @@ function fullRender() {
 // اگر هر کدام باز باشد، دکمهٔ + شناور پنهان می‌شود (طبق قانون جهانی).
 // 🔒 این یک قانون کلیدی و همیشگی است — برای آینده هم باید رعایت شود.
 function isAnyOverlayOpen() {
-    // ── Static overlays ──
-    // این overlayها همیشه در DOM هستند و با class 'active' باز/بسته می‌شوند.
-    // اگر display:none دارند (پس‌زمینه)، باز حساب نمی‌شوند.
-    var staticOverlays = [
-        'modalOverlay',              // فرم تسک
-        'calendarOverlay',           // تقویم
-        'datetimePickerOverlay',     // انتخابگر تاریخ
-        'groupSettingsOverlay',      // تنظیمات گروه
-        'contactsOverlay',           // صفحه اشpersons
-        'contactFormOverlay',        // فرم شخص
-        'contactSearchOverlay',      // جستجوی اشpersons
-        'contactSearchResultsOverlay', // نتایج جستجو
-        'contactReportOverlay',      // گزارش اشpersons
-        'contactReportResultsOverlay', // نتایج گزارش اشpersons
-        'taskReportOverlay',         // گزارش کارها
-        'taskReportResultsOverlay',  // نتایج گزارش کارها
-        'phoneActionOverlay',        // منوی تلفن
-        // 🔧 v211: overlay های جدید حسابداری
-        'accHamburgerOverlay',
-        'accSearchOverlay',
-        'accSearchResultsOverlay',
-        'accReportOverlay',
-        'accReportResultsOverlay',
-        'accSearchPersonPickerOverlay',
-        // 🔧 v213: تقویم + منوی حساب/زیرگروه
-        'accDatePickerOverlay',
-        'accGroupPickerOverlay',
-        'accSubgroupPickerOverlay',
-    ];
-    for (var i = 0; i < staticOverlays.length; i++) {
-        var el = document.getElementById(staticOverlays[i]);
-        if (!el) continue;
-        // اگر class 'active' دارد و display:none نیست → باز است
-        if (el.classList.contains('active') && el.style.display !== 'none') return true;
-    }
-    // ── Dynamic overlays ──
-    // این overlayها با createElement ساخته می‌شوند و با .remove() حذف می‌شوند.
-    // اگر در DOM وجود دارند → باز هستند (نیازی به class 'active' نیست).
-    var dynamicOverlays = [
-        'groupPickerOverlay',        // منوی انتخاب گروه
-        'contactPickerOverlay',      // منوی انتخاب شخص
-        'contactActionMenuOverlay',  // منوی عملیات شخص (لمسی)
-        'taskPickerOverlay',         // منوی انتخاب تسک
-        'bellSettingsOverlay',       // منوی تنظیمات زنگوله (v148)
-    ];
+    // 🔧 v289.140 (رفع اشکال ساختاری): این تابع لیست دستیِ ناقصی داشت و overlayهای
+    // مهمی مثل یادداشت، فیلم، مجلهٔ خبری، هواشناسی، بازار جهانی، مرور بدون فیلتر،
+    // جستجوی کالا، پنل فیلتر، تعطیلات، رویدادها، حسابداری/فرم‌ها، پیامک انبوه،
+    // شبکه و… را نمی‌شناخت؛ در نتیجه دکمهٔ «+» شناور روی آن‌ها هم نمایش داده می‌شد.
+    // اکنون از همان نقشهٔ واحد overlayها استفاده می‌شود تا هر overlay تازه هم خودکار
+    // پوشش داده شود.
+    try {
+        for (const _t in _OVERLAY_ID_BY_TYPE) {
+            if (_isTypeVisiblyOpen(_t)) return true;
+        }
+    } catch(e) {}
+    // ── Dynamic overlays بدون کلاس active (فقط وجود در DOM = باز) ──
+    // 🔧 v289.140: groupPickerOverlay از این لیست حذف شد؛ نسخهٔ استاتیک آن همیشه
+    // در HTML وجود دارد (باز/بسته با active) و در حلقهٔ _OVERLAY_ID_BY_TYPE با
+    // _isTypeVisiblyOpen پوشش داده می‌شود؛ نسخهٔ داینامیک هم در همان تابع تشخیص
+    // داده می‌شود. وجودِ همیشگی آن باعث true شدن دائمی isAnyOverlayOpen می‌شد.
+    var dynamicOverlays = ['taskPickerOverlay', 'contactRestoreOverlay'];
     for (var j = 0; j < dynamicOverlays.length; j++) {
         if (document.getElementById(dynamicOverlays[j])) return true;
     }
@@ -22195,7 +22500,7 @@ function _renderTasksViewBody(groupId) {
                     <span class="menu-icon">✏️</span> تغییر نام زیرگروه
                 </button>
                 <div class="group-menu-divider"></div>
-                <button class="group-menu-item danger" onclick="closeGroupMenu(); deleteSubgroupUi('${escA(group.id)}', '${escA(activeSub.id)}')">
+                <button class="group-menu-item danger" onclick="closeGroupMenuSilent(); deleteSubgroupUi('${escA(group.id)}', '${escA(activeSub.id)}')">
                     <span class="menu-icon">🗑</span> حذف زیرگروه (تسک‌ها به ریشهٔ گروه برمی‌گردند)
                 </button>
             </div>
@@ -22221,12 +22526,12 @@ function _renderTasksViewBody(groupId) {
                     <span class="menu-icon">↩</span> بازگردانی ترتیب اصلی تسک‌ها
                 </button>
                 <div class="group-menu-divider"></div>
-                <button class="group-menu-item danger" onclick="closeGroupMenu(); startClearAllTasksFlow('${escA(group.id)}')">
+                <button class="group-menu-item danger" onclick="closeGroupMenuSilent(); startClearAllTasksFlow('${escA(group.id)}')">
                     <span class="menu-icon">🧹</span> حذف همه تسک‌های این گروه
                 </button>` +
                 (_showDeleteGroup ? `
                 <div class="group-menu-divider"></div>
-                <button class="group-menu-item danger" onclick="closeGroupMenu(); startGroupDeleteFlow('${escA(group.id)}')">
+                <button class="group-menu-item danger" onclick="closeGroupMenuSilent(); startGroupDeleteFlow('${escA(group.id)}')">
                     <span class="menu-icon">🗑</span> حذف گروه
                 </button>` : '') + `
             </div>
@@ -22255,7 +22560,7 @@ function _renderTasksViewBody(groupId) {
                     <span class="menu-icon">🔄</span> آپدیت مجدد از سرور (افزودن موارد جدید — حفظ سابقه و انجام‌شده‌ها)
                 </button>
                 <div class="group-menu-divider"></div>
-                <button class="group-menu-item danger" onclick="closeGroupMenu(); startClearAllTasksFlow('${escA(group.id)}', { reset: true })">
+                <button class="group-menu-item danger" onclick="closeGroupMenuSilent(); startClearAllTasksFlow('${escA(group.id)}', { reset: true })">
                     <span class="menu-icon">🗑</span> حذف همهٔ موارد کشف‌شده (شروع از نو)
                 </button>
             </div>
@@ -22631,9 +22936,11 @@ function _renderTasksViewBody(groupId) {
 }
 
 function goToGroups() {
-    // 🔧 اگر منوی همبرگری باز است، ابتدا آن را ببند
+    // 🔧 اگر منوی همبرگری باز است، ابتدا آن را بی‌صدا ببند
+    // 🔧 v289.140: silent + navReplace اتمیک (قبلاً navBack از closeGroupMenu با
+    // navReplace مسابقه می‌داد و popstate می‌توانست نمای تازه را خراب کند)
     if (typeof _activeGroupMenu !== 'undefined' && _activeGroupMenu) {
-        closeGroupMenu();
+        closeGroupMenuSilent();
     }
     // 🔧 مستقیماً به صفحه گروه‌ها برو — بدون history.back()
     // قبلاً از navBack() (history.back()) استفاده می‌کرد که بعضی مواقع
@@ -22709,8 +23016,11 @@ function cancelNetAssigneePick() {
     if (typeof render === 'function') { try { render(); } catch(e) {} }
 }
 function closeNetAssigneePick() {
+    const ov = document.getElementById('netAssigneePickOverlay');
+    if (!ov || !ov.classList.contains('active')) return; // 🔧 v289.140: idempotent
     closeModalByType('netAssigneePick');
-    navBack();
+    // 🔧 v289.140: محافظت در مسیر بستن بی‌صدا/popstate
+    if (!_silentNavClose) navBack();
 }
 
 // 🔧 N-3 (v261): سلکتور زیرگروه در جزئیات تسک — فقط وقتی گروه زیرگروه دارد
@@ -23861,7 +24171,13 @@ function updateNotifButton() {
 
 // 🔧 v148: منوی تنظیمات زنگوله
 function showBellSettings() {
-    // حذف منوی قبلی
+    // 🔧 v289.140: انحصاری + تمرکز — اگر منوی اعلان‌ها از قبل باز است فقط لایه‌های
+    // رویش بسته و خودش جلو آورده می‌شود (بدون ساخت دوباره/push تکراری).
+    const oldBell = document.getElementById('bellSettingsOverlay');
+    if (oldBell) { _beginTopLevelOpen('bellSettings', oldBell); return; }
+    // بستن بی‌صدای هر صفحه/منوی باز دیگر (تقویم، اشخاص، همبرگری و…)
+    _beginTopLevelOpen('bellSettings', null);
+    // حذف منوی قبلی (احتیاط؛ در حالت عادی وجود ندارد)
     const old = document.getElementById('bellSettingsOverlay');
     if (old) old.remove();
     var settings = getNotifSettings();
@@ -24159,12 +24475,9 @@ function showBellSettings() {
     // (گزارش کاربر: «کلیک می‌کنم هیچ صفحه‌ای نمی‌بینم»). حالا: ورودی hamburger
     // با navReplace به bellSettings تبدیل می‌شود — نه popstate ساخته می‌شود
     // نه ورودی stale می‌ماند. در فراخوانی مستقیم (دکمهٔ 🔔 هدر) navPush عادی.
-    const _curNav = history.state;
-    if (_curNav && _curNav.view === 'modal' && _curNav.type === 'hamburger') {
-        navReplace({ view: 'modal', type: 'bellSettings' });
-    } else {
-        navPush({ view: 'modal', type: 'bellSettings' });
-    }
+    // 🔧 v289.140: marker اتمیک — جایگزینی marker منو/صفحهٔ قبلی در جابه‌جایی مستقیم
+    try { bringToFront(overlay); } catch(e) {}
+    _pushTopLevelMarker('bellSettings');
     trackModalOpen('bellSettings');
 }
 
@@ -25004,9 +25317,10 @@ function showContactPickerForTask(callback) {
         showToast('هیچ شخصی تعریف نشده است');
         return;
     }
-    // حذف مودال قبلی اگر وجود دارد
+    // 🔧 v289.140: idempotent — اگر منوی انتخاب شخص از قبل باز است، marker/استک
+    // تکراری نساز (قبلاً old.remove() بود و دوباره navPush می‌شد).
     const old = document.getElementById('contactPickerOverlay');
-    if (old) old.remove();
+    if (old) { bringToFront(old); return; }
 
     const overlay = document.createElement('div');
     overlay.className = 'group-picker-overlay';
@@ -25145,10 +25459,34 @@ function toEnglishDigitsIfPersian(str) {
 // صفحه اشخاص یک overlay تمام‌صفحه است، نه یک مودال معمولی
 
 // 🔧 v156: سیستم z-index پویا — هر overlay از هدر باز شود، بالاترین z-index را می‌گیرد
-let _overlayZCounter = 10500;
+// 🔧 v289.140 (رفع اشکال ساختاری پنهان): شمارندهٔ z-index بی‌سقف رشد می‌کرد و بعد از
+// حدود ۲۰۰ بار باز کردن overlay از z-index هدر اصلی (۱۰۷۰۰) عبور می‌کرد؛ در نتیجه
+// overlayها روی هدر می‌افتادند و کلیک روی دکمه‌های هدر (تقویم/اشخاص/یادداشت/همبرگری)
+// برای «رفتن مستقیم به صفحهٔ دیگر» مسدود می‌شد. اکنون سقف ۱۰۶۹۰ + بازچینش خودکار.
+const _OVERLAY_Z_BASE = 10500;
+const _OVERLAY_Z_MAX = 10690;
+let _overlayZCounter = _OVERLAY_Z_BASE;
 function bringToFront(el) {
     if (!el) return;
-    _overlayZCounter++;
+    if (_overlayZCounter >= _OVERLAY_Z_MAX) {
+        // بازچینش همهٔ overlayهای با z-index پویا با حفظ ترتیب فعلی (پایین‌تر از هدر)
+        const _zEls = [];
+        try {
+            document.querySelectorAll('[style*="z-index"]').forEach(function(n) {
+                const z = parseInt(n.style.zIndex, 10);
+                if (!isNaN(z) && z > _OVERLAY_Z_BASE && z <= _OVERLAY_Z_MAX) _zEls.push({ node: n, z: z });
+            });
+        } catch(e) {}
+        _zEls.sort(function(a, b) { return a.z - b.z; });
+        let zNew = _OVERLAY_Z_BASE;
+        for (let i = 0; i < _zEls.length; i++) {
+            if (zNew >= _OVERLAY_Z_MAX) break; // هرگز از سقف (زیر هدر ۱۰۷۰۰) عبور نکن
+            zNew++;
+            try { _zEls[i].node.style.setProperty('z-index', zNew, 'important'); } catch(e) {}
+        }
+        _overlayZCounter = Math.min(zNew, _OVERLAY_Z_MAX);
+    }
+    if (_overlayZCounter < _OVERLAY_Z_MAX) _overlayZCounter++;
     el.style.setProperty('z-index', _overlayZCounter, 'important');
 }
 // 🔧 v156: محاسبه ارتفاع واقعی هدر و تنظیم overlayها
@@ -25185,13 +25523,17 @@ function syncHeaderHeight() {
 }
 
 function openContacts() {
-    renderContactsList();
     var overlay = document.getElementById('contactsOverlay');
+    // 🔧 v289.140: انحصاری + idempotent — اگر اشخاص باز است فقط لایه‌های رویش
+    // (مثل فرم/جستجو/نتایج) بسته و خودش جلو آورده می‌شود؛ اگر صفحهٔ دیگری باز
+    // است بی‌صدا بسته می‌شود و مستقیم به اشخاص می‌رویم.
+    if (_beginTopLevelOpen('contacts', overlay)) { refreshFloatingContactBtn(); return; }
+    renderContactsList();
     overlay.classList.add('active');
     bringToFront(overlay);
     refreshFloatingContactBtn();
     // 🔧 v216: marker مودال + track — Back موبایل صفحهٔ اشخاص را می‌بندد
-    navPush({ view: 'modal', type: 'contacts' });
+    _pushTopLevelMarker('contacts');
     trackModalOpen('contacts');
 }
 
@@ -25241,6 +25583,11 @@ function closeContacts() {
     // 🔧 v216: idempotent — اگر contacts باز نیست، هیچ پاپی نزن (Back مرده/خروج از برنامه)
     var coG = document.getElementById('contactsOverlay');
     if (!coG || !coG.classList.contains('active')) return;
+    // 🔧 v289.140 (رفع اشکال ساختاری): همهٔ زیرصفحه‌های اشخاص (فرم، جستجو، نتایج،
+    // گزارش‌ها، گزارش کارها، گزارش‌فرمت، منوی همبرگری اشخاص، پیامک انبوه، منوی
+    // عملیات/انتخاب شخص، منوی تلفن) بی‌صدا بسته و از استک/تاریخچه پاک می‌شوند؛
+    // قبلاً فقط چند overlay مستقیم حذف می‌شد و بقیه باز/در استک می‌ماندند.
+    _closeAllOverlaysSilent('contacts');
     document.getElementById('contactFormOverlay').classList.remove('active');
     document.getElementById('contactSearchOverlay').classList.remove('active');
     document.getElementById('contactSearchResultsOverlay').classList.remove('active');
@@ -25490,19 +25837,36 @@ function bulkSmsFilterChange(field, val) {
 }
 
 function openBulkSms() {
+    const ov = document.getElementById('bulkSmsOverlay');
+    if (!ov) return;
+    if (ov.classList.contains('active')) { bringToFront(ov); return; } // 🔧 v289.140: idempotent
+    // 🔧 v289.140: اگر منوی همبرگری اشخاص باز مانده بی‌صدا بسته شود
+    _silentCloseTypes(['contactsHamburger']);
     applyHeaderAlignedTop();   // 🔧 قانون BA-154: تراز زیر هدر اصلی
     bulkSmsFillFilters();
     renderBulkSmsList();
     bulkSmsGwRestore();        // 🔧 BA-201: تنظیمات درگاه ذخیره‌شده
-    const ov = document.getElementById('bulkSmsOverlay');
     ov.classList.add('active');
     bringToFront(ov);
+    // 🔧 v289.140 (رفع اشکال ساختاری/Back): پیامک انبوه هیچ marker تاریخچه/ثبت
+    // استکی نداشت؛ Back موبایل آن را نمی‌بست. اگر از منوی همبرگری اشخاص آمده‌ایم
+    // (marker آن روی history است) navReplace می‌شود تا ورودی مرده نماند.
+    const stB = history.state;
+    if (stB && stB.view === 'modal' && stB.type === 'contactsHamburger') {
+        navReplace({ view: 'modal', type: 'bulkSms' });
+    } else {
+        navPush({ view: 'modal', type: 'bulkSms' });
+    }
+    trackModalOpen('bulkSms');
 }
 
 function closeBulkSms() {
     const ov = document.getElementById('bulkSmsOverlay');
     if (!ov || !ov.classList.contains('active')) return;
     ov.classList.remove('active');
+    // 🔧 v289.140: پاک‌سازی استک + پاپ marker (مگر در مسیر popstate/بستن بی‌صدا)
+    closeModalByType('bulkSms');
+    if (!_silentNavClose) navBack();
 }
 
 function renderBulkSmsList() {
@@ -25773,9 +26137,9 @@ document.addEventListener('visibilitychange', function () {
 function showContactActionMenu(contactId) {
     const c = getContactById(contactId);
     if (!c) return;
-    // حذف منوی قبلی
+    // 🔧 v289.140: idempotent — جلوگیری از marker/استک تکراری
     const old = document.getElementById('contactActionMenuOverlay');
-    if (old) old.remove();
+    if (old) { bringToFront(old); return; }
     const overlay = document.createElement('div');
     overlay.className = 'contact-action-menu-overlay';
     overlay.id = 'contactActionMenuOverlay';
@@ -25913,6 +26277,12 @@ function closeContactActionMenu() {
 // ─── فرم تعریف/ویرایش شخص ───
 
 function openContactForm(id) {
+    // 🔧 v289.140: idempotent — جلوگیری از marker/استک تکراری با لمس دوبارهٔ «افزودن شخص»
+    var _cfOv0 = document.getElementById('contactFormOverlay');
+    if (_cfOv0 && _cfOv0.classList.contains('active') && (_editingContactId || null) === (id || null)) {
+        bringToFront(_cfOv0);
+        return;
+    }
     _editingContactId = id || null;
     const isEdit = !!id;
     document.getElementById('contactFormTitle').textContent = isEdit ? 'ویرایش شخص' : 'تعریف شخص جدید';
@@ -26295,7 +26665,15 @@ function closeContactsHamburger() {
     const ov = document.getElementById('contactsHamburgerOverlay');
     if (!ov || !ov.classList.contains('active')) return; // idempotent
     closeModalByType('contactsHamburger');
-    navBack();
+    // 🔧 v289.140: محافظت در مسیر بستن بی‌صدا/popstate
+    if (!_silentNavClose) navBack();
+}
+// 🔧 v289.140: نسخهٔ بی‌صدا (بدون navBack) — برای آیتم «پیامک انبوه» که بلافاصله
+// صفحهٔ تازه را با navReplace باز می‌کند (جلوگیری از مسابقهٔ popstate و بسته‌شدن صفحهٔ تازه)
+function closeContactsHamburgerSilent() {
+    const ov = document.getElementById('contactsHamburgerOverlay');
+    if (!ov || !ov.classList.contains('active')) return;
+    closeModalByType('contactsHamburger');
 }
 
 // 🔧 BA-207 (v237 — الزام کاربر: کلید ایمپورت کل دفتر تلفن گوشی به بانک
@@ -26684,6 +27062,9 @@ function deleteContact(id) {
 // ─── جستجو ───
 
 function openContactSearch() {
+    // 🔧 v289.140: idempotent — باز کردن دوبارهٔ همین صفحه marker/استک تکراری نمی‌سازد
+    var _csOv0 = document.getElementById('contactSearchOverlay');
+    if (_csOv0 && _csOv0.classList.contains('active')) { bringToFront(_csOv0); return; }
     document.getElementById('searchCompany').value = '';
     document.getElementById('searchName').value = '';
     document.getElementById('searchPosition').value = '';
@@ -26969,6 +27350,9 @@ function editContactFromSearch(id) {
 // ─── گزارشات ───
 
 function openContactReport() {
+    // 🔧 v289.140: idempotent
+    var _crOv0 = document.getElementById('contactReportOverlay');
+    if (_crOv0 && _crOv0.classList.contains('active')) { bringToFront(_crOv0); return; }
     document.getElementById('reportCompany').value = '';
     document.getElementById('reportName').value = '';
     document.getElementById('reportPosition').value = '';
@@ -27714,7 +28098,9 @@ function openHolidaysPanel() {
     // 🔧 v244 (BA-218): idempotent — باز کردن دوبارهٔ پنلِ باز، استک مودال
     // و تاریخچه را خراب نمی‌کند.
     const ov0 = document.getElementById('holidaysOverlay');
-    if (ov0 && ov0.classList.contains('active')) return;
+    // 🔧 v289.140: انحصاری + تمرکز — باز کردن تعطیلات هر صفحه/منوی باز دیگری را
+    // بی‌صدا می‌بندد؛ اگر خودش باز است فقط جلو آورده می‌شود.
+    if (_beginTopLevelOpen('holidays', ov0)) return;
     applyHeaderAlignedTop();   // 🔧 v245 (BA-219): قانون BA-154 — تراز زیر هدر اصلی
     const y = HOL_CURRENT_YEAR();
     HOL_CHOSEN_YEAR = null;
@@ -27747,12 +28133,8 @@ function openHolidaysPanel() {
     // (جستجو/گزارش حسابداری): ورودی hamburger با navReplace به holidays
     // تبدیل می‌شود — نه popstate ای ساخته می‌شود نه ورودی stale می‌ماند.
     // در فراخوانی مستقیم (بدون منو) navPush عادی انجام می‌شود.
-    const curState = history.state;
-    if (curState && curState.view === 'modal' && curState.type === 'hamburger') {
-        navReplace({ view: 'modal', type: 'holidays' });
-    } else {
-        navPush({ view: 'modal', type: 'holidays' });
-    }
+    // 🔧 v289.140: marker اتمیک (جایگزینی marker منو/صفحهٔ قبلی در جابه‌جایی مستقیم)
+    _pushTopLevelMarker('holidays');
     trackModalOpen('holidays');
 }
 
@@ -27819,7 +28201,8 @@ function closeHolidaysPanel() {
     // navReplace در باز شدن) — بستن باید همان ورودی را هم پاپ کند
     // (الگوی closeAccSearch)، وگرنه marker stale در تاریخچه می‌ماند.
     closeModalByType('holidays');
-    navBack();
+    // 🔧 v289.140: در بستن بی‌صدا (جابه‌جایی مستقیم صفحه‌ها/popstate) navBack نزن
+    if (!_silentNavClose) navBack();
 }
 
 
@@ -29120,7 +29503,9 @@ function evScrollListIntoView() {
 function openEventsPanel() {
     // 🔧 idempotent (الگوی BA-218) + تراز زیر هدر (BA-154)
     const ov0 = document.getElementById('eventsOverlay');
-    if (ov0 && ov0.classList.contains('active')) return;
+    if (!ov0) return;
+    // 🔧 v289.140: انحصاری + تمرکز — هر صفحه/منوی باز دیگری بی‌صدا بسته می‌شود
+    if (_beginTopLevelOpen('events', ov0)) return;
     if (typeof applyHeaderAlignedTop === 'function') applyHeaderAlignedTop();
     const ov = document.getElementById('eventsOverlay');
     if (!ov) return;
@@ -29163,8 +29548,9 @@ function openEventsPanel() {
     // 🔧 v289.21: تیک‌های فعال‌سازی را از localStorage اعمال کن.
     evPrefsApplyToUI();
     bringToFront(ov);
+    // 🔧 v289.140: marker اتمیک + track (قبلاً navPush بعد از track و بدون جایگزینی marker قبلی بود)
+    _pushTopLevelMarker('events');
     trackModalOpen('events');
-    navPush({ view: 'modal', type: 'events' });
     const list = document.getElementById('evList');
     if (list) list.innerHTML = '';
     const addBtn = document.getElementById('evAddBtn');
@@ -29286,8 +29672,11 @@ function evPrefsApplyToUI() {
     set('evEnableNational', p.national);   // 🔧 v289.37
 }
 function closeEventsPanel() {
+    const ov = document.getElementById('eventsOverlay');
+    if (!ov || !ov.classList.contains('active')) return; // 🔧 v289.140: idempotent
     closeModalByType('events');
-    navBack();
+    // 🔧 v289.140: در بستن بی‌صدا (جابه‌جایی مستقیم صفحه‌ها/popstate) navBack نزن
+    if (!_silentNavClose) navBack();
 }
 // 🔧 X (v271) — BA-271: الزام کاربر: «پروکسی خاصی برای سایت‌ها استفاده نکن —
 // من بدون فیلتر با نتِ ایران سایت‌ها در دسترس است» — زنجیرهٔ پروکسی
@@ -32977,16 +33366,15 @@ function netNotifStripOpen() {
 // ─── باز/بستهٔ پنل (الگوی تعطیلات — BA-154 + BA-218) ───
 function openNetPanel() {
     const ov = document.getElementById('netOverlay');
-    if (!ov || ov.classList.contains('active')) return;
+    if (!ov) return;
+    // 🔧 v289.140: انحصاری — باز کردن پنل شبکه هر صفحه/منوی باز دیگری را بی‌صدا
+    // می‌بندد؛ اگر خودش باز است فقط لایه‌های رویش (چت خصوصی/انتخاب مسئول) بسته
+    // و خودش جلو آورده می‌شود.
+    if (_beginTopLevelOpen('net', ov)) return;
     applyHeaderAlignedTop();   // قانون BA-154 — تراز زیر هدر اصلی
     ov.classList.add('active');
     bringToFront(ov);
-    const curState = history.state;
-    if (curState && curState.view === 'modal' && curState.type === 'hamburger') {
-        navReplace({ view: 'modal', type: 'net' });   // الگوی اتمیک v212/BA-218
-    } else {
-        navPush({ view: 'modal', type: 'net' });
-    }
+    _pushTopLevelMarker('net');   // الگوی اتمیک v212/BA-218 (جایگزینی marker منو/صفحهٔ قبلی)
     trackModalOpen('net');
     netRender();
     if (netIsConfigured()) NET_connect();
@@ -32994,9 +33382,12 @@ function openNetPanel() {
 function closeNetPanel() {
     const ov = document.getElementById('netOverlay');
     if (!ov || !ov.classList.contains('active')) return;
+    // 🔧 v289.140: زیرصفحه‌های شبکه (چت خصوصی/انتخاب مسئول/…) هم بی‌صدا و از بالای استک بسته شوند
+    _closeAllOverlaysSilent('net');
     if (NET_STATE.voice.in && !netStayChat()) netVoiceLeave(true);   // BA-235
     closeModalByType('net');
-    navBack();
+    // 🔧 v289.140: در بستن بی‌صدا (جابه‌جایی مستقیم صفحه‌ها/popstate) navBack نزن
+    if (!_silentNavClose) navBack();
 }
 
 // ─── رندر پنل ───
@@ -37123,7 +37514,8 @@ function netPvClose() {
     const ov = document.getElementById('netPvOverlay');
     if (!ov || !ov.classList.contains('active')) return;
     closeModalByType('netPv');
-    navBack();
+    // 🔧 v289.140: محافظت در مسیر بستن بی‌صدا/popstate
+    if (!_silentNavClose) navBack();
 }
 
 // 🔧 v289.0-۱۴ (الزام کاربر): انتقال شخص — در چت خصوصی، کاربر می‌تواند یک
@@ -38763,8 +39155,12 @@ async function productSearchEndpointAsync() {
 function openProductSearchPanel() {
     const ov = document.getElementById('productSearchOverlay');
     if (!ov) return;
+    // 🔧 v289.140: انحصاری + تمرکز — هر صفحه/منوی باز دیگری بی‌صدا بسته می‌شود
+    if (_beginTopLevelOpen('productSearch', ov)) return;
     ov.classList.add('active');
-    navPush({ view: 'modal', type: 'productSearch' });
+    bringToFront(ov);
+    // 🔧 v289.140: marker اتمیک
+    _pushTopLevelMarker('productSearch');
     trackModalOpen('productSearch');
     // 🔧 v289.32 (الزام کاربر: «آخرین کلمات انتخاب شده کاربر را برای سرچ بعدی
     //   نگه دار»): چیپ‌ها را از localStorage بازیابی کن (به‌جای خالی‌کردن).
@@ -38783,7 +39179,8 @@ function openProductSearchPanel() {
 }
 function closeProductSearchPanel() {
     const ov = document.getElementById('productSearchOverlay');
-    if (ov) ov.classList.remove('active');
+    if (!ov || !ov.classList.contains('active')) return; // 🔧 v289.140: idempotent
+    ov.classList.remove('active');
     // 🔧 v289.20: اگر جستجویی در حال اجراست، آن را لغو کن تا منابع آزاد شوند.
     if (_psAbort) { _psAbort.abort(); }
     _psStopTimer();
@@ -39728,9 +40125,12 @@ function applyHolidayNotes(silent, year) {
 }
 
 function openAccounting() {
+    const ov = document.getElementById('accountingOverlay');
+    // 🔧 v289.140: انحصاری — باز کردن حسابداری هر صفحه/منوی باز دیگری را بی‌صدا
+    // می‌بندد؛ اگر خودش باز است فقط لایه‌های رویش (فرم‌ها/پیکرها) بسته و جلو می‌آید.
+    if (_beginTopLevelOpen('accounting', ov)) return;
     accState = { openDocId: null, openSection: null, openNodes: {}, openSummary: null, summaryOpenNodes: {}, sortDir: 'desc' };
     renderAccounting();
-    const ov = document.getElementById('accountingOverlay');
     // 🔧 v209: overlay از زیر هدر اصلی شروع شود (هم‌سو با BA-001 —
     // وگرنه topbar حسابداری زیر هدر main پنهان می‌شد)
     try {
@@ -39739,16 +40139,21 @@ function openAccounting() {
     } catch(e) {}
     ov.classList.add('active');
     bringToFront(ov);
-    navPush({ view: 'modal', type: 'accounting' });
+    _pushTopLevelMarker('accounting');
     trackModalOpen('accounting');
 }
 
 function closeAccounting() {
     const ov = document.getElementById('accountingOverlay');
     if (!ov || !ov.classList.contains('active')) return; // idempotent (درس v204)
+    // 🔧 v289.140 (رفع اشکال ساختاری): همهٔ زیرصفحه‌ها/فرم‌ها/پیکرهای حسابداری
+    // بی‌صدا بسته و از استک پاک می‌شوند (قبلاً باز/در استک می‌ماندند و Back/بستن
+    // صفحه را ناقص می‌کرد). ترتیب از بالای استک رعایت می‌شود.
+    _closeAllOverlaysSilent('accounting');
     closeModalByType('accounting');
     srStopEverything();   // 🔧 R (v265): اگر فرم شرح سند/رکورد باز مانده بود
-    navBack();
+    // 🔧 v289.140: در بستن بی‌صدا (جابه‌جایی مستقیم صفحه‌ها/popstate) navBack نزن
+    if (!_silentNavClose) navBack();
 }
 
 // ─── رندر ───
@@ -40297,7 +40702,7 @@ function closeAccDocForm() {
     accDocStopRec();
     accDocFormCtx = null;
     closeModalByType('accDocForm');
-    navBack();
+    if (!_silentNavClose) navBack(); // 🔧 v289.140
 }
 
 // ─── ضبط صوتی شرح سند (الزام کاربر v210) ───
@@ -40866,7 +41271,7 @@ function accCloseRecordForm() {
     accFormCtx = null;
     accFormSide = null;
     closeModalByType('accRecordForm');
-    navBack();
+    if (!_silentNavClose) navBack(); // 🔧 v289.140
     // 🔧 v213 (الزام کاربر): اگر نتایج جستجو باز است، بعد از ویرایش/ذخیره/
     // حذف رکورد تازه‌سازی شود تا متن/مبلغ/شخص تغییرکرده دیده شود.
     accRerenderSearchResultsIfOpen();
@@ -40891,7 +41296,7 @@ function accClosePersonPicker() {
     const ov = document.getElementById('accPersonPickerOverlay');
     if (!ov || !ov.classList.contains('active')) return; // idempotent
     closeModalByType('accPersonPicker');
-    navBack();
+    if (!_silentNavClose) navBack(); // 🔧 v289.140
 }
 
 function accRenderPersonList() {
@@ -41401,7 +41806,7 @@ function accCloseHamburger() {
     const ov = document.getElementById('accHamburgerOverlay');
     if (!ov || !ov.classList.contains('active')) return; // idempotent
     closeModalByType('accHamburger');
-    navBack();
+    if (!_silentNavClose) navBack(); // 🔧 v289.140
 }
 
 // 🔧 v212 (bugfix): نسخهٔ silent — فقط closeModalByType بدون navBack.
@@ -41476,7 +41881,7 @@ function closeAccSearch() {
     const ov = document.getElementById('accSearchOverlay');
     if (!ov || !ov.classList.contains('active')) return;
     closeModalByType('accSearch');
-    navBack();
+    if (!_silentNavClose) navBack(); // 🔧 v289.140
 }
 
 // ─── باز/بستن overlay گزارش ───
@@ -41546,7 +41951,7 @@ function closeAccReport() {
     const ov = document.getElementById('accReportOverlay');
     if (!ov || !ov.classList.contains('active')) return;
     closeModalByType('accReport');
-    navBack();
+    if (!_silentNavClose) navBack(); // 🔧 v289.140
 }
 
 // ─── بارگذاری گروه‌ها/زیرگروه‌های همان بخش در dropdown ───
@@ -41637,7 +42042,7 @@ function accCloseSearchPersonPicker() {
     const ov = document.getElementById('accSearchPersonPickerOverlay');
     if (!ov || !ov.classList.contains('active')) return;
     closeModalByType('accSearchPersonPicker');
-    navBack();
+    if (!_silentNavClose) navBack(); // 🔧 v289.140
 }
 
 function accRenderSearchPersonList() {
@@ -41762,7 +42167,7 @@ function accCloseDatePicker() {
     const ov = document.getElementById('accDatePickerOverlay');
     if (!ov || !ov.classList.contains('active')) return;
     closeModalByType('accDatePicker');
-    navBack();
+    if (!_silentNavClose) navBack(); // 🔧 v289.140
 }
 
 // ریست هر جفت فیلد تاریخ فرم (openAccSearch / openAccReport)
@@ -41817,7 +42222,7 @@ function accCloseGroupPicker() {
     const ov = document.getElementById('accGroupPickerOverlay');
     if (!ov || !ov.classList.contains('active')) return;
     closeModalByType('accGroupPicker');
-    navBack();
+    if (!_silentNavClose) navBack(); // 🔧 v289.140
 }
 
 function accRenderGroupPickerList() {
@@ -41950,7 +42355,7 @@ function accCloseSubgroupPicker() {
     const ov = document.getElementById('accSubgroupPickerOverlay');
     if (!ov || !ov.classList.contains('active')) return;
     closeModalByType('accSubgroupPicker');
-    navBack();
+    if (!_silentNavClose) navBack(); // 🔧 v289.140
 }
 
 function accRenderSubgroupPickerList() {
@@ -42360,7 +42765,7 @@ function closeAccSearchResults() {
     const ov = document.getElementById('accSearchResultsOverlay');
     if (!ov || !ov.classList.contains('active')) return;
     closeModalByType('accSearchResults');
-    navBack();
+    if (!_silentNavClose) navBack(); // 🔧 v289.140
 }
 
 // ════════════════════════════════════════════════════════════════════
@@ -42693,7 +43098,7 @@ function closeAccReportResults() {
     const ov = document.getElementById('accReportResultsOverlay');
     if (!ov || !ov.classList.contains('active')) return;
     closeModalByType('accReportResults');
-    navBack();
+    if (!_silentNavClose) navBack(); // 🔧 v289.140
 }
 
 // ─── ذخیره/چاپ/ارسال گزارش — الگوی گزارش اشpersons (v146) ───
@@ -42823,7 +43228,7 @@ function _accConfirmReportFormatHook() {
         document.getElementById('reportFormatOverlay').classList.remove('active');
         // 🔧 v216: پاپ ورودی تاریخچهٔ مودال فرمت
         closeModalByType('reportFormat');
-        navBack();
+        if (!_silentNavClose) navBack(); // 🔧 v289.140
         _accFormatPending = null;
         _reportFormatSelected = null;
         _reportFormatMode = null;
@@ -42916,7 +43321,10 @@ function toggleHamburgerMenu() {
 
 function openHamburgerMenu() {
     const ov = document.getElementById('hamburgerMenuOverlay');
-    if (!ov || ov.classList.contains('active')) return;
+    if (!ov) return;
+    // 🔧 v289.140: انحصاری — منوی همبرگری هر صفحه/منوی باز دیگری را بی‌صدا می‌بندد؛
+    // اگر خودش باز است فقط جلو آورده می‌شود (بدون push تکراری).
+    if (_beginTopLevelOpen('hamburger', ov)) return;
     // 🔧 v209: کارت منو زیر هدر اصلی باز شود (padding داینامیک، نه عدد ثابت)
     try {
         const header = document.querySelector('.header');
@@ -42935,15 +43343,18 @@ function openHamburgerMenu() {
         });
     } catch(e) {}
     bringToFront(ov);
-    navPush({ view: 'modal', type: 'hamburger' });
+    _pushTopLevelMarker('hamburger');
     trackModalOpen('hamburger');
 }
 
 function closeHamburgerMenu() {
     const ov = document.getElementById('hamburgerMenuOverlay');
     if (!ov || !ov.classList.contains('active')) return; // idempotent
+    // 🔧 v289.140: هیچ لایه/منویی نباید روی منو باز بماند (پاک‌سازی دفاعی از بالای استک)
+    _closeAllOverlaysSilent('hamburger');
     closeModalByType('hamburger');
-    navBack();
+    // 🔧 v289.140: در بستن بی‌صدا (جابه‌جایی مستقیم صفحه‌ها/popstate) navBack نزن
+    if (!_silentNavClose) navBack();
 }
 
 // 🔧 v244 (BA-218): نسخهٔ silent — فقط closeModalByType بدون navBack
@@ -43579,8 +43990,14 @@ let _weatherRadarTimeTxt = '';
 let _weatherRadarSourceLabel = 'RainViewer';   // 🔧 v289.125: منبع فعال رادار (LibreWXR / RainViewer)
 
 function openWeatherPanel() {
-    document.getElementById('weatherSettingsOverlay').classList.add('active');
-    navPush({ view: 'modal', type: 'weatherSettings' });
+    const wOv = document.getElementById('weatherSettingsOverlay');
+    if (!wOv) return;
+    // 🔧 v289.140: انحصاری + تمرکز — هر صفحه/منوی باز دیگری بی‌صدا بسته می‌شود
+    if (_beginTopLevelOpen('weatherSettings', wOv)) return;
+    wOv.classList.add('active');
+    bringToFront(wOv);
+    // 🔧 v289.140: marker اتمیک (جایگزینی marker منو/صفحهٔ قبلی)
+    _pushTopLevelMarker('weatherSettings');
     trackModalOpen('weatherSettings');
     renderWeatherPanel();
     // نقشه را بعد از نمایش modal بساز (display:block لازم است).
@@ -43606,7 +44023,9 @@ function initWeatherMapRetry() {
 }
 
 function closeWeatherPanel() {
-    document.getElementById('weatherSettingsOverlay').classList.remove('active');
+    const wOv = document.getElementById('weatherSettingsOverlay');
+    if (!wOv || !wOv.classList.contains('active')) return; // 🔧 v289.140: idempotent
+    wOv.classList.remove('active');
     closeModalByType('weatherSettings');
     // 🔧 v289.59: پارامتر _silentNavClose حذف شد — از پرچم سراسری استفاده می‌کند
     //    تا هنگام بسته‌شدن از طریق popstate (_popstateClose) navBack اضافی نزند
@@ -44887,8 +45306,14 @@ function gmSaveState(s) { localStorage.setItem(GM_KEY, JSON.stringify(s)); }
 
 // باز کردن/بستن پنل
 function openGlobalMarketPanel() {
-    document.getElementById('globalMarketOverlay').classList.add('active');
-    navPush({ view: 'modal', type: 'globalMarket' });
+    const gOv = document.getElementById('globalMarketOverlay');
+    if (!gOv) return;
+    // 🔧 v289.140: انحصاری + تمرکز — هر صفحه/منوی باز دیگری بی‌صدا بسته می‌شود
+    if (_beginTopLevelOpen('globalMarket', gOv)) return;
+    gOv.classList.add('active');
+    bringToFront(gOv);
+    // 🔧 v289.140: marker اتمیک
+    _pushTopLevelMarker('globalMarket');
     trackModalOpen('globalMarket');
     renderGlobalMarketPanel();
     // 🔧 v288.2-۱: هنگام ورود به منو، فوراً فقط اطلاعات آمادهٔ کش‌شده نمایش
@@ -44911,6 +45336,8 @@ function openGlobalMarketPanel() {
     })();
 }
 function closeGlobalMarketPanel() {
+    const gOv = document.getElementById('globalMarketOverlay');
+    if (!gOv || !gOv.classList.contains('active')) return; // 🔧 v289.140: idempotent
     closeModalByType('globalMarket');
     // 🔧 v289.59: نبود navBack باعث می‌شد دکمهٔ بک بعد از بستن دستی no-op بزند
     if (!_silentNavClose) navBack();
@@ -45081,8 +45508,14 @@ function moviesEvSyncUrl() {
 
 // باز کردن پنل
 function openMoviesPanel() {
-    document.getElementById('moviesOverlay').classList.add('active');
-    navPush({ view: 'modal', type: 'movies' });
+    const mvOv = document.getElementById('moviesOverlay');
+    if (!mvOv) return;
+    // 🔧 v289.140: انحصاری + تمرکز — هر صفحه/منوی باز دیگری بی‌صدا بسته می‌شود
+    if (_beginTopLevelOpen('movies', mvOv)) return;
+    mvOv.classList.add('active');
+    bringToFront(mvOv);
+    // 🔧 v289.140: marker اتمیک
+    _pushTopLevelMarker('movies');
     trackModalOpen('movies');
     // 🔧 v289.85 (الزام کاربر: «وارد منوی فیلم می‌شویم کلید فیلتر روی همه
     //   باشد»): هر بار پنل باز می‌شود، فیلتر به 'all' بازنشانی شود.
@@ -45100,7 +45533,10 @@ function openMoviesPanel() {
 }
 
 function closeMoviesPanel() {
-    document.getElementById('moviesOverlay').classList.remove('active');
+    const mvOv = document.getElementById('moviesOverlay');
+    if (!mvOv || !mvOv.classList.contains('active')) return; // 🔧 v289.140: idempotent
+    mvOv.classList.remove('active');
+    // 🔧 v289.140: نقشهٔ closeModalByType حالا 'movies' را دارد؛ قبلاً overlay فعال می‌ماند
     closeModalByType('movies');
     // 🔧 v289.59: نبود navBack باعث no-op دکمهٔ بک بعد از بستن دستی می‌شد
     if (!_silentNavClose) navBack();
@@ -45465,14 +45901,23 @@ function newsMagPassesFilter(n, selected) {
 }
 
 function openNewsMagazinePanel() {
-    document.getElementById('newsMagazineOverlay').classList.add('active');
-    navPush({ view: 'modal', type: 'newsMagazine' });
+    const nmOv = document.getElementById('newsMagazineOverlay');
+    if (!nmOv) return;
+    // 🔧 v289.140: انحصاری + تمرکز — هر صفحه/منوی باز دیگری بی‌صدا بسته می‌شود
+    if (_beginTopLevelOpen('newsMagazine', nmOv)) return;
+    nmOv.classList.add('active');
+    bringToFront(nmOv);
+    // 🔧 v289.140: marker اتمیک
+    _pushTopLevelMarker('newsMagazine');
     trackModalOpen('newsMagazine');
     newsMagRender();
 }
 
 function closeNewsMagazinePanel() {
-    document.getElementById('newsMagazineOverlay').classList.remove('active');
+    const nmOv = document.getElementById('newsMagazineOverlay');
+    if (!nmOv || !nmOv.classList.contains('active')) return; // 🔧 v289.140: idempotent
+    nmOv.classList.remove('active');
+    // 🔧 v289.140: نقشهٔ closeModalByType حالا 'newsMagazine' را دارد؛ قبلاً overlay فعال می‌ماند
     closeModalByType('newsMagazine');
     // 🔧 v289.59: نبود navBack باعث no-op دکمهٔ بک بعد از بستن دستی می‌شد
     if (!_silentNavClose) navBack();
@@ -47625,6 +48070,82 @@ async function unfilterProxyUrlAsync() {
     const fn = await resolveFnName(UNFILTER_FN);
     return url.replace(/\/$/, '') + '/functions/v1/' + fn;
 }
+// 🔧 v289.140 (رفع اشکال ساختاری Back در مرور بدون فیلتر): هر بارگذاری دوبارهٔ
+// iframe با تغییر srcdoc/src روی گرهٔ متصل (یا حتی src='about:blank' هنگام بستن)
+// یک ورودی تازه در «تاریخچهٔ مشترک» مرورگر می‌سازد؛ Back موبایل اول همان ورودی
+// iframe را برمی‌گرداند، popstate برای صفحهٔ برنامه نمی‌آید و پنل بسته نمی‌شود
+// (کاربر باید چند بار Back بزند). جدا/اتصال دوبارهٔ گره هم اگرچه ورودی اضافه
+// نمی‌سازد، browsing context و contentWindow را عوض می‌کند (شنونده‌ها/ارجاع‌ها
+// بی‌اعتبار می‌شوند). راه‌حل درست: HTML را به یک Blob URL تبدیل و با
+// contentWindow.location.replace(url) در همان browsing context بارگذاری کنیم؛
+// location.replace ورودی فعلی joint session history را جایگزین می‌کند (بدون
+// ورودی اضافه)، contentWindow همان می‌ماند و اسکریپت‌های صفحه هم در sandbox
+// اجرا می‌شوند. پاک‌سازی هم با location.replace('about:blank') است (بدون src attr).
+let _unfilterFrameLastHtml = '';
+let _unfilterBlobUrls = [];
+function _unfilterSetFrameHtml(html) {
+    const f = document.getElementById('unfilterFrame');
+    if (!f) return f;
+    const s = String(html || '');
+    _unfilterFrameLastHtml = s;
+    try {
+        const blob = new Blob([s], { type: 'text/html;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        _unfilterBlobUrls.push(url);
+        try {
+            if (!f.contentWindow) throw new Error('no contentWindow');
+            f.contentWindow.location.replace(url);
+        } catch (e1) {
+            // آخرین راه‌حل (محیط‌های بدون Blob/location.replace): srcdoc
+            try { f.removeAttribute('src'); f.srcdoc = s; } catch (e2) {}
+        }
+        while (_unfilterBlobUrls.length > 4) {
+            const oldU = _unfilterBlobUrls.shift();
+            try { URL.revokeObjectURL(oldU); } catch (e3) {}
+        }
+    } catch (e) {
+        try { f.srcdoc = s; } catch (e2) {}
+    }
+    return f;
+}
+function _unfilterClearFrame() {
+    const f = document.getElementById('unfilterFrame');
+    if (!f) return f;
+    _unfilterFrameLastHtml = '';
+    try { f.removeAttribute('srcdoc'); } catch (e) {}
+    try {
+        if (!f.contentWindow) throw new Error('no contentWindow');
+        f.contentWindow.location.replace('about:blank');
+    } catch (e) {
+        // آخرین راه‌حل: جداسازی موقت و تنظیم src='about:blank' (بدون ورودی تاریخچه)
+        try {
+            if (f.parentNode) {
+                const p = f.parentNode;
+                p.removeChild(f);
+                f.removeAttribute('srcdoc');
+                f.setAttribute('src', 'about:blank');
+                p.appendChild(f);
+            }
+        } catch (e2) {}
+    }
+    try {
+        while (_unfilterBlobUrls.length) {
+            const u = _unfilterBlobUrls.shift();
+            try { URL.revokeObjectURL(u); } catch (e3) {}
+        }
+    } catch (e4) {}
+    return f;
+}
+function _unfilterSwapFrame(opts) {
+    opts = opts || {};
+    const f = document.getElementById('unfilterFrame');
+    if (!f) return f;
+    if (opts.sandbox !== undefined) {
+        try { f.setAttribute('sandbox', opts.sandbox); } catch (e) {}
+    }
+    if (opts.srcdoc) return _unfilterSetFrameHtml(opts.srcdoc);
+    return _unfilterClearFrame();
+}
 // ─── UI سرور شخصی (ردیف «⚡ سرور شخصی» در مودال مرور) ───
 function unfilterRelayRenderUi() {
     const relay = unfilterRelayGet();
@@ -47648,8 +48169,8 @@ function unfilterSaveRelay() {
     try { localStorage.setItem(UNFILTER_RELAY_KEY, norm); } catch (e) {}
     // تاریخچهٔ آدرس‌ها با پایهٔ قبلی بی‌اعتبار است → پاک شود.
     _unfilterHistory = []; _unfilterHistIdx = -1; _unfilterCurrentProxyUrl = ''; _unfilterProxyBase = '';
-    const frame = document.getElementById('unfilterFrame');
-    if (frame) { try { frame.src = 'about:blank'; } catch (e) {} try { frame.removeAttribute('srcdoc'); } catch (e) {} try { frame.srcdoc = unfilterWelcomeHtml(); } catch (e) {} }
+    // 🔧 v289.140: بارگذاری خوش‌آمد با Blob URL + location.replace (بدون ورودی اضافهٔ تاریخچه) تا Back خراب نشود
+    _unfilterSwapFrame({ srcdoc: unfilterWelcomeHtml() });
     const cur = document.getElementById('unfilterCurUrl'); if (cur) { cur.textContent = '—'; cur.title = ''; }
     unfilterRelayRenderUi();
     showToast('✅ سرور شخصی ذخیره شد — در حال تست اتصال...');
@@ -47665,11 +48186,22 @@ function unfilterClearRelay() {
 }
 function unfilterShowRelayHelp() {
     const ov = document.getElementById('unfilterRelayHelpOverlay');
-    if (ov) ov.classList.add('active');
+    if (!ov) return;
+    if (ov.classList.contains('active')) { bringToFront(ov); return; } // 🔧 v289.140: idempotent
+    ov.classList.add('active');
+    bringToFront(ov);
+    // 🔧 v289.140 (رفع اشکال ساختاری/Back): راهنمای سرور شخصی قبلاً هیچ marker
+    // تاریخچه/ثبت استکی نداشت و Back موبایل آن را نمی‌بست (صفحهٔ زیرین را عوض می‌کرد).
+    navPush({ view: 'modal', type: 'unfilterRelayHelp' });
+    trackModalOpen('unfilterRelayHelp');
 }
 function closeUnfilterRelayHelp() {
     const ov = document.getElementById('unfilterRelayHelpOverlay');
-    if (ov) ov.classList.remove('active');
+    if (!ov || !ov.classList.contains('active')) return; // 🔧 v289.140: idempotent
+    ov.classList.remove('active');
+    // 🔧 v289.140: پاک‌سازی استک + پاپ marker (مگر در مسیر popstate/بستن بی‌صدا)
+    closeModalByType('unfilterRelayHelp');
+    if (!_silentNavClose) navBack();
 }
 // تاریخچهٔ ساده برای دکمهٔ برگشت.
 let _unfilterHistory = [];
@@ -47922,8 +48454,13 @@ function unfilterOpenShortcuts() {
 }
 function openUnfilterBrowser() {
     const ov = document.getElementById('unfilterBrowserOverlay');
-    if (ov) ov.classList.add('active');
-    navPush({ view: 'modal', type: 'unfilterBrowser' });
+    if (!ov) return;
+    // 🔧 v289.140: انحصاری + تمرکز — هر صفحه/منوی باز دیگری بی‌صدا بسته می‌شود
+    if (_beginTopLevelOpen('unfilterBrowser', ov)) return;
+    ov.classList.add('active');
+    bringToFront(ov);
+    // 🔧 v289.140: marker اتمیک
+    _pushTopLevelMarker('unfilterBrowser');
     trackModalOpen('unfilterBrowser');
     unfilterOpenShortcuts();
     // 🔧 v289.136: نمایش/به‌روزرسانی ردیف سرور شخصی + خط «سرور:» پایین پنل.
@@ -47931,9 +48468,9 @@ function openUnfilterBrowser() {
     const proxy = unfilterProxyUrl();
     const isOwnRelay = unfilterRelayActive();
     const frame = document.getElementById('unfilterFrame');
-    if (frame && !frame.getAttribute('srcdoc') && (!frame.getAttribute('src') || frame.getAttribute('src') === 'about:blank')) {
-        try { frame.setAttribute('sandbox', 'allow-scripts'); } catch (e) {}
-        frame.srcdoc = unfilterWelcomeHtml();
+    if (frame && !_unfilterFrameLastHtml) {
+        // 🔧 v289.140: صفحهٔ خوش‌آمد با Blob URL + location.replace (بدون ورودی اضافهٔ تاریخچهٔ مشترک)
+        _unfilterSwapFrame({ sandbox: 'allow-scripts', srcdoc: unfilterWelcomeHtml() });
     }
     if (!proxy) {
         const badge = document.getElementById('unfilterServerBadge');
@@ -47953,9 +48490,13 @@ function openUnfilterBrowser() {
 }
 function closeUnfilterBrowser() {
     const ov = document.getElementById('unfilterBrowserOverlay');
-    if (ov) ov.classList.remove('active');
-    const f = document.getElementById('unfilterFrame');
-    if (f) { f.src = 'about:blank'; f.removeAttribute('srcdoc'); }
+    if (!ov || !ov.classList.contains('active')) return; // 🔧 v289.140: idempotent
+    // 🔧 v289.140: راهنمای سرور شخصی (فرزند این صفحه) هم بی‌صدا بسته شود
+    _closeAllOverlaysSilent('unfilterBrowser');
+    ov.classList.remove('active');
+    // 🔧 v289.140: خالی‌کردن iframe با location.replace('about:blank') (نه srcdoc/src روی گرهٔ متصل) تا
+    // تاریخچهٔ مشترک مرورگر ورودی اضافه نگیرد و Back صفحهٔ بعدی را نخورد.
+    _unfilterSwapFrame({});
     const addr = document.getElementById('unfilterAddr');
     if (addr) addr.value = '';
     const cur = document.getElementById('unfilterCurUrl');
@@ -48002,8 +48543,10 @@ function unfilterOpenShortcut(u, q) {
     if (inp) inp.value = u || q || '';
     unfilterGo();
 }
-// 🔧 v289.7b (حفظ‌شده): srcdoc همیشه HTML رندر می‌کند — مستقل از Content-Type
-//   گیت‌وی. 🔧 v289.133: پاسخ سرور جدید (هدر X-Proxy-Version) با sandbox ایزوله
+// 🔧 v289.7b (حفظ‌شده): HTML همیشه رندر می‌شود — مستقل از Content-Type گیت‌وی؛
+//   🔧 v289.140: بارگذاری با Blob URL + location.replace در همان browsing context
+//   (بدون افزودن ورودی به تاریخچهٔ مشترک مرورگر؛ Back مستقیم پنل را می‌بندد).
+//   🔧 v289.133: پاسخ سرور جدید (هدر X-Proxy-Version) با sandbox ایزوله
 //   (بدون allow-same-origin) و کوکی/استوریج تزریقی؛ سرور قدیمی → حالت سازگار.
 //   opts: { push, method, body, contentType }
 async function unfilterLoad(proxyUrl, displayUrl, opts) {
@@ -48012,7 +48555,7 @@ async function unfilterLoad(proxyUrl, displayUrl, opts) {
     const method = (opts.method || 'GET').toUpperCase();
     const status = document.getElementById('unfilterStatus');
     const cur = document.getElementById('unfilterCurUrl');
-    const frame = document.getElementById('unfilterFrame');
+    let frame = document.getElementById('unfilterFrame');
     if (!status || !cur || !frame) return;
     const initialDisplay = displayUrl || proxyUrl || '';
     unfilterSetStatus('⏳ در حال بارگذاری از سرور شما...', '');
@@ -48037,9 +48580,10 @@ async function unfilterLoad(proxyUrl, displayUrl, opts) {
         reqHost = unfilterHostOf(qu.searchParams.get('url') || '');
     } catch (e) { reqHost = ''; }
     const cookieHdr = unfilterCookieHeaderFor(reqHost);
-    // پاک کردن iframe قبلی
-    frame.removeAttribute('srcdoc');
-    try { frame.src = 'about:blank'; } catch (e) {}
+    // 🔧 v289.140: پاک کردن iframe قبلی با location.replace('about:blank') (نه srcdoc/src روی گرهٔ متصل)
+    // تا هر بارگذاری صفحه یک ورودی اضافه در تاریخچهٔ مشترک نسازد و Back را نخورد.
+    const blankFrame = _unfilterSwapFrame({});
+    if (blankFrame) frame = blankFrame;
     let resp;
     try {
         resp = await unfilterFetchProxy(proxyUrl, {
@@ -48101,14 +48645,17 @@ async function unfilterLoad(proxyUrl, displayUrl, opts) {
     // sandbox: سرور جدید → ایزوله (بدون allow-same-origin)؛ سرور قدیمی → سازگار
     const isNewProxy = !!ver;
     _unfilterFrameIsolated = isNewProxy;
-    try {
-        frame.setAttribute('sandbox', isNewProxy
+    // 🔧 v289.140: sandbox روی همان iframe + بارگذاری HTML با Blob URL و location.replace
+    // در همان browsing context (بدون ورودی تاریخچهٔ مشترک؛ Back موبایل مستقیم همین پنل را می‌بندد).
+    const loadedFrame = _unfilterSwapFrame({
+        sandbox: isNewProxy
             ? 'allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals allow-downloads'
-            : 'allow-same-origin allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox');
-    } catch (e) {}
+            : 'allow-same-origin allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox',
+        srcdoc: html
+    });
+    if (loadedFrame) frame = loadedFrame;
     cur.textContent = finalUrl || initialDisplay;
     cur.title = finalUrl || initialDisplay;
-    frame.srcdoc = html;
     // 🔧 v289.136: پیام پایانی متناسب با سرور شخصی/پیش‌فرض.
     const ownRelayNow = unfilterRelayActive();
     unfilterSetStatus(isNewProxy
@@ -49144,6 +49691,9 @@ function fmtPrice(p) {
 // نتایج: خلاصه آماری + جدول با کلیک روی هر تسک → جزئیات درون‌خطی
 
 function openTaskReport() {
+    // 🔧 v289.140: idempotent
+    var _trOv0 = document.getElementById('taskReportOverlay');
+    if (_trOv0 && _trOv0.classList.contains('active')) { bringToFront(_trOv0); return; }
     // ریست فیلدها
     document.getElementById('taskReportText').value = '';
     document.getElementById('taskReportCompany').value = '';
@@ -49312,7 +49862,11 @@ function closeTaskReport() {
 }
 
 function closeTaskReportResults() {
-    document.getElementById('taskReportResultsOverlay').classList.remove('active');
+    // 🔧 v289.140: idempotent — اگر نتایج باز/نمایان نیست، navBack اضافی نزن
+    const trrOv = document.getElementById('taskReportResultsOverlay');
+    if (!trrOv || !trrOv.classList.contains('active') || trrOv.style.display === 'none') return;
+    trrOv.classList.remove('active');
+    trrOv.style.display = '';
     // 🔧 v216: ورودی تاریخچهٔ نتایج هم پاپ شود (مگر در مسیر popstate)
     closeModalByType('taskReportResults');
     if (!_silentNavClose) navBack();
@@ -49824,7 +50378,7 @@ function confirmReportFormat() {
         document.getElementById('reportFormatOverlay').classList.remove('active');
         // 🔧 v216: پاپ ورودی تاریخچهٔ مودال فرمت
         closeModalByType('reportFormat');
-        navBack();
+        if (!_silentNavClose) navBack(); // 🔧 v289.140
         _accFormatPending = null;
         _reportFormatSelected = null;
         _reportFormatMode = null;
@@ -49843,7 +50397,7 @@ function confirmReportFormat() {
     document.getElementById('reportFormatOverlay').classList.remove('active');
     // 🔧 v216: پاپ ورودی تاریخچهٔ مودال فرمت
     closeModalByType('reportFormat');
-    navBack();
+    if (!_silentNavClose) navBack(); // 🔧 v289.140
     _reportFormatSelected = null;
     _reportFormatMode = null;
     // اجرای عملیات
@@ -49861,7 +50415,7 @@ function cancelReportFormat() {
     document.getElementById('reportFormatOverlay').classList.remove('active');
     // 🔧 v216: پاپ ورودی تاریخچهٔ مودال فرمت
     closeModalByType('reportFormat');
-    navBack();
+    if (!_silentNavClose) navBack(); // 🔧 v289.140
     _reportFormatSelected = null;
     _reportFormatMode = null;
     // 🔧 v211: ریست فلگ حسابداری هم (در صورت لغو توسط کاربر)
@@ -49955,7 +50509,32 @@ function getNotesKey(groupId) {
 }
 
 // باز کردن صفحه یادداشت — با groupId اختیاری
-function openNotes(groupId, customTitle) {
+function openNotes(groupId, customTitle, keepCalendar) {
+    // 🔧 v289.140 (رفع اشکال ساختاری): صفحهٔ یادداشت انحصاری است — باز کردنش از
+    // هدر هر صفحه/منوی باز دیگری (تقویم، اشخاص، حسابداری، همبرگری و…) را بی‌صدا
+    // می‌بندد و مستقیم یادداشت را نشان می‌دهد. تنها استثنای عمدی: یادداشتِ روزِ
+    // نمای هفتگی تقویم (keepCalendar=true از calOpenDayNotesKeepCalendar) که روی
+    // تقویم می‌ماند و بستنش به تقویم برمی‌گردد.
+    const notesOverlayEl = document.getElementById('notesOverlay');
+    const notesWasActive = !!(notesOverlayEl && notesOverlayEl.classList.contains('active'));
+    const notesWasTracked = _modalStack.indexOf('notes') >= 0;
+    const calendarOpenForNotes = _isTypeVisiblyOpen('calendar');
+    if (!notesWasActive && !notesWasTracked) {
+        if (keepCalendar && calendarOpenForNotes) {
+            // استثنای تودرتو: فقط لایه‌های روی تقویم بسته می‌شوند؛ خود تقویم می‌ماند
+            _closeAllOverlaysSilent('calendar');
+        } else {
+            _closeAllOverlaysSilent('notes');
+        }
+    } else if (!keepCalendar && calendarOpenForNotes) {
+        // یادداشت از قبل روی تقویم باز بود و کاربر مستقیم دکمهٔ یادداشت هدر را زد:
+        // طبق قانون صفحهٔ انحصاری، تقویمِ زیرین بسته می‌شود و یادداشت تنها می‌ماند.
+        _closeAllOverlaysSilent('notes');
+        _invokeCloseFnSilent('calendar');
+    } else {
+        // یادداشت از قبل باز است: لایه‌های رویش بسته و جلو آورده می‌شود
+        _closeAllOverlaysSilent('notes');
+    }
     _notesPersistFlush(false);   // M (v260): فقط تایمر معلق تایپ دستی → کلید گروه قبلی
     _notesTargetGroup = groupId || null;
     const content = document.getElementById('notesContent');
@@ -49981,18 +50560,22 @@ function openNotes(groupId, customTitle) {
             titleEl.textContent = '📝 یادداشت';
         }
     }
-    var notesOverlay = document.getElementById('notesOverlay');
-    // 🔧 v244 (BA-218): اگر یادداشت از قبل باز است، فقط محتوای جدید
-    // re-target می‌شود — navPush تکراری نه. push دوباره یعنی marker
-    // تکراری در تاریخچه: Back باید چند بار زده شود و popstate روی
-    // marker stale می‌افتد (همان کلاس باگ «پنل تعطیلات باز و فوری پنهان
-    // می‌شود» — مثال واقعی: لمس دوبارهٔ روزی که در تقویم انتخاب شده).
-    const notesWasActive = notesOverlay.classList.contains('active');
-    notesOverlay.classList.add('active');
-    bringToFront(notesOverlay);  // 🔧 v156: روی همه overlayها قرار بگیرد
+    notesOverlayEl.classList.add('active');
+    bringToFront(notesOverlayEl);  // 🔧 v156: روی همه overlayها قرار بگیرد
     // 🔧 v216: marker مودال + track — Back موبایل یادداشت را می‌بندد
-    if (!notesWasActive) {
-        navPush({ view: 'modal', type: 'notes' });
+    // 🔧 v244 (BA-218): اگر یادداشت از قبل باز است، فقط محتوای جدید re-target
+    // می‌شود — navPush تکراری نه (marker تکراری = Back چند بار و marker stale).
+    // 🔧 v289.140: ثبت اتمیک — در جابه‌جایی مستقیم از صفحهٔ دیگر marker قبلی با
+    // یادداشت جایگزین می‌شود؛ در حالت تودرتوی روی تقویم ورودی تازه push می‌شود.
+    if (!notesWasActive && !notesWasTracked) {
+        if (keepCalendar && calendarOpenForNotes) {
+            navPush({ view: 'modal', type: 'notes' });
+        } else {
+            _pushTopLevelMarker('notes');
+        }
+        trackModalOpen('notes');
+    } else if (_modalStack.indexOf('notes') < 0) {
+        _pushTopLevelMarker('notes');
         trackModalOpen('notes');
     }
     // اسکرول به بالا
@@ -50546,6 +51129,9 @@ function cleanPhoneNumber(phone) {
 function openPhoneActionMenu(phone) {
     const cleanPhone = cleanPhoneNumber(phone);
     if (!cleanPhone) return;
+    // 🔧 v289.140: idempotent — جلوگیری از marker/استک تکراری
+    const _paOv0 = document.getElementById('phoneActionOverlay');
+    if (_paOv0 && _paOv0.classList.contains('active')) { bringToFront(_paOv0); return; }
 
     // نمایش شماره در منو
     document.getElementById('phoneActionNumber').textContent = phone;
@@ -50809,7 +51395,7 @@ confirmDatetimePicker = function() {
         // بستن picker
         closeModalByType('datetimePicker');
         window._pickingRepeatEndDate = false;
-        navBack();
+        if (!_silentNavClose) navBack(); // 🔧 v289.140
         return;
     }
     // در غیر این صورت، رفتار اصلی را اجرا کن
@@ -50885,20 +51471,21 @@ function openCalendar() {
     // navPush نکن؛ marker تکراری در تاریخچه یعنی Back موبایل باید چند بار
     // زده شود و popstate روی marker stale می‌افتد (همان کلاس باگ پنل
     // تعطیلات). فقط وقتی بسته است باز و push می‌شود.
-    const calEl0 = document.getElementById('calendarOverlay');
-    if (calEl0 && calEl0.classList.contains('active')) return;
+    // 🔧 v289.140: انحصاری — باز کردن تقویم هر صفحه/منوی باز دیگری را بی‌صدا
+    // می‌بندد؛ اگر خودش باز است فقط لایه‌های رویش بسته و جلو آورده می‌شود.
+    const calOverlay = document.getElementById('calendarOverlay');
+    if (_beginTopLevelOpen('calendar', calOverlay)) return;
     applyHeaderAlignedTop();   // 🔧 BA-195: تراز زیر هدر اصلی (قانون BA-154)
     const today = new Date();
     const [jy, jm, jd] = toJalaliParts(today);
     calState = { year: jy, month: jm, selectedDay: jd, view: 'month', weekStart: null };
     renderCalendar();
     calUpdateViewBtn();   // 🔧 BA-196
-    var calOverlay = document.getElementById('calendarOverlay');
     calOverlay.classList.add('active');
     bringToFront(calOverlay);  // 🔧 v156: روی همه overlayها قرار بگیرد
     // Push a modal marker so the mobile back button closes the calendar
     // instead of navigating underneath (or exiting the app).
-    navPush({ view: 'modal', type: 'calendar' });
+    _pushTopLevelMarker('calendar');
     trackModalOpen('calendar');
 }
 
@@ -50910,10 +51497,13 @@ function closeCalendar() {
     // unload می‌شد. اکنون فقط وقتی تقویم واقعاً فعال است بسته می‌شود.
     const calEl = document.getElementById('calendarOverlay');
     if (!calEl || !calEl.classList.contains('active')) return;
+    // 🔧 v289.140: اگر یادداشتِ روز (فرزند عمدی تقویم) روی آن باز است، بی‌صدا بسته شود
+    _closeAllOverlaysSilent('calendar');
     // Visually close the calendar + remove from the modal stack.
     closeModalByType('calendar');
     // Pop the modal marker we pushed on openCalendar.
-    navBack();
+    // 🔧 v289.140: در بستن بی‌صدا (جابه‌جایی مستقیم صفحه‌ها/popstate) navBack نزن
+    if (!_silentNavClose) navBack();
 }
 
 // ════════════════════════════════════════════════════════════════════
@@ -51224,7 +51814,8 @@ function calOpenDayNotesKeepCalendar(jy, jm, jd) {
     // به تقویم هفتگی برمی‌گردیم.
     const dayKey = 'day_' + jy + '_' + jm + '_' + jd;
     const dateStr = toPersianDigits(jd) + ' ' + jalaliMonths[jm - 1] + ' ' + toPersianNumber(jy);
-    openNotes(dayKey, '📝 یادداشت — ' + dateStr);
+    // 🔧 v289.140: پارامتر سوم keepCalendar=true — استثنای تودرتوی عمدی روی تقویم
+    openNotes(dayKey, '📝 یادداشت — ' + dateStr, true);
 }
 
 // 🔧 BA-206 (v236): سه‌تاییِ روزِ انتخاب‌شدهٔ نمای هفتگی — فول‌بک: روزِ

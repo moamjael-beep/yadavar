@@ -89,7 +89,8 @@
 // 🔧 v289.137: bump — نگهداشت ۲۴ ساعتهٔ اخبار: سرور news دیگر ردیف‌های ۲۴ ساعت اخیر را با fetched_at پاک نمی‌کند و فقط قدیمی‌تر از ۲۴ ساعت را حذف می‌کند؛ کش قبلی کلاینت با نتیجهٔ تازه ادغام می‌شود (منابع اجتماع، افزودن تازه‌ها، حذف فقط >۲۴ ساعت) و سقف ۶۰ خبری لیست حذف شد. نیاز به redeploy دستی «news» (v289.137-news)؛ «proxy» بدون تغییر (v289.135-proxy)؛ ev-sync همان v289.131؛ «product-search» همان v289.136-aggregator؛ SQL جدید لازم نیست.
 // 🔧 v289.138: bump — رفع برگشت تیک «نمایش تسک‌های این گروه در همه کارها» برای گروه‌های سیستمی رویدادها/فیلم و سریال: showInAll=false کاربر در هر سه مسیر netEnsureGroupInMain / netRepairSysGroupEntries / rebuildSysNetGroupAfterDelete حفظ می‌شود (فقط رکورد بدون فیلد پیش‌فرض true می‌گیرد). هیچ Edge Function تغییری نکرد؛ فقط HTML/SW/version.txt بارگذاری شوند.
 // 🔧 v289.139: bump — ویرایش متن والد تکرارشونده دیگر تکرارهای قبلیِ انجام‌شده را انجام‌نشده نمی‌کند: در saveItem (بخش REPEAT HANDLING ON EDIT) وضعیت done/completedAt فرزندان قبلی با سررسید یکسان به فرزندان تازه منتقل می‌شود. هیچ Edge Function تغییری نکرد؛ فقط HTML/SW/version.txt بارگذاری شوند.
-const CACHE_NAME = 'yadavar-cache-v289139';
+// 🔧 v289.140: bump — صفحه‌های سطح‌بالای انحصاری (کلیک مستقیم روی منو/صفحهٔ دیگر بی‌درنگ صفحهٔ قبلی را بی‌صدا می‌بندد)، marker اتمیک تاریخچه، رد خودکار markerهای کهنه و بستن تک‌لایه‌ای با Back موبایل، ثبت Back برای منوی گروه/پیامک انبوه/راهنمای سرور شخصی/منوی اشخاص، سقف z-index overlayها زیر هدر. بدون تغییر Edge Function؛ فقط HTML/SW/version.txt بارگذاری شوند.
+const CACHE_NAME = 'yadavar-cache-v289140';
 const IMG_CACHE_NAME = 'yadavar-img-cache-v1';   // 🔧 v289.122: کش زمان‌اجرای تصاویر (پوستر/عکس بازیکن)
 const SW_NET_TIMEOUT_MS = 5000;
 const SW_VERSION_TIMEOUT_MS = 3000;
