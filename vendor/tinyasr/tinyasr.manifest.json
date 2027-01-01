@@ -1,0 +1,77 @@
+{
+  "format": "yadavar-tinyasr-manifest-v1",
+  "engine": "tinyasr",
+  "engineVersion": 10,
+  "license": "Apache-2.0",
+  "source": "https://github.com/dkaraush/tinyasr",
+  "sourceCommit": "388ffb2eb7d3ba39d9c6b39272f2d6a47b1dc454",
+  "modelSource": "https://huggingface.co/TelegramMessenger/TinyASR",
+  "model": "en-fa",
+  "langs": [
+    "fa",
+    "en"
+  ],
+  "createdAt": "2027-01-01",
+  "maxPartBytes": 5000000,
+  "wasm": [
+    {
+      "name": "tinyasr-relaxed.wasm",
+      "size": 881201,
+      "sha256": "02f5b68c069a71596817992adfdfeb1657e979b39fdb9463c48ecbef7acf1e1d"
+    },
+    {
+      "name": "tinyasr.wasm",
+      "size": 885977,
+      "sha256": "feaf674f85b66ff80243397f3c10f103d5eef92ffae277490601ea45af2eb0e7"
+    }
+  ],
+  "vad": {
+    "name": "silero_vad.onnx.gz",
+    "size": 1936861,
+    "sha256": "4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13"
+  },
+  "modelFile": {
+    "name": "en-fa.tzf.gz",
+    "size": 30111631,
+    "sha256": "026ec5da9f9eede7619f2c18e1fe2766a389dd6368f998572d2edc7cb9e36411"
+  },
+  "parts": [
+    {
+      "name": "en-fa.tzf.gz.part1",
+      "size": 5000000,
+      "sha256": "6cf3b9a2a09dce89d50f8ddbb5c7c0575b5d9f24e1a51709ebbbf127a25d8842"
+    },
+    {
+      "name": "en-fa.tzf.gz.part2",
+      "size": 5000000,
+      "sha256": "0367daf48c6150e148eb7d660546b88b689e5059314e1e9f0fe3f956a707ca0e"
+    },
+    {
+      "name": "en-fa.tzf.gz.part3",
+      "size": 5000000,
+      "sha256": "394d72d4e2e051f5b67ed04750937215726fe8da7d4659bd94f8eb7e6e0d5285"
+    },
+    {
+      "name": "en-fa.tzf.gz.part4",
+      "size": 5000000,
+      "sha256": "2f1a8aac83d2ed9e9bfe575507bd371c7704c6eb76f5fda799049569b3955d30"
+    },
+    {
+      "name": "en-fa.tzf.gz.part5",
+      "size": 5000000,
+      "sha256": "82211a380ae9ce0e41dae072cae2f90cf5018bb7c7f845a3585ae093fbf5a4d0"
+    },
+    {
+      "name": "en-fa.tzf.gz.part6",
+      "size": 5000000,
+      "sha256": "a3ae2bb0da220e7fb67a05e23664bd9b17960ee9a5593a04f1c6e1fbc585b827"
+    },
+    {
+      "name": "en-fa.tzf.gz.part7",
+      "size": 111631,
+      "sha256": "9249da8a1b2e614021ff8ebdf29a6d84ca24941041e5abb7c56e60472150f1d4"
+    }
+  ],
+  "count": 7,
+  "totalBytes": 32929693
+}
